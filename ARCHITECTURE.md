@@ -371,6 +371,38 @@ rule: membership is derived from the project, never managed by hand.
 - The room appears in the project tab only, not in the `/messages` inbox. The
   tab dot is read from the unread endpoint and refreshed by the personal socket.
 
+## Milestone Comments
+
+The milestone discussion is a flat timeline of root comments, with activity rows
+(created automatically by status, date, estimate, assignee and lock changes)
+kept centered between rules. A comment row reads like a message: avatar, author,
+time, body, and a reply count chip.
+
+Replies open in a thread panel instead of expanding inline:
+
+- The panel is a sibling of the timeline when the Comments tab is wide enough
+  (640px of pane width) and covers the timeline below that. A covered timeline
+  is `inert`, so the keyboard cannot reach content the reader cannot see.
+- The panel reads the complete thread by id, so a deep link or a search hit for
+  a root that is not on the loaded page still opens.
+- The panel owns its composer and its draft. A half written reply survives
+  closing the panel or switching milestone.
+- Opening the panel marks the root and the newest reply read while the browser
+  tab is visible. The timeline marks the newest page roots on open, and stops
+  marking while the panel covers it.
+
+The URL contract is one search value: `?milestone=<id>&milestoneTab=comment:<rootId>`.
+Notification links already write it. The value means "Comments tab, with that
+thread panel open", not a tab of its own, so it resolves to Comments and is not
+rendered in the tab strip. Closing the panel writes `milestoneTab=comments`.
+Changing or closing the milestone clears a `comment:` value so a thread from the
+previous milestone is never requested.
+
+The milestone list has no automatic first selection. `?milestone=` present means
+the detail pane is open; absent means the list takes the full width, which is
+the state the X in the detail header returns to. On a wide screen, selecting and
+closing use `replace` so browsing rows does not flood history.
+
 ## Authentication Flow (Planned)
 
 When authentication is added:
