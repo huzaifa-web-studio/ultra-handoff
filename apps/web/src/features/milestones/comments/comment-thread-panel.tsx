@@ -102,11 +102,25 @@ export function CommentThreadPanel({
 		}
 	}, [query.error, onClose]);
 
-	// A search jump should not steal focus into the composer, but the panel
-	// still needs focus so Escape and Tab work inside it.
+	/*
+	 * The panel takes focus so Escape and Tab work inside it, even when the
+	 * thread is read only and no composer is rendered. The check is deferred to
+	 * the next frame because a composer that autofocuses has already moved the
+	 * caret into its editor by then; in that case the panel must not steal it
+	 * back.
+	 */
 	useEffect(() => {
-		if (!autoFocus) asideRef.current?.focus();
-	}, [autoFocus]);
+		const frame = requestAnimationFrame(() => {
+			const panel = asideRef.current;
+
+			if (!panel) return;
+			if (panel.contains(document.activeElement)) return;
+
+			panel.focus();
+		});
+
+		return () => cancelAnimationFrame(frame);
+	}, []);
 
 	const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
 		const element = scrollRef.current;
