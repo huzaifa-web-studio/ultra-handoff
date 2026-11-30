@@ -11,7 +11,6 @@
  * Used by: `routes/_app/$orgSlug.index.tsx`.
  */
 
-import { Button } from "@org/ui/components/button";
 import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -19,7 +18,8 @@ import { authClient } from "#/features/auth/client";
 import { ProjectDialog } from "#/features/projects/project-dialog";
 import { ActivityCard } from "./activity-card";
 import { AttentionCard } from "./attention-card";
-import { BentoGrid } from "./bento";
+import { BentoCard, BentoGrid } from "./bento";
+import { CardError } from "./card-error";
 import { DashboardHeader } from "./dashboard-header";
 import { DashboardSkeleton } from "./dashboard-skeleton";
 import { GettingStartedCard } from "./getting-started-card";
@@ -38,13 +38,17 @@ export function DashboardPage({ orgSlug }: { orgSlug: string }) {
 
 	const data = query.data;
 	const canCreateProject = data?.viewer.canCreateProject ?? false;
+	// The Getting Started panel already offers the create action. Two identical
+	// primary buttons on one screen read as two different tasks.
+	const isEmptyWorkspace = data?.counts.projects.total === 0;
+	const showCreateAction = canCreateProject && !isEmptyWorkspace;
 
 	return (
 		<div className="flex flex-col gap-6">
 			<DashboardHeader
 				organizationName={activeOrganization?.name ?? null}
 				viewerName={session?.user.name}
-				canCreateProject={canCreateProject}
+				canCreateProject={showCreateAction}
 				onCreateProject={() => setCreateOpen(true)}
 			/>
 
@@ -62,26 +66,33 @@ export function DashboardPage({ orgSlug }: { orgSlug: string }) {
 			{query.isPending && !data ? (
 				<DashboardSkeleton />
 			) : query.isError && !data ? (
-				<div
-					role="alert"
-					className="flex flex-wrap items-center gap-3 border border-danger bg-danger-bg p-4 text-sm text-danger"
-				>
-					<CircleAlertIcon className="size-4 shrink-0" aria-hidden />
-					<span className="min-w-0 flex-1">
-						{query.error instanceof Error
-							? query.error.message
-							: "Could not load your overview."}
-					</span>
-					<Button
-						variant="surface"
-						size="sm"
-						onPress={() => {
-							void query.refetch();
-						}}
+				/*
+				 * Only the overview query failed. Activity and Messages have
+				 * their own queries, so they keep rendering instead of being
+				 * replaced by one page wide error.
+				 */
+				<BentoGrid>
+					<BentoCard
+						title="Overview unavailable"
+						icon={CircleAlertIcon}
+						className={DASHBOARD_SPAN.myWork}
 					>
-						Try again
-					</Button>
-				</div>
+						<div className="flex h-full items-center">
+							<CardError
+								message={
+									query.error instanceof Error
+										? query.error.message
+										: "Could not load your overview."
+								}
+								onRetry={() => {
+									void query.refetch();
+								}}
+							/>
+						</div>
+					</BentoCard>
+					<ActivityCard orgSlug={orgSlug} className={DASHBOARD_SPAN.activity} />
+					<MessagesCard orgSlug={orgSlug} className={DASHBOARD_SPAN.messages} />
+				</BentoGrid>
 			) : data ? (
 				data.counts.projects.total === 0 ? (
 					<GettingStartedCard

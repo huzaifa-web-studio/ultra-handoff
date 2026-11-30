@@ -41,6 +41,11 @@ export function MyWorkCard({
 			badge={assignments.total > 0 ? assignments.total : undefined}
 			className={className}
 			padded={false}
+			footer={
+				items.length > 0 && assignments.hasMore
+					? `Showing ${items.length} of ${assignments.total} most urgent assignments.`
+					: undefined
+			}
 		>
 			{items.length === 0 ? (
 				<div className="flex h-full items-center justify-center p-4">
@@ -60,25 +65,17 @@ export function MyWorkCard({
 					/>
 				</div>
 			) : (
-				<>
-					<ul className="flex flex-col divide-y divide-app-border">
-						{items.map((assignment) => (
-							<li key={assignment.id}>
-								<MilestoneWorkRow
-									orgSlug={orgSlug}
-									milestone={assignment}
-									today={today}
-								/>
-							</li>
-						))}
-					</ul>
-
-					{assignments.hasMore && (
-						<p className="border-t border-app-border px-4 py-2 text-xs text-app-text-muted">
-							Showing your {items.length} most urgent assignments.
-						</p>
-					)}
-				</>
+				<ul className="flex flex-col divide-y divide-app-border">
+					{items.map((assignment) => (
+						<li key={assignment.id}>
+							<MilestoneWorkRow
+								orgSlug={orgSlug}
+								milestone={assignment}
+								today={today}
+							/>
+						</li>
+					))}
+				</ul>
 			)}
 		</BentoCard>
 	);

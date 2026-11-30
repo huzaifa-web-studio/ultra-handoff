@@ -33,10 +33,10 @@ export function ProgressCardSkeleton({ className }: { className?: string }) {
 			icon={ChartNoAxesColumnIcon}
 			className={className}
 		>
-			<div className="flex h-full flex-col justify-between gap-4">
+			<div className="flex h-full flex-col gap-3">
 				<Skeleton className="h-8 w-24" />
 				<Skeleton className="h-2 w-full" />
-				<div className="grid grid-cols-2 gap-2">
+				<div className="grid grid-cols-2 gap-1.5">
 					{SKELETON_ROWS.slice(0, 4).map((key) => (
 						<Skeleton key={key} className="h-3 w-full" />
 					))}

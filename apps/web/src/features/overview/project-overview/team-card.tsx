@@ -17,8 +17,8 @@ import { projectRoleLabel } from "#/features/projects/permissions";
 import { BentoCard } from "../bento";
 import { CardEmpty } from "../card-empty";
 
-/** Avatars shown before the +N badge. */
-const STACK_MAX = 5;
+/** Members listed before the "+N more" line. */
+const STACK_MAX = 4;
 
 /** Role order for the summary line, staff first. */
 const ROLE_ORDER = ["owner", "admin", "member", "client"] as const;
@@ -72,7 +72,12 @@ export function TeamCard({
 					/>
 				</div>
 			) : (
-				<div className="flex h-full flex-col justify-between gap-3">
+				/*
+				 * The card lists people, not just an avatar stack. Names and
+				 * roles fill the fixed height with useful content instead of
+				 * spreading three small elements across large gaps.
+				 */
+				<div className="flex h-full flex-col gap-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<span className="text-sm font-medium text-app-text">{label}</span>
 						{canManage && (
@@ -82,33 +87,41 @@ export function TeamCard({
 						)}
 					</div>
 
-					{/*
-					 * A fieldset gives the overlapping avatars one group label.
-					 * Each avatar stays a real profile link, so the group is not
-					 * hidden from the accessibility tree.
-					 */}
-					<fieldset
-						className="m-0 flex min-w-0 -space-x-2 border-0 p-0"
-						aria-label={label}
-					>
+					<ul className="flex min-h-0 flex-col gap-2">
 						{visible.map((member) => (
-							<MemberAvatar
+							<li
 								key={member.userId}
-								userId={member.userId}
-								size="sm"
-								name={member.name}
-								src={member.image}
-								className="ring-2 ring-app-panel"
-							/>
+								className="flex min-w-0 items-center gap-2"
+							>
+								<MemberAvatar
+									userId={member.userId}
+									size="sm"
+									name={member.name}
+									src={member.image}
+								/>
+								<span
+									className="min-w-0 flex-1 truncate text-sm text-app-text"
+									title={member.name}
+								>
+									{member.name}
+								</span>
+								<span className="shrink-0 text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
+									{projectRoleLabel(member.role)}
+								</span>
+							</li>
 						))}
-						{remaining > 0 && (
-							<span className="flex size-6 items-center justify-center rounded-full bg-app-panel-subtle text-xs font-medium text-app-text-muted ring-2 ring-app-panel">
-								+{remaining}
-							</span>
-						)}
-					</fieldset>
+					</ul>
 
-					<p className="text-xs text-app-text-muted">{roleSummary(members)}</p>
+					<div className="mt-auto flex flex-col gap-0.5">
+						{remaining > 0 && (
+							<p className="text-xs text-app-text-muted">
+								+{remaining} more {remaining === 1 ? "person" : "people"}
+							</p>
+						)}
+						<p className="text-xs text-app-text-muted">
+							{roleSummary(members)}
+						</p>
+					</div>
 				</div>
 			)}
 		</BentoCard>

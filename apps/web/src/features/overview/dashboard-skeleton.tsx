@@ -83,7 +83,7 @@ export function DashboardSkeleton() {
 					icon={UsersIcon}
 					className={DASHBOARD_SPAN.projects}
 				>
-					<div className="grid gap-3 xl:grid-cols-2">
+					<div className="grid gap-3 md:grid-cols-2">
 						{SKELETON_ROWS.map((key) => (
 							<Skeleton key={key} className="h-36 w-full" />
 						))}

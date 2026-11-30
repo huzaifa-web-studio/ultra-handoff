@@ -60,6 +60,13 @@ export function ProjectOverview({
 
 	return (
 		<div className="flex flex-col gap-6">
+			{/* A failed refresh keeps the last cards and says so. */}
+			{overviewQuery.isError && data && (
+				<output className="block border border-warning bg-warning-bg px-4 py-2 text-xs text-warning">
+					Could not refresh the overview. Showing the last loaded data.
+				</output>
+			)}
+
 			{dataError && (
 				<CardError
 					message={

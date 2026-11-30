@@ -91,7 +91,11 @@ export function ActivityCard({
 							key={notification.id}
 							className="border-b border-app-border last:border-b-0"
 						>
-							<NotificationItem notification={notification} orgSlug={orgSlug} />
+							<NotificationItem
+								notification={notification}
+								orgSlug={orgSlug}
+								compact
+							/>
 						</li>
 					))}
 				</ul>

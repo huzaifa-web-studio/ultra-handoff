@@ -21,6 +21,7 @@ import { formatDateTime, formatRelativeTime } from "#/lib/date";
 import type { OverviewProject } from "./api";
 import { BentoCard, CARD_ACTION_CLASS } from "./bento";
 import { CardEmpty } from "./card-empty";
+import { milestoneProgress } from "./progress";
 
 /** Cards shown before the header link takes over. */
 const PREVIEW_PROJECTS = 8;
@@ -62,6 +63,11 @@ export function ProjectsCard({
 				</Link>
 			}
 			className={className}
+			footer={
+				activeCount > visible.length
+					? `Showing ${visible.length} of ${activeCount} active projects.`
+					: undefined
+			}
 		>
 			{visible.length === 0 ? (
 				<div className="flex h-full items-center justify-center">
@@ -85,7 +91,7 @@ export function ProjectsCard({
 					/>
 				</div>
 			) : (
-				<ul className="grid gap-3 xl:grid-cols-2">
+				<ul className="grid gap-3 md:grid-cols-2">
 					{visible.map((project) => (
 						<li key={project.id} className="min-w-0">
 							<ProjectMiniCard
@@ -112,9 +118,11 @@ function ProjectMiniCard({
 	unread: number;
 }) {
 	const { milestones } = project;
-	const planned = milestones.total - milestones.cancelled;
-	const percent =
-		planned > 0 ? Math.round((milestones.done / planned) * 100) : 0;
+	const { planned, percent } = milestoneProgress({
+		total: milestones.total,
+		done: milestones.done,
+		cancelled: milestones.cancelled,
+	});
 	const progressLabel =
 		planned > 0
 			? `${milestones.done} of ${planned} milestones done`

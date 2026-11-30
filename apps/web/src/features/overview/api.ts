@@ -40,7 +40,8 @@ export type OverviewProject = WorkspaceOverviewResponse["projects"][number];
 export type OverviewAssignment =
 	WorkspaceOverviewResponse["assignments"]["items"][number];
 export type OverviewAssignmentList = WorkspaceOverviewResponse["assignments"];
-export type OverviewUpcoming = WorkspaceOverviewResponse["upcoming"][number];
+export type OverviewUpcomingList = WorkspaceOverviewResponse["upcoming"];
+export type OverviewUpcoming = OverviewUpcomingList["items"][number];
 
 /** The project Overview tab extras. */
 export async function fetchProjectOverview(orgSlug: string, projectId: string) {

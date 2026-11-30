@@ -9,7 +9,10 @@
  */
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
-import { invalidateProjectOverview } from "#/features/overview/keys";
+import {
+	invalidateProjectOverview,
+	invalidateWorkspaceOverview,
+} from "#/features/overview/keys";
 import type {
 	MilestoneDetail,
 	MilestoneDetailResponse,
@@ -88,6 +91,11 @@ export function applyMilestoneEvent(
 	projectId: string,
 	event: MilestoneRealtimeEvent,
 ): void {
+	// The dashboard aggregates assignments, counts and upcoming dates across
+	// projects, so a realtime milestone change invalidates it as well. The
+	// query may not be mounted; marking it stale is enough for the next visit.
+	void invalidateWorkspaceOverview(queryClient, orgSlug);
+
 	const listQuery = {
 		queryKey: [...milestonesKey(orgSlug, projectId), "list"],
 	};
@@ -145,8 +153,10 @@ export function useInvalidateMilestones(orgSlug: string, projectId: string) {
 				queryKey: milestonesKey(orgSlug, projectId),
 			}),
 			// The Overview tab aggregates the same milestones, so a write has
-			// to refresh its counts and lists too.
+			// to refresh its counts and lists too. The workspace dashboard
+			// aggregates them again across projects, so it is invalidated too.
 			invalidateProjectOverview(queryClient, orgSlug, projectId),
+			invalidateWorkspaceOverview(queryClient, orgSlug),
 		]);
 }
 
@@ -160,6 +170,7 @@ export function useInvalidateMilestoneList(orgSlug: string, projectId: string) {
 				queryKey: [...milestonesKey(orgSlug, projectId), "list"],
 			}),
 			invalidateProjectOverview(queryClient, orgSlug, projectId),
+			invalidateWorkspaceOverview(queryClient, orgSlug),
 		]);
 }
 

@@ -50,6 +50,11 @@ export function ProjectMyWorkCard({
 			}
 			className={className}
 			padded={false}
+			footer={
+				items.length > 0 && myMilestones.hasMore
+					? `Showing ${items.length} of ${myMilestones.total} most urgent milestones.`
+					: undefined
+			}
 		>
 			{items.length === 0 ? (
 				<div className="flex h-full items-center justify-center p-4">
@@ -60,26 +65,18 @@ export function ProjectMyWorkCard({
 					/>
 				</div>
 			) : (
-				<>
-					<ul className="flex flex-col divide-y divide-app-border">
-						{items.map((milestone) => (
-							<li key={milestone.id}>
-								<MilestoneWorkRow
-									orgSlug={orgSlug}
-									milestone={{ ...milestone, projectSlug }}
-									today={today}
-									showProject={false}
-								/>
-							</li>
-						))}
-					</ul>
-
-					{myMilestones.hasMore && (
-						<p className="border-t border-app-border px-4 py-2 text-xs text-app-text-muted">
-							Showing your {items.length} most urgent milestones.
-						</p>
-					)}
-				</>
+				<ul className="flex flex-col divide-y divide-app-border">
+					{items.map((milestone) => (
+						<li key={milestone.id}>
+							<MilestoneWorkRow
+								orgSlug={orgSlug}
+								milestone={{ ...milestone, projectSlug }}
+								today={today}
+								showProject={false}
+							/>
+						</li>
+					))}
+				</ul>
 			)}
 		</BentoCard>
 	);

@@ -299,6 +299,15 @@ export async function getWorkspaceOverview(
 			 * caller's own assignments. This is the "what is landing soon"
 			 * answer, so it starts at today and ignores anything undated.
 			 */
+			const upcomingWhere = and(
+				eq(milestone.organizationId, tenant.organizationId),
+				inArray(milestone.status, ACTIVE_STATUSES),
+				isNotNull(milestone.dueDate),
+				gte(milestone.dueDate, today),
+				isNull(project.archivedAt),
+				visibility,
+			);
+
 			const upcomingRows = await tx
 				.select({
 					id: milestone.id,
@@ -310,18 +319,19 @@ export async function getWorkspaceOverview(
 				})
 				.from(milestone)
 				.innerJoin(project, eq(milestone.projectId, project.id))
-				.where(
-					and(
-						eq(milestone.organizationId, tenant.organizationId),
-						inArray(milestone.status, ACTIVE_STATUSES),
-						isNotNull(milestone.dueDate),
-						gte(milestone.dueDate, today),
-						isNull(project.archivedAt),
-						visibility,
-					),
-				)
+				.where(upcomingWhere)
 				.orderBy(asc(milestone.dueDate), asc(milestone.id))
 				.limit(UPCOMING_LIMIT);
+
+			// The card shows a capped list, so it needs the real total. Without
+			// it the badge would claim the visible rows are all the work.
+			const [upcomingCount] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(milestone)
+				.innerJoin(project, eq(milestone.projectId, project.id))
+				.where(upcomingWhere);
+
+			const upcomingTotal = upcomingCount?.total ?? 0;
 
 			const upcoming: OverviewUpcoming[] = upcomingRows.map((row) => ({
 				id: row.id,
@@ -416,7 +426,11 @@ export async function getWorkspaceOverview(
 					total: totalAssignments,
 					hasMore: totalAssignments > assignments.length,
 				},
-				upcoming,
+				upcoming: {
+					items: upcoming,
+					total: upcomingTotal,
+					hasMore: upcomingTotal > upcoming.length,
+				},
 			};
 		},
 	);

@@ -27,7 +27,7 @@ function DetailRow({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-2 border-b border-app-border pb-2 last:border-b-0 last:pb-0">
+		<div className="flex flex-wrap items-center justify-between gap-2 border-b border-app-border pb-1.5 last:border-b-0 last:pb-0">
 			<dt className="text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
 				{label}
 			</dt>
@@ -49,7 +49,7 @@ export function DetailsCard({
 }) {
 	return (
 		<BentoCard title="Project details" icon={InfoIcon} className={className}>
-			<dl className="flex h-full flex-col justify-between gap-2">
+			<dl className="flex h-full flex-col justify-between gap-1.5">
 				<DetailRow label="Status">
 					<ProjectStatusBadge status={project.status} />
 				</DetailRow>

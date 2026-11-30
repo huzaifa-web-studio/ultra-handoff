@@ -23,7 +23,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-
+import { invalidateProjectOverview } from "#/features/overview/keys";
 import { ApiRequestError } from "#/lib/api";
 import { milestonesKey } from "../hooks";
 import {
@@ -325,6 +325,12 @@ export function useCreateComment(
 				milestoneId,
 				data.comment,
 			);
+
+			// The project Overview tab previews the latest comments. The
+			// realtime event normally covers it, but a reconnecting socket or a
+			// missed event would leave the card stale, so the write path is a
+			// fallback.
+			void invalidateProjectOverview(queryClient, orgSlug, projectId);
 		},
 	});
 }
@@ -348,6 +354,8 @@ export function useUpdateComment(
 				{ milestoneId, comment: data.comment, total: null },
 				"updated",
 			);
+			// An edit changes the preview on the project Overview tab.
+			void invalidateProjectOverview(queryClient, orgSlug, projectId);
 		},
 	});
 }
@@ -416,6 +424,8 @@ export function useDeleteComment(
 				},
 				"deleted",
 			);
+			// A deleted comment must leave the Overview preview as well.
+			void invalidateProjectOverview(queryClient, orgSlug, projectId);
 		},
 	});
 }

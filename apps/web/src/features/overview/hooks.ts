@@ -15,6 +15,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { useRealtimeEvent } from "#/features/realtime/provider";
 import { ApiRequestError } from "#/lib/api";
@@ -72,6 +73,15 @@ function affectsProjectOverview(type: string): boolean {
 }
 
 /**
+ * How long comment events are collected before one refresh.
+ *
+ * A busy discussion emits a comment event for every message, and the Overview
+ * tab does not need to reload its whole payload for each one. Trailing
+ * debounce keeps the card correct while collapsing a burst into one request.
+ */
+const COMMENT_REFRESH_DELAY_MS = 1_500;
+
+/**
  * Refresh the Overview tab when another person changes the project.
  *
  * The provider is mounted by the project workspace, so this hook is only used
@@ -83,13 +93,34 @@ export function useProjectOverviewRealtime(
 	projectId: string | null,
 ) {
 	const queryClient = useQueryClient();
+	const commentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	// A tab can close while a burst is still being collected. Clearing the
+	// timer avoids a refresh against a query nobody is reading.
+	useEffect(
+		() => () => {
+			if (commentTimer.current) clearTimeout(commentTimer.current);
+		},
+		[],
+	);
 
 	useRealtimeEvent((event) => {
 		if (!projectId) return;
 		if (!affectsProjectOverview(event.type)) return;
 
-		void queryClient.invalidateQueries({
-			queryKey: projectOverviewKey(orgSlug, projectId),
-		});
+		const activeProjectId = projectId;
+		const invalidate = () => {
+			void queryClient.invalidateQueries({
+				queryKey: projectOverviewKey(orgSlug, activeProjectId),
+			});
+		};
+
+		if (event.type.startsWith("comment.")) {
+			if (commentTimer.current) clearTimeout(commentTimer.current);
+			commentTimer.current = setTimeout(invalidate, COMMENT_REFRESH_DELAY_MS);
+			return;
+		}
+
+		invalidate();
 	});
 }

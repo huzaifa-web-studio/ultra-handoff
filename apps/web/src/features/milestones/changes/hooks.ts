@@ -17,7 +17,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { invalidateProjectOverview } from "#/features/overview/keys";
+import {
+	invalidateProjectOverview,
+	invalidateWorkspaceOverview,
+} from "#/features/overview/keys";
 import { ApiRequestError } from "#/lib/api";
 import type { MilestoneDetailResponse } from "../api";
 import { milestoneDetailKey, milestonesKey } from "../hooks";
@@ -129,8 +132,11 @@ function useApplyWrite(
 			queryKey: changesKey(orgSlug, projectId, milestoneId),
 		});
 		// The project Overview tab counts open requests, so it refreshes on
-		// every decision, not only when a new milestone is created.
+		// every decision, not only when a new milestone is created. The
+		// dashboard's Changes tile aggregates the same count, so it refreshes
+		// too.
 		void invalidateProjectOverview(queryClient, orgSlug, projectId);
+		void invalidateWorkspaceOverview(queryClient, orgSlug);
 
 		// Moving a request creates a milestone, so the list and the counts have
 		// to be read again.

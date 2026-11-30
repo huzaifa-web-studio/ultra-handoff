@@ -21,6 +21,7 @@ import { MILESTONE_STATUS_LABELS } from "#/features/milestones/schema";
 import type { ProjectOverviewResponse } from "../api";
 import { BentoCard } from "../bento";
 import { CardEmpty } from "../card-empty";
+import { milestoneProgress } from "../progress";
 
 /** The statuses in the bar, in workflow order. Cancelled is handled apart. */
 const SEGMENTS = [
@@ -49,16 +50,27 @@ export function ProgressCard({
 	className?: string;
 }) {
 	const { milestones } = counts;
-	const planned = milestones.all - milestones.cancelled;
-	const done = milestones.done;
-	const percent = planned > 0 ? Math.round((done / planned) * 100) : 0;
+	const { planned, done, percent } = milestoneProgress({
+		all: milestones.all,
+		done: milestones.done,
+		cancelled: milestones.cancelled,
+	});
 
-	const summary = SEGMENTS.filter((segment) => milestones[segment.key] > 0)
-		.map(
-			(segment) =>
-				`${milestones[segment.key]} ${MILESTONE_STATUS_LABELS[segment.status].toLowerCase()}`,
-		)
-		.join(", ");
+	const summaryParts = SEGMENTS.filter(
+		(segment) => milestones[segment.key] > 0,
+	).map(
+		(segment) =>
+			`${milestones[segment.key]} ${MILESTONE_STATUS_LABELS[segment.status].toLowerCase()}`,
+	);
+
+	// The visible legend includes cancelled, so the text alternative must too.
+	if (milestones.cancelled > 0) {
+		summaryParts.push(
+			`${milestones.cancelled} ${MILESTONE_STATUS_LABELS.cancelled.toLowerCase()}`,
+		);
+	}
+
+	const summary = summaryParts.join(", ");
 
 	return (
 		<BentoCard
@@ -85,10 +97,10 @@ export function ProgressCard({
 					/>
 				</div>
 			) : (
-				<div className="flex h-full flex-col justify-between gap-4">
-					<div className="flex flex-wrap items-end justify-between gap-3">
+				<div className="flex h-full flex-col gap-3">
+					<div className="flex flex-wrap items-end justify-between gap-2">
 						<div className="flex items-baseline gap-2">
-							<span className="font-display text-3xl leading-none font-bold text-app-text">
+							<span className="font-display text-2xl leading-none font-bold text-app-text">
 								{percent}%
 							</span>
 							<span className="text-xs text-app-text-muted">
@@ -119,7 +131,12 @@ export function ProgressCard({
 						})}
 					</div>
 
-					<ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+					{/*
+					 * The legend is deliberately compact. The card is one bento
+					 * row tall, and at 1280 the change request row used to be
+					 * pushed out of view by the legend.
+					 */}
+					<ul className="grid grid-cols-2 gap-x-3 gap-y-1.5">
 						{SEGMENTS.map((segment) => {
 							const count = milestones[segment.key];
 							if (count === 0) return null;
@@ -127,7 +144,7 @@ export function ProgressCard({
 							return (
 								<li
 									key={segment.status}
-									className="flex items-center gap-2 text-xs text-app-text-muted"
+									className="flex items-center gap-1.5 text-[0.7rem] text-app-text-muted"
 								>
 									<span
 										className={`size-2 shrink-0 ${segment.bar}`}
@@ -142,7 +159,7 @@ export function ProgressCard({
 						})}
 
 						{milestones.cancelled > 0 && (
-							<li className="flex items-center gap-2 text-xs text-app-text-muted">
+							<li className="flex items-center gap-1.5 text-[0.7rem] text-app-text-muted">
 								<span
 									className="size-2 shrink-0 bg-milestone-cancelled"
 									aria-hidden
@@ -157,7 +174,7 @@ export function ProgressCard({
 						)}
 					</ul>
 
-					<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border pt-3">
+					<div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-app-border pt-2">
 						<span className="inline-flex items-center gap-1.5 text-xs text-app-text-muted">
 							<GitPullRequestIcon className="size-3.5" aria-hidden />
 							{counts.changeRequests.open === 0

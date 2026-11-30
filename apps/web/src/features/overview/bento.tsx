@@ -75,6 +75,7 @@ export function BentoCard({
 	badge,
 	action,
 	children,
+	footer,
 	className,
 	bodyClassName,
 	padded = true,
@@ -85,6 +86,14 @@ export function BentoCard({
 	/** A link or button in the heading row. */
 	action?: ReactNode;
 	children: ReactNode;
+	/**
+	 * A short note pinned below the scroll body.
+	 *
+	 * Why it is not part of `children`: a cap footnote inside the scroll area
+	 * scrolls out of sight, which makes a truncated list look complete. A
+	 * footer stays visible while the rows move.
+	 */
+	footer?: ReactNode;
 	className?: string;
 	bodyClassName?: string;
 	/** Set false when the body renders its own row padding. */
@@ -125,6 +134,12 @@ export function BentoCard({
 			>
 				{children}
 			</div>
+
+			{footer !== undefined && (
+				<div className="shrink-0 border-t border-app-border px-4 py-2 text-xs text-app-text-muted">
+					{footer}
+				</div>
+			)}
 		</section>
 	);
 }

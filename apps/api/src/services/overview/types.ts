@@ -104,8 +104,13 @@ export type WorkspaceOverview = {
 	};
 	projects: OverviewProject[];
 	assignments: OverviewCappedList<OverviewAssignment>;
-	/** The next few milestones due across the visible active projects. */
-	upcoming: OverviewUpcoming[];
+	/**
+	 * The next few milestones due across the visible active projects.
+	 *
+	 * A capped list with a real total, so the card can say "showing 5 of 7"
+	 * instead of presenting a truncated list as complete.
+	 */
+	upcoming: OverviewCappedList<OverviewUpcoming>;
 };
 
 /** One recent comment on a milestone in the open project. */

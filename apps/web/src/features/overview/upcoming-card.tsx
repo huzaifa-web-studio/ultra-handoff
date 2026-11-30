@@ -11,10 +11,11 @@
  * Used by: `dashboard-page.tsx`.
  */
 
+import { Link } from "@tanstack/react-router";
 import { CalendarClockIcon } from "lucide-react";
 
-import type { OverviewUpcoming } from "./api";
-import { BentoCard } from "./bento";
+import type { OverviewUpcomingList } from "./api";
+import { BentoCard, CARD_ACTION_CLASS } from "./bento";
 import { CardEmpty } from "./card-empty";
 import { MilestoneWorkRow } from "./milestone-work-row";
 
@@ -26,18 +27,34 @@ export function UpcomingCard({
 }: {
 	orgSlug: string;
 	today: string;
-	upcoming: OverviewUpcoming[];
+	upcoming: OverviewUpcomingList;
 	className?: string;
 }) {
+	const { items, total, hasMore } = upcoming;
+
 	return (
 		<BentoCard
 			title="Upcoming"
 			icon={CalendarClockIcon}
-			badge={upcoming.length > 0 ? upcoming.length : undefined}
+			badge={total > 0 ? total : undefined}
+			action={
+				<Link
+					to="/$orgSlug/projects"
+					params={{ orgSlug }}
+					className={CARD_ACTION_CLASS}
+				>
+					All projects
+				</Link>
+			}
 			className={className}
 			padded={false}
+			footer={
+				hasMore
+					? `Showing the next ${items.length} of ${total} scheduled milestones.`
+					: undefined
+			}
 		>
-			{upcoming.length === 0 ? (
+			{items.length === 0 ? (
 				<div className="flex h-full items-center justify-center p-4">
 					<CardEmpty
 						icon={CalendarClockIcon}
@@ -47,7 +64,7 @@ export function UpcomingCard({
 				</div>
 			) : (
 				<ul className="flex flex-col divide-y divide-app-border">
-					{upcoming.map((milestone) => (
+					{items.map((milestone) => (
 						<li key={milestone.id}>
 							<MilestoneWorkRow
 								orgSlug={orgSlug}

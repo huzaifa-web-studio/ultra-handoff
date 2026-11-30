@@ -80,11 +80,21 @@ export function NotificationItem({
 	notification,
 	orgSlug,
 	onNavigate,
+	compact = false,
 }: {
 	notification: NotificationItemType;
 	orgSlug: string;
 	/** Close the bell or scroll to the top after a click. */
 	onNavigate?: () => void;
+	/**
+	 * A denser row for a dashboard card.
+	 *
+	 * Why: the card is a fixed height one row bento tile. The full row with a
+	 * separate timestamp line fits only two notifications, which makes the
+	 * "Recent activity" card look empty. The compact row keeps the title, a one
+	 * line preview and the time on the title line.
+	 */
+	compact?: boolean;
 }) {
 	const navigate = useNavigate();
 	const markRead = useMarkNotificationRead(orgSlug);
@@ -113,18 +123,33 @@ export function NotificationItem({
 			type="button"
 			onClick={open}
 			className={cn(
-				"flex w-full cursor-pointer items-start gap-3 border-b border-app-border px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-app-panel-subtle focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
+				"flex w-full cursor-pointer items-start border-b border-app-border text-left transition-colors last:border-b-0 hover:bg-app-panel-subtle focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none",
+				compact ? "gap-2.5 px-4 py-2" : "gap-3 px-4 py-3",
 				unread ? "bg-app-panel" : "bg-app-panel-subtle/40",
 			)}
 		>
-			<span className="mt-0.5 text-app-text-muted">
+			<span className={cn("text-app-text-muted", compact ? "mt-px" : "mt-0.5")}>
 				<NotificationIcon type={notification.type} />
 			</span>
 			<span className="min-w-0 flex-1">
 				<span className="flex items-start gap-2">
-					<span className="min-w-0 flex-1 text-sm font-medium text-app-text">
+					<span
+						className={cn(
+							"min-w-0 flex-1 text-sm font-medium text-app-text",
+							compact && "line-clamp-1",
+						)}
+						title={compact ? notification.title : undefined}
+					>
 						{notification.title}
 					</span>
+					{compact && (
+						<span
+							className="shrink-0 text-[0.65rem] text-app-text-muted"
+							title={formatDateTime(notification.createdAt)}
+						>
+							{formatRelativeTime(notification.createdAt)}
+						</span>
+					)}
 					{unread ? (
 						<>
 							<span
@@ -135,15 +160,22 @@ export function NotificationItem({
 						</>
 					) : null}
 				</span>
-				<span className="mt-0.5 block text-xs text-app-text-muted">
+				<span
+					className={cn(
+						"block text-xs text-app-text-muted",
+						compact ? "mt-0.5 line-clamp-1" : "mt-0.5",
+					)}
+				>
 					{notification.body}
 				</span>
-				<span
-					className="mt-1 block text-[0.65rem] text-app-text-muted"
-					title={formatDateTime(notification.createdAt)}
-				>
-					{formatRelativeTime(notification.createdAt)}
-				</span>
+				{!compact && (
+					<span
+						className="mt-1 block text-[0.65rem] text-app-text-muted"
+						title={formatDateTime(notification.createdAt)}
+					>
+						{formatRelativeTime(notification.createdAt)}
+					</span>
+				)}
 			</span>
 		</button>
 	);

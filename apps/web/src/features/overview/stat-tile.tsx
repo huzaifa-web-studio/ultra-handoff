@@ -43,13 +43,19 @@ export function StatTile({
 	return (
 		<div
 			className={cn(
-				"flex h-full flex-col gap-1 border border-app-border bg-app-panel-subtle p-3",
+				"flex h-full min-h-0 flex-col gap-0.5 border border-app-border bg-app-panel-subtle p-2.5",
 				className,
 			)}
 		>
-			<span className="flex items-center gap-1.5 text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
-				{Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
-				<span className="truncate">{label}</span>
+			<span className="flex items-start gap-1 text-[0.62rem] leading-tight font-semibold tracking-[0.12em] text-app-text-muted uppercase">
+				{Icon && <Icon className="mt-px size-3 shrink-0" aria-hidden />}
+				{/*
+				 * The label wraps instead of truncating. A four tile card at
+				 * tablet is narrow, and "IN REV..." is worse than two lines.
+				 * The smaller type and tracking keep a single word such as
+				 * "OVERDUE" on one line at the narrowest card width.
+				 */}
+				<span className="min-w-0 break-words">{label}</span>
 			</span>
 			<span
 				className={cn(
@@ -59,7 +65,7 @@ export function StatTile({
 			>
 				{value}
 			</span>
-			<span className="truncate text-xs text-app-text-muted">{hint}</span>
+			<span className="text-xs leading-tight text-app-text-muted">{hint}</span>
 		</div>
 	);
 }
