@@ -99,10 +99,10 @@ export function SaveStatus({
 /**
  * One reader opened tab in the strip.
  *
- * Why its own component: scope tabs and comment tabs share one strip, and two
- * copies of the close button is how the keyboard behaviour drifts. The first
- * reader tab carries the vertical rule that separates the fixed sections from
- * the reader's own tabs.
+ * Why its own component: a scope tab has a label and a close button, and two
+ * copies of that markup is how the keyboard behaviour drifts. The first reader
+ * tab carries the vertical rule that separates the fixed sections from the
+ * reader's own tabs.
  */
 export function ReaderTabTrigger({
 	tabKey,

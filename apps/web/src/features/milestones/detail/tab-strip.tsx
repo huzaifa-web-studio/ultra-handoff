@@ -12,9 +12,8 @@
  */
 
 import { TabsList, TabsTrigger } from "@org/ui/components/tabs";
-import type { OpenCommentTab } from "../comments/tabs-storage";
 import type { OpenScopeTab } from "../scope/tabs-storage";
-import { commentTabKey, scopeTabKey } from "../tabs";
+import { scopeTabKey } from "../tabs";
 import { ReaderTabTrigger } from "./atoms";
 
 /** A mutable ref, kept structural so the component does not import React types. */
@@ -24,17 +23,13 @@ export function MilestoneTabStrip({
 	openChangeRequestCount,
 	unreadComments,
 	scopeTabs,
-	commentTabs,
 	closeScopeTab,
-	closeCommentTab,
 	tabRefs,
 }: {
 	openChangeRequestCount: number;
 	unreadComments: number;
 	scopeTabs: OpenScopeTab[];
-	commentTabs: OpenCommentTab[];
 	closeScopeTab: (id: string) => void;
-	closeCommentTab: (id: string) => void;
 	tabRefs: Mutable<Map<string, HTMLDivElement>>;
 }) {
 	return (
@@ -67,11 +62,10 @@ export function MilestoneTabStrip({
 			</TabsTrigger>
 
 			{/*
-			 * Reader opened tabs. Scope tabs come first, then focused
-			 * discussions, so the strip groups by what the tab shows. The
-			 * first one carries the vertical rule that separates the fixed
-			 * sections from the reader's own tabs. The list scrolls
-			 * horizontally, so opening many stays usable.
+			 * Reader opened scope tabs. They follow the fixed sections, and the
+			 * first one carries the vertical rule that separates the two
+			 * groups. The list scrolls horizontally, so opening many stays
+			 * usable.
 			 */}
 			{scopeTabs.map((tab, index) => {
 				const key = scopeTabKey(tab.id);
@@ -84,28 +78,6 @@ export function MilestoneTabStrip({
 						ariaLabel={tab.label}
 						first={index === 0}
 						onClose={() => closeScopeTab(tab.id)}
-						registerRef={(element) => {
-							if (element) {
-								tabRefs.current.set(key, element);
-							} else {
-								tabRefs.current.delete(key);
-							}
-						}}
-					/>
-				);
-			})}
-
-			{commentTabs.map((tab, index) => {
-				const key = commentTabKey(tab.id);
-
-				return (
-					<ReaderTabTrigger
-						key={key}
-						tabKey={key}
-						label={tab.label}
-						ariaLabel={tab.title}
-						first={scopeTabs.length === 0 && index === 0}
-						onClose={() => closeCommentTab(tab.id)}
 						registerRef={(element) => {
 							if (element) {
 								tabRefs.current.set(key, element);

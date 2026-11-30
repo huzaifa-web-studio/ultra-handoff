@@ -4,15 +4,20 @@
  * One comment, with its metadata, body and author actions.
  *
  * Why one component for roots and replies: they differ only in density and in
- * whether Reply is offered. One file keeps the edit and delete behaviour
- * identical for both, which is what stops a reply from quietly gaining an
- * action its root does not have.
+ * whether the reply affordance is offered. One file keeps the edit and delete
+ * behaviour identical for both, which is what stops a reply from quietly
+ * gaining an action its root does not have.
  *
  * Actions sit at the right edge of the author row, icon only, each with a
- * tooltip for pointer users and an aria-label for assistive technology. Keeping
- * them in the header means the message body stays a clean reading column.
+ * tooltip for pointer users and an aria-label for assistive technology. A fine
+ * pointer reveals them on hover, and a touch device or keyboard keeps them
+ * visible, so nothing is hover only.
  *
- * Used by: comment-thread.tsx.
+ * The reply count chip under a root is the entry point to the thread panel. It
+ * is hidden on the root inside the panel itself, where the whole conversation is
+ * already on screen.
+ *
+ * Used by: comment-thread.tsx and the timeline in comment-tab.tsx.
  */
 
 import { Button } from "@org/ui/components/button";
@@ -23,16 +28,12 @@ import {
 } from "@org/ui/components/message";
 import { Tooltip, TooltipTrigger } from "@org/ui/components/tooltip";
 import { cn } from "cn";
-import {
-	PencilIcon,
-	ReplyIcon,
-	SquareArrowOutUpRightIcon,
-	Trash2Icon,
-} from "lucide-react";
+import { PencilIcon, ReplyIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { MemberAvatar } from "#/components/member-hover-card";
+import { ThreadChip } from "#/components/thread-chip";
 import { formatCommentTime, formatDateTime } from "#/lib/date";
 import type { Comment } from "./api";
 import {
@@ -87,7 +88,11 @@ export function CommentItem({
 	isReply = false,
 	canComment,
 	onReply,
-	onOpenTab,
+	replyCount = 0,
+	unreadReplyCount = 0,
+	repliesOpen = false,
+	hideReply = false,
+	highlighted = false,
 	onRequestDelete,
 }: {
 	orgSlug: string;
@@ -99,10 +104,18 @@ export function CommentItem({
 	comment: Comment;
 	isReply?: boolean;
 	canComment: boolean;
-	/** Present on a root only. Replies are one level deep. */
+	/** Present on a root. Opens the thread panel and focuses its composer. */
 	onReply?: () => void;
-	/** Present on a root in the main comments tab, not inside a focused tab. */
-	onOpenTab?: () => void;
+	/** Replies on the root, shown as the thread chip. */
+	replyCount?: number;
+	/** Replies this viewer has not read, shown as a dot on the chip. */
+	unreadReplyCount?: number;
+	/** True while the thread panel is showing this root. */
+	repliesOpen?: boolean;
+	/** True on the root inside the panel, where replying is the whole point. */
+	hideReply?: boolean;
+	/** True while a search jump is pointing at this comment. */
+	highlighted?: boolean;
 	onRequestDelete: (comment: Comment) => void;
 }) {
 	const update = useUpdateComment(orgSlug, projectId, milestoneId);
@@ -189,7 +202,13 @@ export function CommentItem({
 		 * paired with the You chip in the header so the signal is never colour
 		 * only.
 		 */
-		<div className={cn(isOwn && "border-l-2 border-app-focus pl-3")}>
+		<div
+			className={cn(
+				"group/comment transition-colors hover:bg-app-panel-subtle",
+				isOwn && "border-l-2 border-app-focus pl-3",
+				highlighted && "bg-app-selected/40 outline outline-app-focus",
+			)}
+		>
 			<Message align="start" className={cn(isReply ? "gap-2" : "gap-3")}>
 				<MessageAvatar className="self-start">
 					<MemberAvatar
@@ -252,16 +271,17 @@ export function CommentItem({
 						</div>
 
 						{!deleted && !editing && (
-							<div className="ml-auto flex shrink-0 items-center gap-0.5">
-								{onReply && canComment && (
+							<div
+								className={cn(
+									"ml-auto flex shrink-0 items-center gap-0.5 transition-opacity",
+									"pointer-fine:opacity-0",
+									"pointer-fine:group-hover/comment:opacity-100",
+									"pointer-fine:group-focus-within/comment:opacity-100",
+								)}
+							>
+								{!hideReply && onReply && canComment && (
 									<CommentAction label="Reply" onPress={onReply}>
 										<ReplyIcon aria-hidden />
-									</CommentAction>
-								)}
-
-								{onOpenTab && (
-									<CommentAction label="Open as tab" onPress={onOpenTab}>
-										<SquareArrowOutUpRightIcon aria-hidden />
 									</CommentAction>
 								)}
 
@@ -357,6 +377,20 @@ export function CommentItem({
 							canToggleChecklist={comment.canEdit}
 							checklistPending={toggleChecklist.isPending}
 							onToggleChecklist={handleToggleChecklist}
+						/>
+					)}
+
+					{/*
+					 * A deleted root keeps its chip. Hiding it would strand every
+					 * reply behind a row that is no longer clickable, so the chip
+					 * stays and the panel opens read only.
+					 */}
+					{!hideReply && onReply && replyCount > 0 && (
+						<ThreadChip
+							replyCount={replyCount}
+							unreadReplyCount={unreadReplyCount}
+							open={repliesOpen}
+							onOpen={onReply}
 						/>
 					)}
 				</MessageContent>

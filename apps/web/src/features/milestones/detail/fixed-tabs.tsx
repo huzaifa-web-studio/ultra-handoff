@@ -17,7 +17,6 @@ import type {
 	MilestoneViewer,
 } from "../api";
 import { ChangesTab } from "../changes/changes-tab";
-import type { Comment } from "../comments/api";
 import { CommentTab } from "../comments/comment-tab";
 import type { AssignableMember } from "../milestone-assignee-field";
 import { ScopeTab } from "../scope/scope-tab";
@@ -36,10 +35,11 @@ export function MilestoneFixedTabs({
 	scopeEntries,
 	effectiveSelectedTab,
 	commentsOpened,
+	activeThreadId,
+	openThread,
+	closeThread,
 	openBaselineScopeTab,
 	openEntryScopeTab,
-	openCommentTab,
-	openCommentTabById,
 	onTabChange,
 }: {
 	orgSlug: string;
@@ -54,10 +54,14 @@ export function MilestoneFixedTabs({
 	scopeEntries: MilestoneScopeEntrySummary[];
 	effectiveSelectedTab: MilestoneTabKey;
 	commentsOpened: boolean;
+	/** The root comment whose thread panel is open, if any. */
+	activeThreadId: string | null;
+	/** Open the thread panel on one root. */
+	openThread: (rootId: string) => void;
+	/** Close the thread panel and return to the full discussion. */
+	closeThread: () => void;
 	openBaselineScopeTab: () => void;
 	openEntryScopeTab: (entry: MilestoneScopeEntrySummary) => void;
-	openCommentTab: (comment: Comment) => void;
-	openCommentTabById: (id: string) => void;
 	onTabChange: (tab: MilestoneTabKey) => void;
 }) {
 	return (
@@ -125,8 +129,9 @@ export function MilestoneFixedTabs({
 						canComment={viewer.canComment}
 						archived={viewer.archived}
 						active={effectiveSelectedTab === "comments"}
-						onOpenCommentTab={openCommentTab}
-						onOpenCommentById={openCommentTabById}
+						activeThreadId={activeThreadId}
+						onOpenThread={openThread}
+						onCloseThread={closeThread}
 					/>
 				)}
 			</TabsContent>

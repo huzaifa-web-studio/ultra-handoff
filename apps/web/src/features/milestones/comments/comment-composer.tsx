@@ -25,7 +25,8 @@
 import { Button } from "@org/ui/components/button";
 import { cn } from "cn";
 import { ReplyIcon, SendIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { draftStorageKey, readDraft, writeDraft } from "#/lib/drafts";
 import { useMilestoneTypingSender } from "#/lib/realtime/typing-sender";
 import {
 	COMMENT_TEXT_MAX,
@@ -43,6 +44,7 @@ export function CommentComposer({
 	milestoneId,
 	parentId = null,
 	replyingToName,
+	draftId,
 	autoFocus = false,
 	focusToken = 0,
 	onDone,
@@ -55,6 +57,11 @@ export function CommentComposer({
 	/** Set for a reply. A reply is one level deep, enforced by the API too. */
 	parentId?: string | null;
 	replyingToName?: string;
+	/**
+	 * Draft scope. Omitted by the main composer, set by the thread panel so a
+	 * half written reply survives closing the panel or switching milestone.
+	 */
+	draftId?: string;
 	autoFocus?: boolean;
 	/** Bumped when Reply is pressed, so the editor focuses even if mounted. */
 	focusToken?: number;
@@ -70,7 +77,20 @@ export function CommentComposer({
 		milestoneId,
 	);
 
-	const [draft, setDraft] = useState<unknown[]>([]);
+	const draftKey = draftId
+		? draftStorageKey("comment", orgSlug, draftId)
+		: null;
+
+	const [draft, setDraft] = useState<unknown[]>(() =>
+		draftKey ? readDraft(draftKey) : [],
+	);
+	// The unmount effect below must see the newest draft, not the one captured
+	// when the effect was created, so the value is mirrored into a ref.
+	const draftRef = useRef(draft);
+	draftRef.current = draft;
+	// The editor only reads its initial value on mount, so a stored draft is
+	// seeded once and replaced with an empty value after a successful post.
+	const [seed, setSeed] = useState<unknown[]>(draft);
 	// Bumped after a successful post to remount the editor with an empty value.
 	const [editorVersion, setEditorVersion] = useState(0);
 	// The main composer stays open after posting, so it keeps the caret ready
@@ -78,6 +98,27 @@ export function CommentComposer({
 	const [focusAfterPost, setFocusAfterPost] = useState(false);
 	const [attachmentUploading, setAttachmentUploading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	// Persist the draft shortly after typing stops. A failure is silent: the
+	// in-memory draft is still there for this mount.
+	useEffect(() => {
+		if (!draftKey) return;
+
+		const timer = setTimeout(() => writeDraft(draftKey, draft), 400);
+
+		return () => clearTimeout(timer);
+	}, [draft, draftKey]);
+
+	/*
+	 * A panel can close before the debounce fires. Writing the newest draft on
+	 * unmount is what stops the last few keystrokes from disappearing when the
+	 * reader closes the thread or switches milestone.
+	 */
+	useEffect(() => {
+		if (!draftKey) return;
+
+		return () => writeDraft(draftKey, draftRef.current);
+	}, [draftKey]);
 
 	const text = commentText(draft);
 	const length = text.length;
@@ -98,6 +139,8 @@ export function CommentComposer({
 		try {
 			await create.mutateAsync({ body: draft, parentId });
 			setDraft([]);
+			setSeed([]);
+			if (draftKey) writeDraft(draftKey, []);
 			setEditorVersion((current) => current + 1);
 			setFocusAfterPost(true);
 			onPosted?.();
@@ -117,9 +160,11 @@ export function CommentComposer({
 				{/*
 				 * The reply target lives in the main composer, not in an inline
 				 * box under the thread. The banner is the visible answer to "who
-				 * am I writing to" and the X clears it.
+				 * am I writing to" and the X clears it. The thread panel passes
+				 * no `onDone`, because the whole panel is already the reply, so
+				 * the banner would only repeat the header.
 				 */}
-				{parentId && (
+				{parentId && onDone && (
 					<div className="flex items-center gap-2 border-b border-app-border bg-app-panel-subtle px-3 py-1.5 text-xs">
 						<ReplyIcon
 							className="size-3.5 shrink-0 text-app-text-muted"
@@ -146,7 +191,7 @@ export function CommentComposer({
 
 				<CommentEditor
 					key={editorVersion}
-					initialValue={[]}
+					initialValue={seed}
 					onChange={(value) => {
 						setDraft(value);
 						notifyTyping();

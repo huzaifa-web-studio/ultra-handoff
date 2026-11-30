@@ -10,7 +10,7 @@
  * It composes four pieces of state:
  *   - fields and autosave, from `use-detail-fields`
  *   - reader opened scope tabs, from `use-detail-tabs`
- *   - focused comment tabs, from `use-comment-tabs`
+ *   - the open comment thread, derived from the URL
  *   - realtime subscriptions, from `use-detail-realtime`
  *
  * The pane is keyed by milestone id by its parent. Switching milestones
@@ -20,7 +20,7 @@
  */
 
 import { Tabs, TabsContent } from "@org/ui/components/tabs";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useProjectUnread } from "#/features/notifications/hooks";
 import type { MilestoneDetail, MilestoneViewer } from "../api";
@@ -28,7 +28,9 @@ import type { AssignableMember } from "../milestone-assignee-field";
 import { MilestoneDeleteDialog } from "../milestone-delete-dialog";
 import { MilestoneStatusReasonDialog } from "../milestone-status-reason-dialog";
 import {
+	commentTabId,
 	commentTabKey,
+	isCommentTabKey,
 	type MilestoneTabKey,
 	resolveMilestoneTab,
 	scopeTabKey,
@@ -38,7 +40,6 @@ import { MilestoneDetailHeader } from "./header";
 import { MilestoneOverviewTab } from "./overview-tab";
 import { MilestoneReaderTabs } from "./reader-tabs";
 import { MilestoneTabStrip } from "./tab-strip";
-import { useCommentTabs } from "./use-comment-tabs";
 import { useDetailFields } from "./use-detail-fields";
 import { useDetailRealtime } from "./use-detail-realtime";
 import { useDetailTabs } from "./use-detail-tabs";
@@ -94,19 +95,32 @@ export function MilestoneDetailContent({
 		selectedTab,
 		onTabChange,
 	});
-	const {
-		commentsOpened,
-		commentTabs,
-		openCommentTab,
-		openCommentTabById,
-		closeCommentTab,
-		handleCommentLoaded,
-	} = useCommentTabs({
-		orgSlug,
-		milestoneId: milestone.id,
-		selectedTab,
-		onTabChange,
-	});
+	/*
+	 * The Comments panel is only mounted after its first visit. Once open it
+	 * stays mounted, so a draft and the list position survive a tab switch
+	 * without paying for an editor on every milestone that is only read.
+	 */
+	const [commentsOpened, setCommentsOpened] = useState(
+		selectedTab === "comments" || isCommentTabKey(selectedTab),
+	);
+
+	useEffect(() => {
+		if (selectedTab === "comments" || isCommentTabKey(selectedTab)) {
+			setCommentsOpened(true);
+		}
+	}, [selectedTab]);
+
+	/*
+	 * A thread is a panel inside the Comments tab, so the URL value only says
+	 * which root is open. The panel reads it, and the same value is what a
+	 * notification link writes.
+	 */
+	const activeThreadId = commentTabId(selectedTab);
+	const openThread = useCallback(
+		(rootId: string) => onTabChange(commentTabKey(rootId)),
+		[onTabChange],
+	);
+	const closeThread = useCallback(() => onTabChange("comments"), [onTabChange]);
 	const { externalUpdate } = useDetailRealtime({
 		orgSlug,
 		projectId,
@@ -136,17 +150,16 @@ export function MilestoneDetailContent({
 	// The strip, the stored list and the URL all describe one selection. A
 	// deep linked tab that is not stored yet still counts as open, so the first
 	// paint is the pane the link names.
-	const openTabKeys = new Set<MilestoneTabKey>([
-		...scopeTabs.map((tab) => scopeTabKey(tab.id)),
-		...commentTabs.map((tab) => commentTabKey(tab.id)),
-	]);
+	const openTabKeys = new Set<MilestoneTabKey>(
+		scopeTabs.map((tab) => scopeTabKey(tab.id)),
+	);
 	const effectiveSelectedTab: MilestoneTabKey = openDeepLinkedScope
 		? selectedTab
 		: resolveMilestoneTab(selectedTab, openTabKeys);
 
 	/*
-	 * Reveal the selected reader tab when the strip is wider than the pane.
-	 * Scope and comment tabs share one strip, so both use the same map.
+	 * Reveal the selected scope tab when the strip is wider than the pane.
+	 * A comment value resolves to Comments, so there is nothing to reveal.
 	 */
 	useEffect(() => {
 		if (
@@ -205,9 +218,7 @@ export function MilestoneDetailContent({
 					openChangeRequestCount={milestone.openChangeRequestCount}
 					unreadComments={unreadComments}
 					scopeTabs={scopeTabs}
-					commentTabs={commentTabs}
 					closeScopeTab={closeScopeTab}
-					closeCommentTab={closeCommentTab}
 					tabRefs={tabRefs}
 				/>
 
@@ -258,10 +269,11 @@ export function MilestoneDetailContent({
 					scopeEntries={scopeEntries}
 					effectiveSelectedTab={effectiveSelectedTab}
 					commentsOpened={commentsOpened}
+					activeThreadId={activeThreadId}
+					openThread={openThread}
+					closeThread={closeThread}
 					openBaselineScopeTab={openBaselineScopeTab}
 					openEntryScopeTab={openEntryScopeTab}
-					openCommentTab={openCommentTab}
-					openCommentTabById={openCommentTabById}
 					onTabChange={onTabChange}
 				/>
 
@@ -279,7 +291,6 @@ export function MilestoneDetailContent({
 					locked={fields.locked}
 					canEditFields={canEditFields}
 					scopeTabs={scopeTabs}
-					commentTabs={commentTabs}
 					scopeEntries={scopeEntries}
 					effectiveSelectedTab={effectiveSelectedTab}
 					scopeDraftRef={fields.scopeDraftRef}
@@ -289,8 +300,6 @@ export function MilestoneDetailContent({
 					toggleScopeChecklistItem={fields.toggleScopeChecklistItem}
 					togglePending={fields.toggleChecklistPending}
 					closeScopeTab={closeScopeTab}
-					closeCommentTab={closeCommentTab}
-					handleCommentLoaded={handleCommentLoaded}
 				/>
 			</Tabs>
 

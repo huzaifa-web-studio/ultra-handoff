@@ -105,7 +105,7 @@ export function MilestonePage({
 		orgSlug,
 		projectId,
 		onDeleted: (milestoneId) => {
-			if (milestoneId === selectedId) onSelect(null);
+			if (milestoneId === selectedId) onSelect(null, { replace: isDesktop });
 		},
 	});
 

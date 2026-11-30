@@ -6,13 +6,14 @@
  * prefix or pattern that drifts between those three turns a deep link into a
  * silent redirect, so the allowlist lives here and every surface imports it.
  *
- * Two kinds of reader tab exist:
+ * Two URL only values exist beyond the fixed sections:
  *   - `scope:<id>` focuses one scope section, where `<id>` is a scope entry id
  *     or `baseline` for the initial scope
- *   - `comment:<id>` focuses one discussion thread
+ *   - `comment:<id>` opens the Comments tab with the thread panel for that root
+ *     comment. It is not a tab in the strip; the panel owns it, and notification
+ *     links write it.
  *
- * Used by: milestone-detail-panel.tsx, scope/tabs-storage.ts and the
- * milestones route.
+ * Used by: detail/content.tsx, scope/tabs-storage.ts and the milestones route.
  */
 
 /** The tab id that selects the initial scope document. */
@@ -115,6 +116,9 @@ export function isMilestoneTabKey(value: unknown): value is MilestoneTabKey {
  * A stored tab can disappear when local storage is cleared, and a URL can carry
  * a tab that was never opened on this device. Both must land somewhere real
  * instead of an empty pane, and each prefix has an obvious parent tab.
+ *
+ * A `comment:` value always lands on Comments: the thread is a panel inside
+ * that tab, not a tab of its own, so there is nothing to look up.
  */
 export function resolveMilestoneTab(
 	tab: MilestoneTabKey,
@@ -133,7 +137,7 @@ export function resolveMilestoneTab(
 		return openTabKeys.has(tab) ? tab : "scope";
 	}
 
-	return openTabKeys.has(tab) ? tab : "comments";
+	return "comments";
 }
 
 /**

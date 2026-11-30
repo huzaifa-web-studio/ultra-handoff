@@ -31,7 +31,7 @@ import {
 } from "#/features/milestones/comments/comment-utils";
 import { CommentEditor } from "#/features/milestones/comments/editor/comment-editor";
 import { CommentToolbar } from "#/features/milestones/comments/editor/comment-toolbar";
-import { draftStorageKey, readDraft, writeDraft } from "./drafts";
+import { draftStorageKey, readDraft, writeDraft } from "#/lib/drafts";
 
 export function MessageComposer({
 	orgSlug,
@@ -64,7 +64,7 @@ export function MessageComposer({
 }) {
 	const { data: activeOrg } = authClient.useActiveOrganization();
 	const organizationId = activeOrg?.id ?? "";
-	const draftKey = draftStorageKey(orgSlug, draftId ?? conversationId);
+	const draftKey = draftStorageKey("dm", orgSlug, draftId ?? conversationId);
 
 	const [draft, setDraft] = useState<unknown[]>(() => readDraft(draftKey));
 	// Bumped after a successful send to remount the editor with an empty value.

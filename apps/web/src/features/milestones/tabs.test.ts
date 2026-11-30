@@ -70,14 +70,21 @@ describe("resolveMilestoneTab", () => {
 		expect(resolveMilestoneTab("scope", open)).toBe("scope");
 	});
 
-	it("keeps a reader tab that is open", () => {
-		const open = new Set([
-			"scope:abc" as const,
-			`${COMMENT_TAB_PREFIX}def` as const,
-		]);
+	it("keeps a scope tab that is open", () => {
+		const open = new Set(["scope:abc" as const]);
 
 		expect(resolveMilestoneTab("scope:abc", open)).toBe("scope:abc");
-		expect(resolveMilestoneTab("comment:def", open)).toBe("comment:def");
+	});
+
+	it("always lands a comment value on the Comments tab", () => {
+		// The thread is a panel inside Comments, not a tab of its own, so the
+		// value resolves to Comments whether or not it was seen before.
+		const open = new Set(["scope:abc" as const]);
+
+		expect(resolveMilestoneTab("comment:def", open)).toBe("comments");
+		expect(resolveMilestoneTab("comment:def", new Set<never>())).toBe(
+			"comments",
+		);
 	});
 
 	it("falls back to the parent tab when the reader tab is missing", () => {

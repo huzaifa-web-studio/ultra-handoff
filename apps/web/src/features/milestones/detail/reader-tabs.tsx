@@ -17,16 +17,12 @@ import type {
 	MilestoneScopeEntrySummary,
 	MilestoneViewer,
 } from "../api";
-import type { Comment } from "../comments/api";
-import { CommentThreadTab } from "../comments/comment-thread-tab";
-import type { OpenCommentTab } from "../comments/tabs-storage";
 import { BaselineScopeTab } from "../scope/baseline-scope-tab";
 import { canWriteScopeEntry, isCurrentScopeEntry } from "../scope/permissions";
 import { ScopeEntryTab } from "../scope/scope-entry-tab";
 import type { OpenScopeTab } from "../scope/tabs-storage";
 import {
 	BASELINE_SCOPE_TAB_ID,
-	commentTabKey,
 	type MilestoneTabKey,
 	scopeTabKey,
 } from "../tabs";
@@ -44,7 +40,6 @@ export function MilestoneReaderTabs({
 	locked,
 	canEditFields,
 	scopeTabs,
-	commentTabs,
 	scopeEntries,
 	effectiveSelectedTab,
 	scopeDraftRef,
@@ -54,8 +49,6 @@ export function MilestoneReaderTabs({
 	toggleScopeChecklistItem,
 	togglePending,
 	closeScopeTab,
-	closeCommentTab,
-	handleCommentLoaded,
 }: {
 	orgSlug: string;
 	organizationId: string;
@@ -65,7 +58,6 @@ export function MilestoneReaderTabs({
 	locked: boolean;
 	canEditFields: boolean;
 	scopeTabs: OpenScopeTab[];
-	commentTabs: OpenCommentTab[];
 	scopeEntries: MilestoneScopeEntrySummary[];
 	effectiveSelectedTab: MilestoneTabKey;
 	scopeDraftRef: Mutable<unknown[]>;
@@ -75,8 +67,6 @@ export function MilestoneReaderTabs({
 	toggleScopeChecklistItem: (itemId: string, checked: boolean) => Promise<void>;
 	togglePending: boolean;
 	closeScopeTab: (id: string) => void;
-	closeCommentTab: (id: string) => void;
-	handleCommentLoaded: (comment: Comment) => void;
 }) {
 	return (
 		<>
@@ -170,29 +160,6 @@ export function MilestoneReaderTabs({
 					</TabsContent>
 				);
 			})}
-
-			{commentTabs.map((tab) => (
-				<TabsContent
-					key={tab.id}
-					id={commentTabKey(tab.id)}
-					shouldForceMount
-					className="flex min-h-0 flex-1 flex-col data-[inert]:hidden"
-				>
-					<CommentThreadTab
-						orgSlug={orgSlug}
-						organizationId={organizationId}
-						projectId={projectId}
-						milestoneId={milestone.id}
-						viewerId={viewer.userId}
-						commentId={tab.id}
-						canComment={viewer.canComment}
-						archived={viewer.archived}
-						active={effectiveSelectedTab === commentTabKey(tab.id)}
-						onClose={() => closeCommentTab(tab.id)}
-						onLoaded={handleCommentLoaded}
-					/>
-				</TabsContent>
-			))}
 		</>
 	);
 }
