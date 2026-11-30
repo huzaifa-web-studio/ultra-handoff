@@ -28,6 +28,10 @@ export type MentionNode = {
 	value: string;
 	/** Project slug, present on project and milestone mentions. */
 	slug?: string;
+	/** Project id, present on project and milestone mentions. */
+	projectId?: string;
+	/** Avatar or logo stored when the mention was saved. */
+	image?: string;
 };
 
 /** Key grammar. Matches the server allowlist. */
@@ -36,6 +40,14 @@ const MENTION_KEY_PATTERN =
 
 /** A project slug is lowercase letters, numbers and single hyphens. */
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A stored id is the same shape the server key grammar accepts. */
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** True when a stored id is safe to send to an access check. */
+export function isSafeId(value: unknown): value is string {
+	return typeof value === "string" && ID_PATTERN.test(value);
+}
 
 /** Read a mention key, or null for a value the server would not have stored. */
 export function parseMentionKey(value: unknown): MentionTarget | null {

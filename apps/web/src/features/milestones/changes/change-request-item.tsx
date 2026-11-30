@@ -15,6 +15,7 @@ import { Button } from "@org/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
+import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { formatDate } from "#/lib/date";
 import { CommentBody } from "../comments/editor/comment-editor";
 import type { ChangeRequest } from "./api";
@@ -102,14 +103,16 @@ export function ChangeRequestItem({
 				<div className="flex flex-col gap-3 border-t border-app-border p-3">
 					{request.body.length > 0 ? (
 						<div className="border border-app-border bg-app-panel-subtle p-3">
-							<CommentBody
-								value={request.body}
-								ariaLabel={`Change request: ${request.title}`}
-								organizationSlug={orgSlug}
-								canToggleChecklist={false}
-								checklistPending={false}
-								onToggleChecklist={ignoreChecklistToggle}
-							/>
+							<MentionProvider value={{ orgSlug }}>
+								<CommentBody
+									value={request.body}
+									ariaLabel={`Change request: ${request.title}`}
+									organizationSlug={orgSlug}
+									canToggleChecklist={false}
+									checklistPending={false}
+									onToggleChecklist={ignoreChecklistToggle}
+								/>
+							</MentionProvider>
 						</div>
 					) : (
 						<p className="text-xs text-app-text-muted">

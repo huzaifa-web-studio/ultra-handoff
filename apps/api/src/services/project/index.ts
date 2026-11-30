@@ -32,6 +32,7 @@ export {
 export { deleteProject } from "./delete";
 export type { UserProfile } from "./detail";
 export {
+	getProjectAccessSummary,
 	getProjectDetail,
 	getProjectDetailBySlug,
 	searchUserProfiles,

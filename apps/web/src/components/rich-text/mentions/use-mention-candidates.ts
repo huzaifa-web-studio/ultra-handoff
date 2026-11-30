@@ -30,6 +30,8 @@ export type MentionProject = {
 	id: string;
 	name: string;
 	slug: string;
+	/** Project logo, shown in the picker and on the chip. */
+	logo: string | null;
 };
 
 export type MentionMilestone = {
@@ -38,6 +40,8 @@ export type MentionMilestone = {
 	projectId: string;
 	projectName: string;
 	projectSlug: string;
+	/** Parent project logo, shown in the picker and on the chip. */
+	projectLogo: string | null;
 };
 
 export type MentionCandidates = {

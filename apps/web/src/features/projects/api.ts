@@ -85,6 +85,32 @@ export type ProjectMemberRow = ProjectDetailResponse["members"][number];
 export type ProjectViewer = ProjectDetailResponse["viewer"];
 
 /**
+ * Confirm the caller can open one project, without loading its members.
+ *
+ * A mention chip only needs the current slug. The full detail endpoint carries
+ * every member row, which is too much for one click.
+ */
+export async function fetchProjectAccess(orgSlug: string, projectId: string) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.access.get();
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not open that project."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not open that project.", 0);
+	}
+
+	return response.data;
+}
+
+/**
  * Load a project by its readable slug for the project page.
  *
  * The URL uses the slug, but every mutation still uses the immutable id from

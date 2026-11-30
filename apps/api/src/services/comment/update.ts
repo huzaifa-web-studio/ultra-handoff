@@ -17,6 +17,7 @@ import { withTenant } from "../../db/tenant";
 import { sanitizeCommentBody } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia } from "../mention-media.service";
 import { requireMilestoneAccess } from "../milestone";
 import {
 	createNotifications,
@@ -83,6 +84,8 @@ export async function updateMilestoneComment(
 			// An edit can add or remove mentions, so the same guard runs again.
 			await assertCommentMentions(tx, tenant, projectId, body.value);
 
+			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+
 			const beforeMentions = mentionedUserIds(record.body);
 			const afterMentions = mentionedUserIds(body.value);
 			const addedMentions = [...afterMentions].filter(
@@ -95,7 +98,7 @@ export async function updateMilestoneComment(
 			await tx
 				.update(comment)
 				.set({
-					body: body.value,
+					body: resolvedBody,
 					bodyText: body.text,
 					editedAt: new Date(),
 				})

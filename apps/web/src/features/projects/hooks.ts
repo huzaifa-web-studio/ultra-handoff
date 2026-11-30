@@ -22,6 +22,11 @@ import { invalidateWorkspaceOverview } from "#/features/overview/keys";
 import { ApiRequestError } from "#/lib/api";
 import { SIDEBAR_PROJECTS_PAGE_SIZE } from "#/lib/limits";
 import {
+	projectBySlugCacheKey,
+	projectDetailCacheKey,
+	projectsCachePrefix,
+} from "#/lib/project-cache";
+import {
 	archiveProject,
 	bulkAddProjectMembers,
 	bulkArchiveProjects,
@@ -45,7 +50,7 @@ import {
 
 /** Prefix shared by every project query in one workspace. */
 export function projectsKey(orgSlug: string) {
-	return ["organization", orgSlug, "projects"] as const;
+	return projectsCachePrefix(orgSlug);
 }
 
 /**
@@ -84,7 +89,7 @@ export function useProjectDetail(
 	enabled = true,
 ) {
 	return useQuery({
-		queryKey: [...projectsKey(orgSlug), "detail", projectId],
+		queryKey: projectDetailCacheKey(orgSlug, projectId ?? ""),
 		queryFn: () => fetchProject(orgSlug, projectId ?? ""),
 		enabled: enabled && Boolean(projectId),
 		staleTime: 10_000,
@@ -101,7 +106,7 @@ export function useProjectDetail(
  */
 export function useProjectDetailBySlug(orgSlug: string, projectSlug: string) {
 	return useQuery({
-		queryKey: [...projectsKey(orgSlug), "detail-by-slug", projectSlug],
+		queryKey: projectBySlugCacheKey(orgSlug, projectSlug),
 		queryFn: () => fetchProjectBySlug(orgSlug, projectSlug),
 		enabled: Boolean(orgSlug) && Boolean(projectSlug),
 		staleTime: 10_000,

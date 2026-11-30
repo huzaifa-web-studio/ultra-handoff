@@ -178,6 +178,7 @@ export function MilestoneEditor({
 		const users = (candidates.data?.users ?? []).map((person) => ({
 			key: mentionKey("user", person.userId),
 			value: person.name,
+			image: person.image,
 			type: "user" as const,
 			index: index++,
 		}));
@@ -185,6 +186,8 @@ export function MilestoneEditor({
 			key: mentionKey("project", project.id),
 			value: project.name,
 			slug: project.slug,
+			projectId: project.id,
+			image: project.logo,
 			type: "project" as const,
 			index: index++,
 		}));
@@ -192,6 +195,8 @@ export function MilestoneEditor({
 			key: mentionKey("milestone", milestone.id),
 			value: milestone.title,
 			slug: milestone.projectSlug,
+			projectId: milestone.projectId,
+			image: milestone.projectLogo,
 			type: "milestone" as const,
 			secondary: milestone.projectName,
 			index: index++,
@@ -237,6 +242,8 @@ export function MilestoneEditor({
 					key: item.key,
 					value: item.value,
 					...(item.slug ? { slug: item.slug } : {}),
+					...(item.projectId ? { projectId: item.projectId } : {}),
+					...(item.image ? { image: item.image } : {}),
 					children: [{ text: "" }],
 				});
 				const entry = editor.api.above({

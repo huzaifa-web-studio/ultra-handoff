@@ -20,6 +20,7 @@ import { withTenant } from "../../db/tenant";
 import { notificationPreview } from "../../lib/notifications";
 import { sanitizeCommentBody } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
+import { resolveMentionMedia } from "../mention-media.service";
 import {
 	loadMessageRecord,
 	loadPeople,
@@ -87,6 +88,8 @@ export async function editConversationMessage(
 
 			await assertConversationMentions(tx, tenant, access, body.value);
 
+			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+
 			const record = await loadMessageRecord(
 				tx,
 				tenant,
@@ -111,7 +114,7 @@ export async function editConversationMessage(
 			const [updated] = await tx
 				.update(conversationMessage)
 				.set({
-					body: body.value,
+					body: resolvedBody,
 					bodyText: body.text,
 					editedAt: new Date(),
 				})

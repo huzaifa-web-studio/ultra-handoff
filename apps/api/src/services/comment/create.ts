@@ -25,6 +25,7 @@ import {
 	threadRootId,
 } from "../comment-read";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia } from "../mention-media.service";
 import { requireMilestoneAccess } from "../milestone";
 import {
 	createNotifications,
@@ -121,13 +122,15 @@ export async function createMilestoneComment(
 			// and the stored body.
 			await assertCommentMentions(tx, tenant, projectId, body.value);
 
+			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+
 			await tx.insert(comment).values({
 				id: commentId,
 				organizationId: tenant.organizationId,
 				milestoneId,
 				parentId,
 				authorId: tenant.userId,
-				body: body.value,
+				body: resolvedBody,
 				bodyText: body.text,
 			});
 

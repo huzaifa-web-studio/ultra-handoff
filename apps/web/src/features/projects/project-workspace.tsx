@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { setDynamicBreadcrumbLabel } from "#/components/app-sidebar/dynamic-breadcrumb";
 import { RealtimeProvider } from "#/features/realtime/provider";
+import { ApiRequestError } from "#/lib/api";
 import {
 	useProjectDetailBySlug,
 	useSetProjectPinned,
@@ -120,12 +121,17 @@ export function ProjectWorkspace({
 	}
 
 	if (query.isError && !query.data) {
+		const status =
+			query.error instanceof ApiRequestError ? query.error.status : 0;
+
 		return (
 			<ProjectErrorState
 				message={
-					query.error instanceof Error
-						? query.error.message
-						: "Could not load the project."
+					status === 403 || status === 404
+						? "You do not have access to this project."
+						: query.error instanceof Error
+							? query.error.message
+							: "Could not load the project."
 				}
 				onRetry={() => {
 					void query.refetch();

@@ -2,16 +2,16 @@
  * Conversation mention search and access checks.
  *
  * Why a conversation module: a message can mention people without a project,
- * and a project room can also mention projects and milestones. The search and
- * the write check have to agree on whom the picker may offer, so they live
+ * and every scope can also mention a visible project or milestone. The search
+ * and the write check have to agree on what the picker may offer, so they live
  * together.
  *
  * Rules:
  *   - a person mention must be an active participant of the conversation
  *   - everyone is available in a group channel and a project room, never in a
  *     direct chat where it would only mean the other person
- *   - projects and milestones are available only in a project room, and they
- *     are checked with the project mention rules
+ *   - projects and milestones are available in every scope, and they are
+ *     checked with the project mention rules
  *
  * Used by: `routes/conversation-mentions.ts`, `services/conversation/create.ts`
  * and `services/conversation/update.ts`.
@@ -23,12 +23,12 @@ import { withTenant } from "../../db/tenant";
 import { collectMentionKeys } from "../../lib/mentions";
 import type { TenantContext } from "../../middleware/tenant";
 import {
-	assertCommentMentions,
+	assertVisibleTargetMentions,
 	type MentionMilestone,
 	type MentionPerson,
 	type MentionProject,
 	type MentionSearchQuery,
-	searchMentionsInTx,
+	searchVisibleMentionTargetsInTx,
 } from "../mention.service";
 import { searchUserProfiles } from "../project";
 import { type ConversationAccess, requireConversation } from "./access";
@@ -67,9 +67,9 @@ function invalidMentionError(): APIError {
 /**
  * Search mention candidates for one conversation.
  *
- * A project room reuses the project search, so people, projects and milestones
- * stay consistent with the rest of the app. A channel or direct chat searches
- * only its active participants.
+ * Every scope offers the same visible projects and milestones. Only people
+ * differ: a channel, a direct chat and a project room all offer their active
+ * participants, so a stored chip is always somebody the message can notify.
  */
 export async function searchConversationMentions(
 	tenant: TenantContext,
@@ -93,77 +93,43 @@ export async function searchConversationMentions(
 					: "direct";
 
 			/*
-			 * A person mention is only valid for an active participant. The
-			 * project search below is project wide, so its people are narrowed
-			 * to this room before the picker sees them. Otherwise the picker
-			 * offers somebody the write check will refuse.
+			 * A person mention is only valid for an active participant. Searching
+			 * the participant ids directly, rather than filtering a project wide
+			 * list, means a valid participant cannot be hidden below the result
+			 * limit.
 			 */
-			const activeParticipantIds = new Set(
-				access.participants
-					.filter(
-						(participant) =>
-							participant.leftAt === null &&
-							participant.userId !== tenant.userId,
-					)
-					.map((participant) => participant.userId),
-			);
+			const activeParticipantIds = access.participants
+				.filter(
+					(participant) =>
+						participant.leftAt === null && participant.userId !== tenant.userId,
+				)
+				.map((participant) => participant.userId);
 
-			if (scope === "project" && access.conversation.projectId) {
-				const result = await searchMentionsInTx(
-					tx,
-					tenant,
-					access.conversation.projectId,
-					{ search, limit },
-				);
-
-				/*
-				 * Search people against the room participants directly, not by
-				 * filtering the project wide list. Filtering after the fact could
-				 * hide a valid participant who sorted below the project result
-				 * limit.
-				 */
-				const people = await searchUserProfiles(
-					[...activeParticipantIds],
-					search,
-					limit + 1,
-				);
-
-				return {
-					...result,
-					users: people.slice(0, limit).map((person) => ({
-						userId: person.id,
-						name: person.name || person.email || "Former member",
-						image: person.image,
-					})),
-					everyone: true,
-					hasMore: {
-						...result.hasMore,
-						users: people.length > limit,
-					},
-				};
-			}
-
-			const rows = await searchUserProfiles(
-				[...activeParticipantIds],
+			const people = await searchUserProfiles(
+				activeParticipantIds,
 				search,
 				limit + 1,
 			);
 
-			const hasMore = rows.length > limit;
+			const targets = await searchVisibleMentionTargetsInTx(tx, tenant, {
+				search,
+				limit,
+			});
 
 			return {
-				users: rows.slice(0, limit).map((person) => ({
+				users: people.slice(0, limit).map((person) => ({
 					userId: person.id,
 					name: person.name || person.email || "Former member",
 					image: person.image,
 				})),
-				projects: [],
-				milestones: [],
-				everyone: scope === "group",
+				projects: targets.projects,
+				milestones: targets.milestones,
+				// Everyone is meaningful only where more than two people read.
+				everyone: scope === "group" || scope === "project",
 				hasMore: {
-					users: hasMore,
-					projects: false,
-					milestones: false,
+					users: people.length > limit,
+					projects: targets.hasMore.projects,
+					milestones: targets.hasMore.milestones,
 				},
 			};
 		},
@@ -173,9 +139,9 @@ export async function searchConversationMentions(
 /**
  * Check every mention in a message body before it is stored.
  *
- * Project room mentions are validated by the project rules. A channel or direct
- * chat has no project, so a project or milestone chip would be a dead link and
- * is rejected. A direct chat also has no meaningful @everyone.
+ * A person must be an active participant of the conversation. A project or
+ * milestone may be mentioned in any scope, as long as the writer can open it.
+ * A direct chat has no meaningful @everyone.
  */
 export async function assertConversationMentions(
 	tx: TenantTx,
@@ -220,17 +186,8 @@ export async function assertConversationMentions(
 	}
 
 	if (projectMentions) {
-		if (scope !== "project" || !access.conversation.projectId) {
-			throw invalidMentionError();
-		}
-
-		// The people were already checked against room participation above.
-		await assertCommentMentions(
-			tx,
-			tenant,
-			access.conversation.projectId,
-			body,
-			{ skipUsers: true },
-		);
+		// Projects and milestones are checked by visibility, not by the room.
+		// A channel or direct chat may mention anything its writer can open.
+		await assertVisibleTargetMentions(tx, tenant, body);
 	}
 }

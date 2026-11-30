@@ -179,6 +179,31 @@ export async function getProjectDetail(
 }
 
 /**
+ * Answer whether the caller may open one project, without loading its members.
+ *
+ * Why: a mention chip only needs to know that the project is reachable and what
+ * its current slug is. Reusing the detail endpoint would carry every member row
+ * on every mention click.
+ */
+export async function getProjectAccessSummary(
+	tenant: TenantContext,
+	projectId: string,
+): Promise<{ slug: string }> {
+	const access = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		(tx) => loadProjectAccess(tx, tenant, projectId),
+	);
+
+	if (!access) {
+		throw new APIError("NOT_FOUND", {
+			message: "You do not have access to this project.",
+		});
+	}
+
+	return { slug: access.row.slug };
+}
+
+/**
  * Load a project by its workspace-unique slug.
  *
  * The browser URL uses the slug because it is readable and stable for people.

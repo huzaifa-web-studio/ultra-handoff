@@ -21,6 +21,7 @@ import {
 	bulkSetProjectsArchived,
 	createProject,
 	deleteProject,
+	getProjectAccessSummary,
 	getProjectDetail,
 	getProjectDetailBySlug,
 	getSidebarProjects,
@@ -120,6 +121,25 @@ export const projectRoutes = new Elysia({ name: "projects" })
 			}
 		},
 		{ tenant: true, params: projectSlugParams },
+	)
+	/**
+	 * A small access check for a mention chip.
+	 *
+	 * Returns the current slug only. The project detail endpoint also returns
+	 * every member, which is too much for a single click.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/access",
+		async ({ tenant, status, params }) => {
+			try {
+				return await getProjectAccessSummary(tenant, params.projectId);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not open that project."),
+				});
+			}
+		},
+		{ tenant: true, params: projectParams },
 	)
 	/** Project, members and viewer capabilities for the edit dialogs. */
 	.get(

@@ -1,21 +1,26 @@
 "use client";
 
 /**
- * The mention chip shown inside a comment.
+ * The mention chip shown inside a comment or message.
  *
  * Why one component for editing and reading: the stored node is the same, and
  * the only difference is whether the chip is clickable. Rendering a read only
  * comment through `PlateStatic` still reaches this component, so a mention looks
  * identical in the composer, an edited comment and the client's view.
  *
- * A stored mention already carries its display name and, for projects and
- * milestones, the project slug. That is enough to render without a lookup, so a
- * comment never waits on a request just to show a name.
+ * A stored mention already carries its display name, the project slug and the
+ * avatar or logo. That is enough to render without a lookup, so a comment never
+ * waits on a request just to show a name.
+ *
+ * Access: a project or milestone chip can be read by somebody who cannot open
+ * the project. A plain click therefore checks access first and shows a short
+ * "you do not have access" toast instead of navigating to an error page.
  *
  * Used by: comment-kit.tsx.
  */
 
-import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import {
@@ -23,10 +28,23 @@ import {
 	type PlateElementProps,
 	useSelected,
 } from "platejs/react";
+import { type MouseEvent, useRef, useState } from "react";
+import { toast } from "sonner";
 import { MemberProfileTrigger } from "#/components/member-hover-card";
 import { useEditorStatic } from "#/components/rich-text/editor-view-context";
+import {
+	fetchProjectAccess,
+	fetchProjectBySlug,
+} from "#/features/projects/api";
+import { ApiRequestError } from "#/lib/api";
+import { resolveAssetUrl } from "#/lib/files";
+import {
+	projectAccessCacheKey,
+	projectBySlugCacheKey,
+} from "#/lib/project-cache";
 import { useMentionContext } from "./mention-context";
 import {
+	isSafeId,
 	isSafeSlug,
 	type MentionNode,
 	type MentionType,
@@ -34,7 +52,7 @@ import {
 	parseMentionKey,
 } from "./mention-key";
 
-/** The icon for one mention type. */
+/** The icon for one mention type, used when no avatar or logo is stored. */
 function MentionIcon({ type }: { type: MentionType }) {
 	if (type === "user")
 		return <UserIcon className="size-3 shrink-0" aria-hidden />;
@@ -47,6 +65,35 @@ function MentionIcon({ type }: { type: MentionType }) {
 	return <FlagIcon className="size-3 shrink-0" aria-hidden />;
 }
 
+/**
+ * The avatar or logo before the name.
+ *
+ * A broken image falls back to the type icon instead of showing the browser's
+ * broken image marker. The image is decorative: the chip text already names the
+ * target, so an empty alt is correct.
+ */
+function MentionMedia({ type, image }: { type: MentionType; image?: string }) {
+	const [failed, setFailed] = useState(false);
+	const src = type === "everyone" ? undefined : resolveAssetUrl(image);
+
+	if (!src || failed) return <MentionIcon type={type} />;
+
+	return (
+		<img
+			key={src}
+			src={src}
+			alt=""
+			loading="lazy"
+			decoding="async"
+			onError={() => setFailed(true)}
+			className={cn(
+				"size-3.5 shrink-0 object-cover",
+				type === "user" ? "rounded-full" : "rounded-none",
+			)}
+		/>
+	);
+}
+
 /** The shared chip presentation. */
 const chipClass =
 	"mx-0.5 inline-flex items-center gap-1 border border-app-border-strong bg-app-panel-subtle px-1 py-0 align-baseline text-[0.8125rem] font-medium text-app-text transition-colors hover:border-app-focus hover:bg-app-panel";
@@ -57,6 +104,10 @@ export function MentionElement(props: PlateElementProps) {
 	const staticRender = useEditorStatic();
 	const context = useMentionContext();
 	const selected = useSelected();
+	const queryClient = useQueryClient();
+	const navigate = useNavigate();
+	const [checking, setChecking] = useState(false);
+	const checkingRef = useRef(false);
 
 	// A malformed node should never reach the renderer, but a plain span is a
 	// safer fallback than crashing a whole discussion.
@@ -66,6 +117,12 @@ export function MentionElement(props: PlateElementProps) {
 
 	const value = typeof mention.value === "string" ? mention.value : "";
 	const slug = isSafeSlug(mention.slug) ? mention.slug : null;
+	const projectId = isSafeId(mention.projectId) ? mention.projectId : null;
+	const image = typeof mention.image === "string" ? mention.image : undefined;
+	// A project mention always carries its project id in the key, even when the
+	// stored node predates the projectId field. A milestone needs the stored id
+	// because its key is the milestone id.
+	const accessProjectId = target.type === "project" ? target.id : projectId;
 	const linkable =
 		(target.type === "project" || target.type === "milestone") &&
 		context !== null &&
@@ -87,7 +144,7 @@ export function MentionElement(props: PlateElementProps) {
 				props.className,
 			)}
 		>
-			<MentionIcon type={target.type} />
+			<MentionMedia type={target.type} image={image} />
 			<span>
 				{mentionPrefix(target.type)}
 				{value}
@@ -117,15 +174,101 @@ export function MentionElement(props: PlateElementProps) {
 		);
 	}
 
-	// A project or milestone chip is clickable in both the composer and a posted
-	// comment. In the composer it opens a new tab, so checking where a mention
-	// goes never throws away the draft.
 	if (!linkable || !context) return chip;
 
+	const mentionTarget = target;
+	const mentionSlug = slug;
+
 	const href =
-		target.type === "project"
-			? `/${context.orgSlug}/projects/${slug}`
-			: `/${context.orgSlug}/projects/${slug}/milestones?milestone=${target.id}`;
+		mentionTarget.type === "project"
+			? `/${context.orgSlug}/projects/${mentionSlug}`
+			: `/${context.orgSlug}/projects/${mentionSlug}/milestones?milestone=${mentionTarget.id}`;
+
+	/**
+	 * Resolve the project the chip points at and confirm the reader can open it.
+	 *
+	 * The project id is preferred because it survives a rename. Older mentions
+	 * have only a slug, so that is the fallback. The lookup also warms the
+	 * destination cache, so a successful check is not wasted work.
+	 */
+	async function resolveProjectSlug(): Promise<string | null> {
+		if (!context) return null;
+
+		try {
+			if (accessProjectId) {
+				const access = await queryClient.fetchQuery({
+					queryKey: projectAccessCacheKey(context.orgSlug, accessProjectId),
+					queryFn: () => fetchProjectAccess(context.orgSlug, accessProjectId),
+					staleTime: 10_000,
+					retry: false,
+				});
+
+				return access.slug;
+			}
+
+			const data = await queryClient.fetchQuery({
+				queryKey: projectBySlugCacheKey(context.orgSlug, mentionSlug),
+				queryFn: () => fetchProjectBySlug(context.orgSlug, mentionSlug),
+				staleTime: 10_000,
+				retry: false,
+			});
+
+			return data.project.slug;
+		} catch (error) {
+			const status = error instanceof ApiRequestError ? error.status : 0;
+
+			toast.error(
+				status === 403 || status === 404
+					? "You do not have access to this project."
+					: "Could not open that project. Try again.",
+			);
+
+			return null;
+		}
+	}
+
+	/** Guard a plain left click. Modified clicks keep the browser's new tab. */
+	function handleProjectClick(event: MouseEvent<HTMLAnchorElement>) {
+		if (event.defaultPrevented) return;
+		if (checkingRef.current) {
+			event.preventDefault();
+			return;
+		}
+		if (
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
+			return;
+		}
+
+		event.preventDefault();
+		checkingRef.current = true;
+		setChecking(true);
+
+		void resolveProjectSlug().then((currentSlug) => {
+			checkingRef.current = false;
+			setChecking(false);
+
+			if (!currentSlug || !context) return;
+
+			if (mentionTarget.type === "project") {
+				navigate({
+					to: "/$orgSlug/projects/$projectSlug",
+					params: { orgSlug: context.orgSlug, projectSlug: currentSlug },
+				});
+				return;
+			}
+
+			navigate({
+				to: "/$orgSlug/projects/$projectSlug/milestones",
+				params: { orgSlug: context.orgSlug, projectSlug: currentSlug },
+				search: { milestone: mentionTarget.id },
+			});
+		});
+	}
 
 	/**
 	 * Composer link.
@@ -133,7 +276,8 @@ export function MentionElement(props: PlateElementProps) {
 	 * A plain anchor inside a contenteditable does not reliably navigate: the
 	 * editor consumes the mouse event to manage the selection. Opening on
 	 * mousedown is a real user gesture, keeps the draft, and does not depend on
-	 * Slate forwarding a click.
+	 * Slate forwarding a click. The writer picked this target from their own
+	 * accessible list, so no access check is needed here.
 	 */
 	if (!staticRender) {
 		const open = () => window.open(href, "_blank", "noopener,noreferrer");
@@ -167,12 +311,19 @@ export function MentionElement(props: PlateElementProps) {
 		);
 	}
 
-	if (target.type === "project") {
+	const linkClassName = cn(
+		"no-underline",
+		checking && "pointer-events-none opacity-60",
+	);
+
+	if (mentionTarget.type === "project") {
 		return (
 			<Link
 				to="/$orgSlug/projects/$projectSlug"
-				params={{ orgSlug: context.orgSlug, projectSlug: slug }}
-				className="no-underline"
+				params={{ orgSlug: context.orgSlug, projectSlug: mentionSlug }}
+				className={linkClassName}
+				aria-busy={checking}
+				onClick={handleProjectClick}
 			>
 				{chip}
 			</Link>
@@ -182,9 +333,11 @@ export function MentionElement(props: PlateElementProps) {
 	return (
 		<Link
 			to="/$orgSlug/projects/$projectSlug/milestones"
-			params={{ orgSlug: context.orgSlug, projectSlug: slug }}
-			search={{ milestone: target.id }}
-			className="no-underline"
+			params={{ orgSlug: context.orgSlug, projectSlug: mentionSlug }}
+			search={{ milestone: mentionTarget.id }}
+			className={linkClassName}
+			aria-busy={checking}
+			onClick={handleProjectClick}
 		>
 			{chip}
 		</Link>

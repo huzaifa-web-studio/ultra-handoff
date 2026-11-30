@@ -20,6 +20,7 @@ import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+import { resolveAssetUrl } from "#/lib/files";
 import type { MentionType } from "./mention-key";
 
 /** Shared id, so the editor can point at the listbox with aria-controls. */
@@ -45,6 +46,10 @@ export type MentionPickerItem = {
 	key: string;
 	value: string;
 	slug?: string;
+	/** Project id for a milestone, or the project itself. */
+	projectId?: string;
+	/** Avatar or logo shown before the label. */
+	image?: string | null;
 	type: MentionType;
 	/** Second line in the row, used for a milestone's project name. */
 	secondary?: string;
@@ -169,7 +174,20 @@ export function MentionPicker({
 										!active && "hover:bg-app-selected",
 									)}
 								>
-									<OptionIcon type={item.type} />
+									{item.image ? (
+										<img
+											src={resolveAssetUrl(item.image)}
+											alt=""
+											loading="lazy"
+											decoding="async"
+											className={cn(
+												"size-4 shrink-0 object-cover",
+												item.type === "user" ? "rounded-full" : "rounded-none",
+											)}
+										/>
+									) : (
+										<OptionIcon type={item.type} />
+									)}
 									<span className="flex min-w-0 flex-col">
 										<span className="truncate">{item.value}</span>
 										{item.secondary && (

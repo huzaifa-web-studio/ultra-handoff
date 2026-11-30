@@ -8,10 +8,11 @@
  * allowed to store, and a stored mention is one the reader can open.
  *
  * Rules:
- *   - people are always scoped to the current project, so a client cannot be
- *     @mentioned by somebody who only shares another project
+ *   - comment people are scoped to the current project, so a client cannot be
+ *     @mentioned by somebody who only shares another project. A conversation
+ *     supplies its own participant list instead.
  *   - projects and milestones follow the same visibility rule as the project
- *     list, including archived projects
+ *     list, including archived projects, in every surface
  *   - Better Auth tables are read through `loadUserMap`, never joined into a
  *     tenant query
  *
@@ -45,6 +46,8 @@ export type MentionProject = {
 	id: string;
 	name: string;
 	slug: string;
+	/** Project logo, shown on the chip and in the picker. */
+	logo: string | null;
 };
 
 /** One milestone the writer may mention, with the project it belongs to. */
@@ -54,6 +57,8 @@ export type MentionMilestone = {
 	projectId: string;
 	projectName: string;
 	projectSlug: string;
+	/** The parent project logo, shown on the chip and in the picker. */
+	projectLogo: string | null;
 };
 
 /** The grouped result the picker renders. */
@@ -112,13 +117,96 @@ async function requireSearchProject(
 	}
 }
 
+/** The project and milestone groups a mention picker can offer. */
+export type MentionTargetGroups = {
+	projects: MentionProject[];
+	milestones: MentionMilestone[];
+	hasMore: {
+		projects: boolean;
+		milestones: boolean;
+	};
+};
+
 /**
- * Search mention candidates inside an existing transaction.
+ * Search the projects and milestones the caller may mention.
  *
- * The three groups are read together so a project lookup cannot race a
- * membership change between two of the queries. The conversation mention
- * search calls this for a project room, which is why the transaction is a
- * parameter rather than opened here.
+ * Why separate from people: a comment scopes people to its project, while a
+ * conversation scopes people to its participants. Both surfaces offer the same
+ * visible projects and milestones, so that half lives here and cannot drift.
+ * The visibility clause is the same one the project list uses, which is what
+ * keeps a mention from pointing at a project the writer cannot open.
+ */
+export async function searchVisibleMentionTargetsInTx(
+	tx: TenantTx,
+	tenant: TenantContext,
+	query: MentionSearchQuery,
+): Promise<MentionTargetGroups> {
+	const limit = Math.min(
+		MENTION_RESULT_MAX,
+		Math.max(1, query.limit || MENTION_RESULT_DEFAULT),
+	);
+	const search = query.search.trim().slice(0, MENTION_SEARCH_MAX);
+	const pattern = search.length > 0 ? `%${escapeLike(search)}%` : null;
+
+	// Projects: one extra row only answers "was there more", and is never sent
+	// to the client.
+	const projectRows = await tx
+		.select({
+			id: project.id,
+			name: project.name,
+			slug: project.slug,
+			logo: project.logo,
+		})
+		.from(project)
+		.where(
+			and(
+				eq(project.organizationId, tenant.organizationId),
+				projectVisibility(tx, tenant),
+				...(pattern ? [ilike(project.name, pattern)] : []),
+			),
+		)
+		.orderBy(asc(project.name))
+		.limit(limit + 1);
+
+	// Milestones: every milestone whose project is visible. The join is on
+	// business tables only, so no Better Auth row is pulled in.
+	const milestoneRows = await tx
+		.select({
+			id: milestone.id,
+			title: milestone.title,
+			projectId: project.id,
+			projectName: project.name,
+			projectSlug: project.slug,
+			projectLogo: project.logo,
+		})
+		.from(milestone)
+		.innerJoin(project, eq(milestone.projectId, project.id))
+		.where(
+			and(
+				eq(milestone.organizationId, tenant.organizationId),
+				projectVisibility(tx, tenant),
+				...(pattern ? [ilike(milestone.title, pattern)] : []),
+			),
+		)
+		.orderBy(desc(milestone.updatedAt))
+		.limit(limit + 1);
+
+	return {
+		projects: projectRows.slice(0, limit),
+		milestones: milestoneRows.slice(0, limit),
+		hasMore: {
+			projects: projectRows.length > limit,
+			milestones: milestoneRows.length > limit,
+		},
+	};
+}
+
+/**
+ * Search mention candidates for one project inside an existing transaction.
+ *
+ * The project scopes people to its members and owners. Projects and milestones
+ * are the same visible set every surface offers, supplied by the shared helper
+ * below.
  */
 export async function searchMentionsInTx(
 	tx: TenantTx,
@@ -131,7 +219,6 @@ export async function searchMentionsInTx(
 		Math.max(1, query.limit || MENTION_RESULT_DEFAULT),
 	);
 	const search = query.search.trim().slice(0, MENTION_SEARCH_MAX);
-	const pattern = search.length > 0 ? `%${escapeLike(search)}%` : null;
 
 	await requireSearchProject(tx, tenant, projectId);
 
@@ -166,59 +253,19 @@ export async function searchMentionsInTx(
 		image: person.image,
 	}));
 
-	// Projects: the same visibility clause the project list uses. One extra
-	// row only answers "was there more", and is never sent to the client.
-	const projectRows = await tx
-		.select({
-			id: project.id,
-			name: project.name,
-			slug: project.slug,
-		})
-		.from(project)
-		.where(
-			and(
-				eq(project.organizationId, tenant.organizationId),
-				projectVisibility(tx, tenant),
-				...(pattern ? [ilike(project.name, pattern)] : []),
-			),
-		)
-		.orderBy(asc(project.name))
-		.limit(limit + 1);
-
-	const projectHasMore = projectRows.length > limit;
-
-	// Milestones: every milestone whose project is visible. The join is on
-	// business tables only, so no Better Auth row is pulled in.
-	const milestoneRows = await tx
-		.select({
-			id: milestone.id,
-			title: milestone.title,
-			projectId: project.id,
-			projectName: project.name,
-			projectSlug: project.slug,
-		})
-		.from(milestone)
-		.innerJoin(project, eq(milestone.projectId, project.id))
-		.where(
-			and(
-				eq(milestone.organizationId, tenant.organizationId),
-				projectVisibility(tx, tenant),
-				...(pattern ? [ilike(milestone.title, pattern)] : []),
-			),
-		)
-		.orderBy(desc(milestone.updatedAt))
-		.limit(limit + 1);
-
-	const milestoneHasMore = milestoneRows.length > limit;
+	const targets = await searchVisibleMentionTargetsInTx(tx, tenant, {
+		search,
+		limit,
+	});
 
 	return {
 		users,
-		projects: projectRows.slice(0, limit),
-		milestones: milestoneRows.slice(0, limit),
+		projects: targets.projects,
+		milestones: targets.milestones,
 		hasMore: {
 			users: userHasMore,
-			projects: projectHasMore,
-			milestones: milestoneHasMore,
+			projects: targets.hasMore.projects,
+			milestones: targets.hasMore.milestones,
 		},
 	};
 }
@@ -236,36 +283,21 @@ export async function searchMentions(
 }
 
 /**
- * Check every mention in a comment body against the database.
+ * Check project and milestone mentions against project visibility.
  *
- * Called inside the write transaction, after the author permission checks, so a
- * crafted request cannot store a chip pointing at a project, milestone or person
- * the author cannot see. The sanitizer has already removed malformed keys, so
- * this only has to answer "does each target still exist and is it visible".
+ * Used by both comments and every conversation scope. A channel, a direct chat
+ * and a project room all offer the same visible projects, so the visibility
+ * rule must be identical everywhere.
  */
-export async function assertCommentMentions(
+export async function assertVisibleTargetMentions(
 	tx: TenantTx,
 	tenant: TenantContext,
-	projectId: string,
 	body: unknown[],
-	options: {
-		/**
-		 * Skip the person check so the caller can validate people with a
-		 * narrower rule (an active conversation participant) while still
-		 * validating project and milestone chips here.
-		 */
-		skipUsers?: boolean;
-	} = {},
 ): Promise<void> {
 	const mentions = collectMentionKeys(body);
 
 	if (mentions.length === 0) return;
 
-	const userIds = [
-		...new Set(
-			mentions.filter((mention) => mention.type === "user").map((m) => m.id),
-		),
-	];
 	const projectIds = [
 		...new Set(
 			mentions.filter((mention) => mention.type === "project").map((m) => m.id),
@@ -278,33 +310,6 @@ export async function assertCommentMentions(
 				.map((m) => m.id),
 		),
 	];
-
-	if (userIds.length > 0 && !options.skipUsers) {
-		const rows = await tx
-			.select({ userId: projectMember.userId })
-			.from(projectMember)
-			.where(
-				and(
-					eq(projectMember.organizationId, tenant.organizationId),
-					eq(projectMember.projectId, projectId),
-					inArray(projectMember.userId, userIds),
-				),
-			);
-
-		const members = new Set(rows.map((row) => row.userId));
-		const missing = userIds.filter((id) => !members.has(id));
-
-		// Organization owners are always project owners even if their membership
-		// row failed to sync, so they are valid targets without a project row.
-		if (missing.length > 0) {
-			const owners = await listOrganizationOwners(tenant.organizationId);
-			const ownerIds = new Set(owners.map((owner) => owner.userId));
-
-			if (!missing.every((id) => ownerIds.has(id))) {
-				throw invalidMentionError();
-			}
-		}
-	}
 
 	if (projectIds.length > 0) {
 		const rows = await tx
@@ -336,4 +341,58 @@ export async function assertCommentMentions(
 
 		if (rows.length !== milestoneIds.length) throw invalidMentionError();
 	}
+}
+
+/**
+ * Check every mention in a comment body against the database.
+ *
+ * Called inside the write transaction, after the author permission checks, so a
+ * crafted request cannot store a chip pointing at a project, milestone or person
+ * the author cannot see. The sanitizer has already removed malformed keys, so
+ * this only has to answer "does each target still exist and is it visible".
+ */
+export async function assertCommentMentions(
+	tx: TenantTx,
+	tenant: TenantContext,
+	projectId: string,
+	body: unknown[],
+): Promise<void> {
+	const mentions = collectMentionKeys(body);
+
+	if (mentions.length === 0) return;
+
+	const userIds = [
+		...new Set(
+			mentions.filter((mention) => mention.type === "user").map((m) => m.id),
+		),
+	];
+
+	if (userIds.length > 0) {
+		const rows = await tx
+			.select({ userId: projectMember.userId })
+			.from(projectMember)
+			.where(
+				and(
+					eq(projectMember.organizationId, tenant.organizationId),
+					eq(projectMember.projectId, projectId),
+					inArray(projectMember.userId, userIds),
+				),
+			);
+
+		const members = new Set(rows.map((row) => row.userId));
+		const missing = userIds.filter((id) => !members.has(id));
+
+		// Organization owners are always project owners even if their membership
+		// row failed to sync, so they are valid targets without a project row.
+		if (missing.length > 0) {
+			const owners = await listOrganizationOwners(tenant.organizationId);
+			const ownerIds = new Set(owners.map((owner) => owner.userId));
+
+			if (!missing.every((id) => ownerIds.has(id))) {
+				throw invalidMentionError();
+			}
+		}
+	}
+
+	await assertVisibleTargetMentions(tx, tenant, body);
 }

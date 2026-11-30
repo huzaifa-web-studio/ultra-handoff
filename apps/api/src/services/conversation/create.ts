@@ -22,6 +22,7 @@ import { withTenant } from "../../db/tenant";
 import { notificationPreview } from "../../lib/notifications";
 import { sanitizeCommentBody } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
+import { resolveMentionMedia } from "../mention-media.service";
 import type { NotificationDelivery } from "../notification.service";
 import { loadOrganizationMemberUserIds } from "../organization.service";
 import {
@@ -106,6 +107,9 @@ export async function createConversationMessage(
 			}
 
 			await assertConversationMentions(tx, tenant, access, body.value);
+
+			// Store the authoritative avatar or logo on every mention chip.
+			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
 
 			/*
 			 * A project room notification names the project, and its row carries
@@ -208,7 +212,7 @@ export async function createConversationMessage(
 					conversationId,
 					parentId,
 					authorId: tenant.userId,
-					body: body.value,
+					body: resolvedBody,
 					bodyText: body.text,
 					clientNonce,
 				})
