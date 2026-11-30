@@ -22,7 +22,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
-import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import {
 	PlateElement,
 	type PlateElementProps,
@@ -37,62 +36,19 @@ import {
 	fetchProjectBySlug,
 } from "#/features/projects/api";
 import { ApiRequestError } from "#/lib/api";
-import { resolveAssetUrl } from "#/lib/files";
 import {
 	projectAccessCacheKey,
 	projectBySlugCacheKey,
 } from "#/lib/project-cache";
+import { MentionAvatar } from "./mention-avatar";
 import { useMentionContext } from "./mention-context";
 import {
 	isSafeId,
 	isSafeSlug,
 	type MentionNode,
-	type MentionType,
 	mentionPrefix,
 	parseMentionKey,
 } from "./mention-key";
-
-/** The icon for one mention type, used when no avatar or logo is stored. */
-function MentionIcon({ type }: { type: MentionType }) {
-	if (type === "user")
-		return <UserIcon className="size-3 shrink-0" aria-hidden />;
-	if (type === "everyone")
-		return <UsersIcon className="size-3 shrink-0" aria-hidden />;
-	if (type === "project") {
-		return <FolderIcon className="size-3 shrink-0" aria-hidden />;
-	}
-
-	return <FlagIcon className="size-3 shrink-0" aria-hidden />;
-}
-
-/**
- * The avatar or logo before the name.
- *
- * A broken image falls back to the type icon instead of showing the browser's
- * broken image marker. The image is decorative: the chip text already names the
- * target, so an empty alt is correct.
- */
-function MentionMedia({ type, image }: { type: MentionType; image?: string }) {
-	const [failed, setFailed] = useState(false);
-	const src = type === "everyone" ? undefined : resolveAssetUrl(image);
-
-	if (!src || failed) return <MentionIcon type={type} />;
-
-	return (
-		<img
-			key={src}
-			src={src}
-			alt=""
-			loading="lazy"
-			decoding="async"
-			onError={() => setFailed(true)}
-			className={cn(
-				"size-3.5 shrink-0 object-cover",
-				type === "user" ? "rounded-full" : "rounded-none",
-			)}
-		/>
-	);
-}
 
 /** The shared chip presentation. */
 const chipClass =
@@ -144,7 +100,7 @@ export function MentionElement(props: PlateElementProps) {
 				props.className,
 			)}
 		>
-			<MentionMedia type={target.type} image={image} />
+			<MentionAvatar type={target.type} name={value} image={image} />
 			<span>
 				{mentionPrefix(target.type)}
 				{value}

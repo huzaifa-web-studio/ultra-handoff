@@ -16,11 +16,10 @@
  */
 
 import { cn } from "cn";
-import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { resolveAssetUrl } from "#/lib/files";
+import { MentionAvatar } from "./mention-avatar";
 import type { MentionType } from "./mention-key";
 
 /** Shared id, so the editor can point at the listbox with aria-controls. */
@@ -62,37 +61,6 @@ export type MentionPickerGroup = {
 	label: string;
 	items: MentionPickerItem[];
 };
-
-/** The icon for one mention type. */
-function OptionIcon({ type }: { type: MentionType }) {
-	if (type === "user") {
-		return (
-			<UserIcon className="size-3.5 shrink-0 text-app-text-muted" aria-hidden />
-		);
-	}
-
-	if (type === "everyone") {
-		return (
-			<UsersIcon
-				className="size-3.5 shrink-0 text-app-text-muted"
-				aria-hidden
-			/>
-		);
-	}
-
-	if (type === "project") {
-		return (
-			<FolderIcon
-				className="size-3.5 shrink-0 text-app-text-muted"
-				aria-hidden
-			/>
-		);
-	}
-
-	return (
-		<FlagIcon className="size-3.5 shrink-0 text-app-text-muted" aria-hidden />
-	);
-}
 
 export function MentionPicker({
 	groups,
@@ -174,20 +142,11 @@ export function MentionPicker({
 										!active && "hover:bg-app-selected",
 									)}
 								>
-									{item.image ? (
-										<img
-											src={resolveAssetUrl(item.image)}
-											alt=""
-											loading="lazy"
-											decoding="async"
-											className={cn(
-												"size-4 shrink-0 object-cover",
-												item.type === "user" ? "rounded-full" : "rounded-none",
-											)}
-										/>
-									) : (
-										<OptionIcon type={item.type} />
-									)}
+									<MentionAvatar
+										type={item.type}
+										name={item.value}
+										image={item.image}
+									/>
 									<span className="flex min-w-0 flex-col">
 										<span className="truncate">{item.value}</span>
 										{item.secondary && (
