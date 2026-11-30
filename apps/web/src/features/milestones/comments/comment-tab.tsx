@@ -75,6 +75,12 @@ export function CommentTab({
 	/** Close the panel and return to the full discussion. */
 	onCloseThread: () => void;
 }) {
+	// The pane decides whether the panel sits beside the timeline or covers it.
+	const { ref: paneRef, width: paneWidth } = useElementWidth<HTMLDivElement>();
+	const isWide = paneWidth >= THREAD_PANEL_MIN_PANE_PX;
+	// A covered timeline is not being read, so it must not move the cursor.
+	const covered = !isWide && Boolean(activeThreadId);
+
 	const {
 		query,
 		searchOpen,
@@ -99,16 +105,12 @@ export function CommentTab({
 		milestoneId,
 		viewerId,
 		active,
-		activeThreadId,
+		covered,
 	});
 
 	// Keeps the relative labels and the day headings honest while the tab is
 	// visible. One timer for the whole list, none while the tab is hidden.
 	useClockTick(active);
-
-	// The pane decides whether the panel sits beside the timeline or covers it.
-	const { ref: paneRef, width: paneWidth } = useElementWidth<HTMLDivElement>();
-	const isWide = paneWidth >= THREAD_PANEL_MIN_PANE_PX;
 
 	// Root rows, so closing the panel can return focus to the comment it opened.
 	const rootRefs = useRef(new Map<string, HTMLLIElement>());

@@ -44,7 +44,7 @@ export function useCommentTimeline({
 	milestoneId,
 	viewerId,
 	active,
-	activeThreadId,
+	covered,
 }: {
 	orgSlug: string;
 	projectId: string;
@@ -52,8 +52,8 @@ export function useCommentTimeline({
 	viewerId: string;
 	/** True while the Comments tab is selected. */
 	active: boolean;
-	/** The root whose panel is open, so the covered timeline does not mark read. */
-	activeThreadId: string | null;
+	/** True when the thread panel covers the timeline, so it is not being read. */
+	covered: boolean;
 }) {
 	const query = useMilestoneComments(orgSlug, projectId, milestoneId, {
 		enabled: active,
@@ -181,7 +181,7 @@ export function useCommentTimeline({
 
 	const markSeen = useCallback(
 		(commentIds: string[]) => {
-			if (!active) return;
+			if (!active || covered) return;
 			if (document.visibilityState !== "visible") return;
 
 			const fresh = commentIds.filter((id) => !markedRef.current.has(id));
@@ -197,7 +197,7 @@ export function useCommentTimeline({
 				},
 			});
 		},
-		[active, markRead],
+		[active, covered, markRead],
 	);
 
 	const initialMarkRef = useRef(false);
@@ -219,8 +219,8 @@ export function useCommentTimeline({
 			return;
 		}
 
-		if (atBottomRef.current && !activeThreadId) markSeen(roots);
-	}, [active, query.data, markSeen, atBottomRef, activeThreadId]);
+		if (atBottomRef.current && !covered) markSeen(roots);
+	}, [active, query.data, markSeen, atBottomRef, covered]);
 
 	// First open shows the newest comment, which is where a returning reader
 	// expects to land.
