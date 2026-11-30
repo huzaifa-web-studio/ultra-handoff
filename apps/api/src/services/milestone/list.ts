@@ -13,13 +13,17 @@
  */
 
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
-import type { MilestoneStatus } from "../../auth/milestone-permissions";
 import { ACTIVE_MILESTONE_STATUSES } from "../../auth/milestone-permissions";
 import { milestone } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
 import { escapeLike } from "../../lib/query";
 import type { TenantContext } from "../../middleware/tenant";
 import { requireProject, toViewer } from "./access";
+import {
+	EMPTY_MILESTONE_COUNTS,
+	milestoneCountsSelect,
+	STATUS_COUNT_KEYS,
+} from "./counts";
 import { loadDetail, toSummaries } from "./payload";
 import type {
 	MilestoneCounts,
@@ -27,18 +31,6 @@ import type {
 	MilestoneListQuery,
 	MilestoneListResult,
 } from "./types";
-
-/** Which counts key each status maps to. */
-const STATUS_COUNT_KEYS: Record<MilestoneStatus, keyof MilestoneCounts> = {
-	todo: "todo",
-	in_development: "inDevelopment",
-	in_testing: "inTesting",
-	ready: "ready",
-	in_review: "inReview",
-	blocked: "blocked",
-	done: "done",
-	cancelled: "cancelled",
-};
 
 /**
  * The milestone list for one project.
@@ -72,57 +64,12 @@ export async function listMilestones(
 			}
 
 			const [countsRow] = await tx
-				.select({
-					all: sql<number>`count(*)`.mapWith(Number),
-					active:
-						sql<number>`count(*) filter (where ${milestone.status} in ('todo', 'in_development', 'in_testing', 'ready', 'in_review', 'blocked'))`.mapWith(
-							Number,
-						),
-					todo: sql<number>`count(*) filter (where ${milestone.status} = 'todo')`.mapWith(
-						Number,
-					),
-					inDevelopment:
-						sql<number>`count(*) filter (where ${milestone.status} = 'in_development')`.mapWith(
-							Number,
-						),
-					inTesting:
-						sql<number>`count(*) filter (where ${milestone.status} = 'in_testing')`.mapWith(
-							Number,
-						),
-					ready:
-						sql<number>`count(*) filter (where ${milestone.status} = 'ready')`.mapWith(
-							Number,
-						),
-					inReview:
-						sql<number>`count(*) filter (where ${milestone.status} = 'in_review')`.mapWith(
-							Number,
-						),
-					blocked:
-						sql<number>`count(*) filter (where ${milestone.status} = 'blocked')`.mapWith(
-							Number,
-						),
-					done: sql<number>`count(*) filter (where ${milestone.status} = 'done')`.mapWith(
-						Number,
-					),
-					cancelled:
-						sql<number>`count(*) filter (where ${milestone.status} = 'cancelled')`.mapWith(
-							Number,
-						),
-				})
+				.select(milestoneCountsSelect())
 				.from(milestone)
 				.where(and(...scope));
 
 			const counts: MilestoneCounts = countsRow ?? {
-				all: 0,
-				active: 0,
-				todo: 0,
-				inDevelopment: 0,
-				inTesting: 0,
-				ready: 0,
-				inReview: 0,
-				blocked: 0,
-				done: 0,
-				cancelled: 0,
+				...EMPTY_MILESTONE_COUNTS,
 			};
 
 			const total =

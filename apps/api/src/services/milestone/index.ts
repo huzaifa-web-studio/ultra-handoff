@@ -16,12 +16,18 @@
 export {
 	milestoneExistsInProject,
 	requireMilestoneAccess,
+	requireProject,
 } from "./access";
 export { toggleMilestoneChecklist } from "./checklist";
+export {
+	EMPTY_MILESTONE_COUNTS,
+	milestoneCountsSelect,
+} from "./counts";
 export { createMilestone, insertMilestone } from "./create";
 export { deleteMilestone } from "./delete";
 export { getMilestone, listMilestones } from "./list";
 export { lockMilestone, unlockMilestone } from "./lock";
+export { toSummaries } from "./payload";
 export { setMilestoneAssignees } from "./set-assignees";
 export { recordMilestoneEvents, toMilestoneTimeline } from "./timeline";
 export type {

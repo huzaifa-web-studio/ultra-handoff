@@ -9,6 +9,7 @@
  */
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { invalidateProjectOverview } from "#/features/overview/keys";
 import type {
 	MilestoneDetail,
 	MilestoneDetailResponse,
@@ -139,9 +140,14 @@ export function useInvalidateMilestones(orgSlug: string, projectId: string) {
 	const queryClient = useQueryClient();
 
 	return () =>
-		queryClient.invalidateQueries({
-			queryKey: milestonesKey(orgSlug, projectId),
-		});
+		Promise.all([
+			queryClient.invalidateQueries({
+				queryKey: milestonesKey(orgSlug, projectId),
+			}),
+			// The Overview tab aggregates the same milestones, so a write has
+			// to refresh its counts and lists too.
+			invalidateProjectOverview(queryClient, orgSlug, projectId),
+		]);
 }
 
 /** Invalidate only the list pages, used after a status change. */
@@ -149,9 +155,12 @@ export function useInvalidateMilestoneList(orgSlug: string, projectId: string) {
 	const queryClient = useQueryClient();
 
 	return () =>
-		queryClient.invalidateQueries({
-			queryKey: [...milestonesKey(orgSlug, projectId), "list"],
-		});
+		Promise.all([
+			queryClient.invalidateQueries({
+				queryKey: [...milestonesKey(orgSlug, projectId), "list"],
+			}),
+			invalidateProjectOverview(queryClient, orgSlug, projectId),
+		]);
 }
 
 /** Create a milestone. The new row and the counts both change. */

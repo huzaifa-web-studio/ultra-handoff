@@ -15,7 +15,12 @@
  */
 
 export { loadUserMap } from "../user.service";
-export { loadProjectAccess, projectVisibility } from "./access";
+export {
+	loadProjectAccess,
+	myProjectRoleSql,
+	pinnedProjectSql,
+	projectVisibility,
+} from "./access";
 export {
 	bulkAddProjectMembers,
 	bulkRemoveProjectMembers,

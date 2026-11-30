@@ -18,6 +18,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { messagesKey } from "#/features/messages/keys";
+import { invalidateWorkspaceOverview } from "#/features/overview/keys";
 import { ApiRequestError } from "#/lib/api";
 import { SIDEBAR_PROJECTS_PAGE_SIZE } from "#/lib/limits";
 import {
@@ -113,7 +114,12 @@ function useInvalidateProjects(orgSlug: string) {
 	const queryClient = useQueryClient();
 
 	return () =>
-		queryClient.invalidateQueries({ queryKey: projectsKey(orgSlug) });
+		Promise.all([
+			queryClient.invalidateQueries({ queryKey: projectsKey(orgSlug) }),
+			// The dashboard shows project progress, so a create, edit, archive
+			// or pin has to refresh it as well as the list.
+			invalidateWorkspaceOverview(queryClient, orgSlug),
+		]);
 }
 
 /**
@@ -131,6 +137,8 @@ function useInvalidateProjectLifecycle(orgSlug: string) {
 		Promise.all([
 			queryClient.invalidateQueries({ queryKey: projectsKey(orgSlug) }),
 			queryClient.invalidateQueries({ queryKey: messagesKey(orgSlug) }),
+			// Archiving changes which projects the dashboard counts and lists.
+			invalidateWorkspaceOverview(queryClient, orgSlug),
 		]);
 }
 

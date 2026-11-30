@@ -26,6 +26,7 @@ import { mentionRoutes } from "./routes/mentions";
 import { milestoneRoutes } from "./routes/milestones";
 import { notificationRoutes } from "./routes/notifications";
 import { organizationRoutes } from "./routes/organization";
+import { overviewRoutes } from "./routes/overview";
 import { peopleRoutes } from "./routes/people";
 import { projectRoutes } from "./routes/projects";
 import { pushRoutes } from "./routes/push";
@@ -73,6 +74,8 @@ async function buildApp() {
 		.use(projectRoutes)
 		// Milestones inside a project (tenant scoped).
 		.use(milestoneRoutes)
+		// Dashboard and project overview composition reads (tenant scoped).
+		.use(overviewRoutes)
 		// Discussion threads on a milestone (tenant scoped).
 		.use(commentRoutes)
 		// Direct conversations and their messages (tenant scoped).

@@ -70,6 +70,26 @@ export function formatDate(value: string | Date): string {
 }
 
 /**
+ * A long date for a page header, for example "Monday 30 November 2026".
+ *
+ * Why a dedicated formatter: a greeting reads better with the weekday, and the
+ * order still has to be day month year. Keeping it here means the header never
+ * calls `toLocaleDateString` with a browser dependent order.
+ */
+const LONG_DATE_FORMAT = new Intl.DateTimeFormat(DATE_LOCALE, {
+	weekday: "long",
+	day: "numeric",
+	month: "long",
+	year: "numeric",
+});
+
+export function formatLongDate(value: string | Date): string {
+	const date = toValidDate(value);
+
+	return date ? LONG_DATE_FORMAT.format(date) : UNKNOWN_DATE;
+}
+
+/**
  * A stable key for one local calendar day, for example "2026-11-05".
  *
  * Why the local parts and not `toISOString`: `toISOString` is UTC. A comment
