@@ -176,28 +176,37 @@ export function CommentThreadPanel({
 	 * Opening the panel is reading the thread. The cursor covers the root and
 	 * its replies, so the unread dot on the chip clears. A hidden browser tab
 	 * never marks anything, so a background panel cannot consume a notification.
+	 * The visibility listener is what marks the thread once the reader actually
+	 * comes back to the tab.
 	 */
 	useEffect(() => {
 		if (!active || !query.data) return;
-		if (document.visibilityState !== "visible") return;
 
 		const { thread } = query.data;
 		const lastReply = thread.replies[thread.replies.length - 1];
-		const ids = [
-			thread.comment.id,
-			...(lastReply ? [lastReply.id] : []),
-		].filter((id) => !markedRef.current.has(id));
+		const ids = [thread.comment.id, ...(lastReply ? [lastReply.id] : [])];
 
-		if (ids.length === 0) return;
+		function attempt() {
+			if (document.visibilityState !== "visible") return;
 
-		for (const id of ids) markedRef.current.add(id);
-		markRead.mutate(ids, {
-			// A failed request must not leave these ids marked for the rest of
-			// the session. Removing them lets a later render retry.
-			onError: () => {
-				for (const id of ids) markedRef.current.delete(id);
-			},
-		});
+			const fresh = ids.filter((id) => !markedRef.current.has(id));
+
+			if (fresh.length === 0) return;
+
+			for (const id of fresh) markedRef.current.add(id);
+			markRead.mutate(fresh, {
+				// A failed request must not leave these ids marked for the rest
+				// of the session. Removing them lets a later render retry.
+				onError: () => {
+					for (const id of fresh) markedRef.current.delete(id);
+				},
+			});
+		}
+
+		attempt();
+		document.addEventListener("visibilitychange", attempt);
+
+		return () => document.removeEventListener("visibilitychange", attempt);
 	}, [active, query.data, markRead]);
 
 	const registerItem = useCallback(
