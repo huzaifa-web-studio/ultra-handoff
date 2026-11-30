@@ -402,3 +402,30 @@ In a milestone comment, typing `@` returned `Room QA Owner` (the signed-in user)
 5. **Low polish.** Add the mention button to the message composer, anchor the emoji picker to the emoji button, keep the add-reaction affordance after the last chip, neutralize read-only chip labels, filter the current user from comment mentions, and consider placing `@everyone` after people.
 
 **Release recommendation: HOLD** until D1 is fixed, with D2 and D3 fixed in the same pass or explicitly accepted as follow-ups.
+
+---
+
+## 10. Fix status (30 November 2026)
+
+All defects and warnings in this report were fixed on branch `feature/message-ux-ui` in commit `6701940`.
+
+| Item | Fix | Verification |
+|---|---|---|
+| D1 | Reaction payloads now carry complete `reactorIds`; broadcasts clear the actor's `reactedByMe`, and each client derives its own pressed state. Message and comment update payloads are neutral too. | Two browser contexts on the same project room: owner's own 👍 stayed pressed while the client saw it unpressed, and the client's ❤️ stayed pressed for the client while the owner saw it unpressed. |
+| D2 | The posted message body now sits inside `MentionProvider`, so people, project and milestone chips open correctly. | A new DM mention rendered as a link to `/people/...` with the profile label. |
+| D3 | Project room mention search reads people from active participants, and user mentions are validated against participation even when a project or milestone chip is also present. | Code review and typecheck; validation now uses one rule. |
+| D4 | `mentionsEnabled` is passed to the message composer and the message edit toolbar. | The composer showed "Mention a person, project or milestone" in the browser. |
+| D5 | The emoji popover is anchored to the emoji button, not the plus button. | Emoji button left `362px`, popover left `362px`. |
+| D6 | An editable reaction row keeps its add button when no chips remain. | A new message with zero reactions showed "Add a reaction". |
+| D7 | A read-only chip uses a neutral label with no "Activate" wording. | Archived room chip read "👍 1 reaction from Room QA Owner." and was disabled. |
+| D8 | Project mention search excludes the signed-in user. | Comment picker no longer offered `Room QA Owner`; `Room QA client` was first. |
+| D9 | Reaction emoji rejects a leading, trailing or doubled zero-width joiner. | New `emoji.test.ts` cases pass. |
+| W1 | Backspace on the empty line below an image or GIF removes the void block. | Typechecked implementation in the shared comment editor. |
+| W6 | People are listed before `@everyone` in the mention picker. | Comment picker showed people first. |
+| GIF cache | The cache key includes the viewer, so a personalized feed is not shared. | Code review. |
+| `added` flag | Reports `true` only when a reaction row was actually inserted. | Code review. |
+| Rollback race | A failed toggle now reverts only the viewer's emoji against the current cache. | Code review and typecheck. |
+
+**Checks after the fix:** Biome 792 files, web TypeScript, API TypeScript, web 175 tests, API 572 tests, and the web production build all pass.
+
+**Release recommendation after the fix:** the D1 blocker and the D2 and D3 functional gaps are resolved. The remaining coverage gap is the absence of committed database integration tests for reaction services and RLS; the unit tests now cover viewer reconciliation and the emoji edge case.
