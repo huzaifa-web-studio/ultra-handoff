@@ -24,6 +24,10 @@ import { sanitizeRichText } from "../../../lib/rich-text";
 import type { TenantContext } from "../../../middleware/tenant";
 import { queueDocumentPreviews } from "../../link-preview.service";
 import { assertCommentMentions } from "../../mention.service";
+import {
+	resolveMentionMedia,
+	sameMentionBody,
+} from "../../mention-media.service";
 import { loadOpenPeriodId } from "../../milestone-phase.service";
 import {
 	createNotifications,
@@ -147,10 +151,15 @@ export async function updateMilestoneScopeEntry(
 
 				await assertCommentMentions(tx, tenant, projectId, description.value);
 
-				bodyChanged =
-					JSON.stringify(description.value) !== JSON.stringify(entry.body);
-				nextBody = description.value;
-				patch.body = description.value;
+				const resolvedBody = await resolveMentionMedia(
+					tx,
+					tenant,
+					description.value,
+				);
+
+				bodyChanged = !sameMentionBody(description.value, entry.body);
+				nextBody = resolvedBody;
+				patch.body = resolvedBody;
 				patch.bodyText = description.text;
 
 				if (bodyChanged) {

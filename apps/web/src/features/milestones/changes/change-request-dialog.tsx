@@ -24,6 +24,7 @@ import {
 import { Input } from "@org/ui/components/input";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { CommentEditor } from "../comments/editor/comment-editor";
 import { CommentToolbar } from "../comments/editor/comment-toolbar";
 import { MILESTONE_TITLE_MAX } from "../schema";
@@ -158,27 +159,29 @@ export function ChangeRequestDialog({
 							Details
 						</span>
 						<div className="border border-app-border bg-app-panel transition-colors focus-within:border-app-focus">
-							<CommentEditor
-								key={editorVersion}
-								initialValue={request?.body ?? []}
-								onChange={setDraft}
-								onSubmit={() => void submit()}
-								readOnly={pending}
-								organizationId={organizationId}
-								organizationSlug={orgSlug}
-								onUploadingChange={setAttachmentUploading}
-								ariaLabel="Change request details"
-								placeholder="Explain the change, add a reference, or attach a file..."
-								footer={
-									<div className="border-t border-app-border px-1.5 py-1">
-										<CommentToolbar
-											organizationId={organizationId}
-											organizationSlug={orgSlug}
-											onUploadingChange={setAttachmentUploading}
-										/>
-									</div>
-								}
-							/>
+							<MentionProvider value={{ orgSlug, projectId }}>
+								<CommentEditor
+									key={editorVersion}
+									initialValue={request?.body ?? []}
+									onChange={setDraft}
+									onSubmit={() => void submit()}
+									readOnly={pending}
+									organizationId={organizationId}
+									organizationSlug={orgSlug}
+									onUploadingChange={setAttachmentUploading}
+									ariaLabel="Change request details"
+									placeholder="Explain the change, add a reference, or attach a file..."
+									footer={
+										<div className="border-t border-app-border px-1.5 py-1">
+											<CommentToolbar
+												organizationId={organizationId}
+												organizationSlug={orgSlug}
+												onUploadingChange={setAttachmentUploading}
+											/>
+										</div>
+									}
+								/>
+							</MentionProvider>
 						</div>
 					</div>
 				</div>

@@ -33,6 +33,7 @@ import { sanitizeRichText } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
 import { queueDocumentPreviews } from "../link-preview.service";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia } from "../mention-media.service";
 import { createPhaseRoundEntry } from "../milestone/scope";
 import { openStatusPeriod } from "../milestone-phase.service";
 import {
@@ -98,6 +99,14 @@ export async function insertMilestone(
 		await assertCommentMentions(tx, tenant, projectId, description.value);
 	}
 
+	// Store the current avatar or logo on every mention chip, including a
+	// trusted body copied from an earlier surface.
+	const resolvedDescription = await resolveMentionMedia(
+		tx,
+		tenant,
+		description.value,
+	);
+
 	// Resolve assignees before the insert, so a bad assignee fails the whole
 	// request instead of leaving a milestone behind.
 	const memberIds = input.assigneeUserIds
@@ -115,7 +124,7 @@ export async function insertMilestone(
 		projectId,
 		title,
 		status,
-		description: description.value,
+		description: resolvedDescription,
 		descriptionText: description.text,
 		startDate,
 		dueDate,

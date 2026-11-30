@@ -72,6 +72,7 @@ export function applyMentionMedia(
 
 		if (parsed.type === "user") {
 			image = index.users.get(parsed.id)?.image ?? undefined;
+			delete next.slug;
 		} else if (parsed.type === "project") {
 			const record = index.projects.get(parsed.id);
 
@@ -88,6 +89,9 @@ export function applyMentionMedia(
 				projectId = record.projectId;
 				next.slug = record.projectSlug;
 			}
+		} else {
+			// Everyone has no project, so a stored slug is noise.
+			delete next.slug;
 		}
 
 		// Replace rather than merge: a removed avatar or logo must disappear,
@@ -114,6 +118,60 @@ export function applyMentionMedia(
 	}
 
 	return body.map(walk);
+}
+
+/**
+ * Compare two rich text bodies, ignoring mention media and slug metadata.
+ *
+ * Why: a stored body carries the media snapshot, the slug can change on a
+ * rename, and Postgres jsonb does not preserve object key order. Comparing raw
+ * JSON would report a text change when the writer only saved the same content
+ * again, and would add a timeline row. The comparison removes the write time
+ * fields and sorts keys, so only real text and structure changes count.
+ */
+export function sameMentionBody(first: unknown[], second: unknown[]): boolean {
+	return (
+		JSON.stringify(canonicalJson(stripMentionMetadata(first))) ===
+		JSON.stringify(canonicalJson(stripMentionMetadata(second)))
+	);
+}
+
+/** Remove the write time mention fields that are not user text. */
+function stripMentionMetadata(body: unknown[]): unknown[] {
+	function walk(node: unknown): unknown {
+		if (!isRecord(node)) return node;
+
+		if (node.type === "mention") {
+			const next = { ...node };
+			delete next.image;
+			delete next.projectId;
+			delete next.slug;
+			return next;
+		}
+
+		if (Array.isArray(node.children)) {
+			return { ...node, children: node.children.map(walk) };
+		}
+
+		return node;
+	}
+
+	return body.map(walk);
+}
+
+/** Sort object keys recursively, so two equal values stringify the same way. */
+function canonicalJson(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(canonicalJson);
+
+	if (isRecord(value)) {
+		return Object.fromEntries(
+			Object.keys(value)
+				.sort()
+				.map((key) => [key, canonicalJson(value[key])]),
+		);
+	}
+
+	return value;
 }
 
 /**

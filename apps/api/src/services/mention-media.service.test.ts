@@ -10,6 +10,7 @@ import { describe, expect, it } from "bun:test";
 import {
 	applyMentionMedia,
 	type MentionMediaIndex,
+	sameMentionBody,
 } from "./mention-media.service";
 
 function index(overrides: Partial<MentionMediaIndex> = {}): MentionMediaIndex {
@@ -277,5 +278,93 @@ describe("applyMentionMedia", () => {
 		const result = applyMentionMedia(body(node), index());
 
 		expect(firstMention(result)).toEqual(node);
+	});
+
+	it("drops a slug from a user mention", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "user:user-1",
+				value: "Ayesha",
+				slug: "website",
+			}),
+			index({ users: new Map([["user-1", { image: null }]]) }),
+		);
+
+		expect("slug" in firstMention(result)).toBe(false);
+	});
+
+	it("drops a slug from an everyone mention", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "everyone:all",
+				value: "everyone",
+				slug: "website",
+			}),
+			index(),
+		);
+
+		expect("slug" in firstMention(result)).toBe(false);
+	});
+});
+
+describe("sameMentionBody", () => {
+	it("ignores media, slug and object key order", () => {
+		const fresh = [
+			{
+				type: "p",
+				children: [
+					{ text: "Hi " },
+					{
+						type: "mention",
+						key: "project:project-1",
+						value: "Website",
+						children: [{ text: "" }],
+					},
+				],
+			},
+		];
+		const stored = [
+			{
+				children: [
+					{ text: "Hi " },
+					{
+						children: [{ text: "" }],
+						projectId: "project-1",
+						image: "/files/p.png",
+						key: "project:project-1",
+						slug: "website",
+						type: "mention",
+						value: "Website",
+					},
+				],
+				type: "p",
+			},
+		];
+
+		expect(sameMentionBody(fresh, stored)).toBe(true);
+	});
+
+	it("detects a text change", () => {
+		const first = [{ type: "p", children: [{ text: "Hi" }] }];
+		const second = [{ type: "p", children: [{ text: "Hello" }] }];
+
+		expect(sameMentionBody(first, second)).toBe(false);
+	});
+
+	it("detects a changed mention label", () => {
+		const first = body({
+			type: "mention",
+			key: "project:project-1",
+			value: "Website",
+		});
+		const second = body({
+			type: "mention",
+			key: "project:project-1",
+			value: "New Website",
+		});
+
+		expect(sameMentionBody(first, second)).toBe(false);
 	});
 });

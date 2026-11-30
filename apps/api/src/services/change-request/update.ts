@@ -26,6 +26,7 @@ import { sanitizeOptionalCommentBody } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
 import { queueDocumentPreviews } from "../link-preview.service";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia } from "../mention-media.service";
 import {
 	recordMilestoneEvents,
 	requireMilestoneAccess,
@@ -103,6 +104,7 @@ export async function updateChangeRequest(
 			let event: MilestoneEventDraft | null = null;
 			let acceptedScopeEntry: MilestoneScopeEntrySummary | null = null;
 			let acceptedScopeBody: unknown[] | null = null;
+			let resolvedBody: unknown[] | null = null;
 			let addedMentionIds: string[] = [];
 			let decisionStatus: string | null = null;
 
@@ -123,6 +125,8 @@ export async function updateChangeRequest(
 				if (body) {
 					await assertCommentMentions(tx, tenant, projectId, body.value);
 
+					resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+
 					const beforeMentions = mentionedUserIds(record.body);
 					addedMentionIds = [...mentionedUserIds(body.value)].filter(
 						(userId) => !beforeMentions.has(userId),
@@ -133,7 +137,9 @@ export async function updateChangeRequest(
 					.update(changeRequest)
 					.set({
 						...(title !== null ? { title } : {}),
-						...(body ? { body: body.value, bodyText: body.text } : {}),
+						...(body && resolvedBody
+							? { body: resolvedBody, bodyText: body.text }
+							: {}),
 					})
 					.where(changeRequestScope(tenant, milestoneId, changeRequestId));
 			} else if (decides) {

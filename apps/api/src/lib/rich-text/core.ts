@@ -134,7 +134,8 @@ function sanitizeNode(
 
 		// A project or milestone chip links through a project slug. Storing it
 		// on the node means a reader needs no extra lookup to build the URL.
-		if (parsed.type !== "user") {
+		// People and everyone have no project, so any slug is untrusted noise.
+		if (parsed.type === "project" || parsed.type === "milestone") {
 			const rawSlug = typeof node.slug === "string" ? node.slug.trim() : "";
 
 			if (

@@ -15,12 +15,25 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 import { adminDb } from "../db";
 import { member, organization, user } from "../db/auth-schema";
-import { comment, milestone, project, projectMember } from "../db/schema";
+import {
+	changeRequest,
+	comment,
+	milestone,
+	milestoneScopeEntry,
+	project,
+	projectMember,
+} from "../db/schema";
 import { withTenant } from "../db/tenant";
 import type { TenantContext } from "../middleware/tenant";
+import { createChangeRequest, updateChangeRequest } from "./change-request";
 import { createMilestoneComment } from "./comment/create";
 import { updateMilestoneComment } from "./comment/update";
 import { resolveMentionMedia } from "./mention-media.service";
+import { createMilestone, updateMilestone } from "./milestone";
+import {
+	createChangeScopeEntry,
+	updateMilestoneScopeEntry,
+} from "./milestone/scope";
 
 const enabled =
 	process.env.TEST_DATABASE === "1" &&
@@ -561,5 +574,229 @@ suite("mention media on a stored comment", () => {
 			.update(user)
 			.set({ image: null })
 			.where(inArray(user.id, [ids.dev]));
+	});
+});
+
+suite("mention media on adjacent surfaces", () => {
+	it("stores media when a milestone is created with a description", async () => {
+		const created = await createMilestone(tOwner(), ids.projectMain, {
+			title: "Media created milestone",
+			description: paragraphWithMention({
+				type: "mention",
+				key: `milestone:${ids.milestoneMain}`,
+				value: "Media Launch",
+				slug: "stale-slug",
+				image: "https://tracker.example/create.png",
+			}),
+		});
+
+		const [row] = await adminDb
+			.select({ description: milestone.description })
+			.from(milestone)
+			.where(eq(milestone.id, created.milestone.id));
+
+		expect(storedMention(row?.description)).toMatchObject({
+			image: logoMain,
+			slug: slugs.main,
+			projectId: ids.projectMain,
+		});
+	});
+
+	it("stores media on a milestone description", async () => {
+		const description = paragraphWithMention({
+			type: "mention",
+			key: `project:${ids.projectMain}`,
+			value: "Media Main",
+			slug: "stale-slug",
+			image: "https://tracker.example/description.png",
+		});
+
+		await updateMilestone(tOwner(), ids.projectMain, ids.milestoneMain, {
+			description,
+		});
+
+		const [row] = await adminDb
+			.select({ description: milestone.description })
+			.from(milestone)
+			.where(eq(milestone.id, ids.milestoneMain));
+
+		expect(storedMention(row?.description)).toMatchObject({
+			image: logoMain,
+			slug: slugs.main,
+			projectId: ids.projectMain,
+		});
+
+		// A second identical save must not look like a text change just because
+		// the stored body now carries media.
+		const repeat = await updateMilestone(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			{ description },
+		);
+
+		expect(repeat.changed).not.toContain("description");
+	});
+
+	it("stores media on a new change request", async () => {
+		const created = await createChangeRequest(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			{
+				title: "Media change request",
+				body: paragraphWithMention({
+					type: "mention",
+					key: `milestone:${ids.milestoneMain}`,
+					value: "Media Launch",
+					slug: "stale-slug",
+				}),
+			},
+		);
+
+		const [row] = await adminDb
+			.select({ body: changeRequest.body })
+			.from(changeRequest)
+			.where(eq(changeRequest.id, created.changeRequest.id));
+
+		expect(storedMention(row?.body)).toMatchObject({
+			image: logoMain,
+			slug: slugs.main,
+			projectId: ids.projectMain,
+		});
+	});
+
+	it("refreshes media when a change request is edited", async () => {
+		const created = await createChangeRequest(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			{
+				title: "Media edit request",
+				body: paragraphWithMention({
+					type: "mention",
+					key: `project:${ids.projectMain}`,
+					value: "Media Main",
+					slug: "stale-slug",
+				}),
+			},
+		);
+
+		await updateChangeRequest(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			created.changeRequest.id,
+			{
+				body: paragraphWithMention({
+					type: "mention",
+					key: `user:${ids.owner}`,
+					value: "Media Owner",
+					image: "https://tracker.example/edit.png",
+				}),
+			},
+		);
+
+		const [row] = await adminDb
+			.select({ body: changeRequest.body })
+			.from(changeRequest)
+			.where(eq(changeRequest.id, created.changeRequest.id));
+
+		expect(storedMention(row?.body).image).toBe(avatarOwner);
+	});
+
+	it("stores media on a new scope section", async () => {
+		const created = await createChangeRequest(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			{
+				title: "Media scope source",
+				body: [{ type: "p", children: [{ text: "scope source" }] }],
+			},
+		);
+
+		const entry = await withTenant(
+			{ organizationId: ids.org, userId: ids.owner },
+			(tx) =>
+				createChangeScopeEntry(tx, tOwner(), {
+					projectId: ids.projectMain,
+					milestoneId: ids.milestoneMain,
+					changeRequestId: created.changeRequest.id,
+					title: "Media scope",
+					body: paragraphWithMention({
+						type: "mention",
+						key: `project:${ids.projectMain}`,
+						value: "Media Main",
+						slug: "stale-slug",
+					}),
+				}),
+		);
+
+		const [row] = await adminDb
+			.select({ body: milestoneScopeEntry.body })
+			.from(milestoneScopeEntry)
+			.where(eq(milestoneScopeEntry.id, entry.id));
+
+		expect(storedMention(row?.body)).toMatchObject({
+			image: logoMain,
+			slug: slugs.main,
+			projectId: ids.projectMain,
+		});
+	});
+
+	it("refreshes media when a scope section is edited", async () => {
+		const created = await createChangeRequest(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			{
+				title: "Media scope edit source",
+				body: [{ type: "p", children: [{ text: "scope source" }] }],
+			},
+		);
+
+		const entry = await withTenant(
+			{ organizationId: ids.org, userId: ids.owner },
+			(tx) =>
+				createChangeScopeEntry(tx, tOwner(), {
+					projectId: ids.projectMain,
+					milestoneId: ids.milestoneMain,
+					changeRequestId: created.changeRequest.id,
+					title: "Media scope edit",
+					body: [{ type: "p", children: [{ text: "scope source" }] }],
+				}),
+		);
+
+		await adminDb
+			.update(user)
+			.set({ image: "/files/avatars/media-scope-dev.png" })
+			.where(eq(user.id, ids.dev));
+
+		const body = paragraphWithMention({
+			type: "mention",
+			key: `user:${ids.dev}`,
+			value: "Media Dev",
+			image: "https://tracker.example/scope.png",
+		});
+
+		await updateMilestoneScopeEntry(
+			tOwner(),
+			ids.projectMain,
+			ids.milestoneMain,
+			entry.id,
+			{ body },
+		);
+
+		const [row] = await adminDb
+			.select({ body: milestoneScopeEntry.body })
+			.from(milestoneScopeEntry)
+			.where(eq(milestoneScopeEntry.id, entry.id));
+
+		expect(storedMention(row?.body).image).toBe(
+			"/files/avatars/media-scope-dev.png",
+		);
+
+		await adminDb.update(user).set({ image: null }).where(eq(user.id, ids.dev));
 	});
 });

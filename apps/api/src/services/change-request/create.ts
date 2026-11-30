@@ -19,6 +19,7 @@ import { withTenant } from "../../db/tenant";
 import { sanitizeOptionalCommentBody } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia } from "../mention-media.service";
 import {
 	recordMilestoneEvents,
 	requireMilestoneAccess,
@@ -73,6 +74,10 @@ export async function createChangeRequest(
 
 			await assertCommentMentions(tx, tenant, projectId, body.value);
 
+			// The chip carries the authoritative avatar or logo, never the
+			// value the client sent.
+			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+
 			const [record] = await tx
 				.insert(changeRequest)
 				.values({
@@ -81,7 +86,7 @@ export async function createChangeRequest(
 					projectId,
 					milestoneId,
 					title,
-					body: body.value,
+					body: resolvedBody,
 					bodyText: body.text,
 					status: "open",
 					requestedBy: tenant.userId,

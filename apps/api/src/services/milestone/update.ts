@@ -39,6 +39,7 @@ import type { TenantContext } from "../../middleware/tenant";
 import type { MilestoneChangedField } from "../../realtime/events";
 import { queueDocumentPreviews } from "../link-preview.service";
 import { assertCommentMentions } from "../mention.service";
+import { resolveMentionMedia, sameMentionBody } from "../mention-media.service";
 import { createPhaseRoundEntry } from "../milestone/scope";
 import {
 	closeOpenStatusPeriod,
@@ -227,15 +228,23 @@ export async function updateMilestone(
 				const description = sanitizeRichText(input.description);
 				await assertCommentMentions(tx, tenant, projectId, description.value);
 
-				// The value is a Plate array of plain JSON, so a string compare
-				// is a faithful "did the body actually change" check. Listing an
-				// unchanged body would tell the client a save happened when it
-				// did not.
-				const descriptionChanged =
-					JSON.stringify(description.value) !==
-					JSON.stringify(record.description);
+				/*
+				 * Compare both sides in sanitized form, so the media snapshot on
+				 * the stored body does not look like a text change and add a
+				 * timeline row on a no-op save.
+				 */
+				const descriptionChanged = !sameMentionBody(
+					description.value,
+					record.description,
+				);
 
-				patch.description = description.value;
+				const resolvedDescription = await resolveMentionMedia(
+					tx,
+					tenant,
+					description.value,
+				);
+
+				patch.description = resolvedDescription;
 				patch.descriptionText = description.text;
 
 				if (descriptionChanged) {

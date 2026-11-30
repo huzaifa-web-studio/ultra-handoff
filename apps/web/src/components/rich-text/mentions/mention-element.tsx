@@ -52,7 +52,7 @@ import {
 
 /** The shared chip presentation. */
 const chipClass =
-	"mx-0.5 inline-flex items-center gap-1 border border-app-border-strong bg-app-panel-subtle px-1 py-0 align-baseline text-[0.8125rem] font-medium text-app-text transition-colors hover:border-app-focus hover:bg-app-panel";
+	"mx-0.5 inline-flex max-w-full items-center gap-1 border border-app-border-strong bg-app-panel-subtle px-1 py-0 align-baseline text-[0.8125rem] font-medium text-app-text transition-colors hover:border-app-focus hover:bg-app-panel";
 
 export function MentionElement(props: PlateElementProps) {
 	const mention = props.element as unknown as MentionNode;
@@ -101,7 +101,10 @@ export function MentionElement(props: PlateElementProps) {
 			)}
 		>
 			<MentionAvatar type={target.type} name={value} image={image} />
-			<span>
+			<span
+				className="min-w-0 truncate"
+				title={`${mentionPrefix(target.type)}${value}`}
+			>
 				{mentionPrefix(target.type)}
 				{value}
 			</span>
@@ -134,11 +137,16 @@ export function MentionElement(props: PlateElementProps) {
 
 	const mentionTarget = target;
 	const mentionSlug = slug;
+	const orgSlug = context.orgSlug;
 
-	const href =
-		mentionTarget.type === "project"
-			? `/${context.orgSlug}/projects/${mentionSlug}`
-			: `/${context.orgSlug}/projects/${mentionSlug}/milestones?milestone=${mentionTarget.id}`;
+	/** The destination for one project slug, project or milestone. */
+	function hrefForSlug(currentSlug: string): string {
+		return mentionTarget.type === "project"
+			? `/${orgSlug}/projects/${currentSlug}`
+			: `/${orgSlug}/projects/${currentSlug}/milestones?milestone=${mentionTarget.id}`;
+	}
+
+	const href = hrefForSlug(mentionSlug);
 
 	/**
 	 * Resolve the project the chip points at and confirm the reader can open it.
@@ -148,13 +156,11 @@ export function MentionElement(props: PlateElementProps) {
 	 * destination cache, so a successful check is not wasted work.
 	 */
 	async function resolveProjectSlug(): Promise<string | null> {
-		if (!context) return null;
-
 		try {
 			if (accessProjectId) {
 				const access = await queryClient.fetchQuery({
-					queryKey: projectAccessCacheKey(context.orgSlug, accessProjectId),
-					queryFn: () => fetchProjectAccess(context.orgSlug, accessProjectId),
+					queryKey: projectAccessCacheKey(orgSlug, accessProjectId),
+					queryFn: () => fetchProjectAccess(orgSlug, accessProjectId),
 					staleTime: 10_000,
 					retry: false,
 				});
@@ -163,8 +169,8 @@ export function MentionElement(props: PlateElementProps) {
 			}
 
 			const data = await queryClient.fetchQuery({
-				queryKey: projectBySlugCacheKey(context.orgSlug, mentionSlug),
-				queryFn: () => fetchProjectBySlug(context.orgSlug, mentionSlug),
+				queryKey: projectBySlugCacheKey(orgSlug, mentionSlug),
+				queryFn: () => fetchProjectBySlug(orgSlug, mentionSlug),
 				staleTime: 10_000,
 				retry: false,
 			});
@@ -183,20 +189,62 @@ export function MentionElement(props: PlateElementProps) {
 		}
 	}
 
-	/** Guard a plain left click. Modified clicks keep the browser's new tab. */
+	/**
+	 * Open the resolved destination in a new tab.
+	 *
+	 * A window opened after an await is blocked by most browsers, so an empty
+	 * tab is opened inside the gesture and pointed at the resolved URL once the
+	 * access check answers. That keeps the new tab behaviour and the current
+	 * slug.
+	 */
+	function openResolvedTarget() {
+		const tab = window.open("about:blank", "_blank");
+
+		if (tab) tab.opener = null;
+
+		checkingRef.current = true;
+		setChecking(true);
+
+		void resolveProjectSlug().then((currentSlug) => {
+			checkingRef.current = false;
+			setChecking(false);
+
+			if (!currentSlug) {
+				tab?.close();
+				return;
+			}
+
+			const url = new URL(hrefForSlug(currentSlug), window.location.origin)
+				.href;
+
+			if (tab) {
+				if (!tab.closed) {
+					try {
+						tab.location.replace(url);
+					} catch {
+						// The reader closed the tab before the check answered.
+					}
+				}
+
+				return;
+			}
+
+			window.location.assign(url);
+		});
+	}
+
+	/** Guard a plain left click and resolve modified clicks before opening. */
 	function handleProjectClick(event: MouseEvent<HTMLAnchorElement>) {
 		if (event.defaultPrevented) return;
 		if (checkingRef.current) {
 			event.preventDefault();
 			return;
 		}
-		if (
-			event.button !== 0 ||
-			event.metaKey ||
-			event.ctrlKey ||
-			event.shiftKey ||
-			event.altKey
-		) {
+		if (event.button !== 0) return;
+
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			event.preventDefault();
+			openResolvedTarget();
 			return;
 		}
 
@@ -208,22 +256,33 @@ export function MentionElement(props: PlateElementProps) {
 			checkingRef.current = false;
 			setChecking(false);
 
-			if (!currentSlug || !context) return;
+			if (!currentSlug) return;
 
 			if (mentionTarget.type === "project") {
 				navigate({
 					to: "/$orgSlug/projects/$projectSlug",
-					params: { orgSlug: context.orgSlug, projectSlug: currentSlug },
+					params: { orgSlug, projectSlug: currentSlug },
 				});
 				return;
 			}
 
 			navigate({
 				to: "/$orgSlug/projects/$projectSlug/milestones",
-				params: { orgSlug: context.orgSlug, projectSlug: currentSlug },
+				params: { orgSlug, projectSlug: currentSlug },
 				search: { milestone: mentionTarget.id },
 			});
 		});
+	}
+
+	/** A middle click opens a new tab too, so it needs the same resolution. */
+	function handleProjectAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+		if (event.button !== 1) return;
+
+		event.preventDefault();
+
+		if (checkingRef.current) return;
+
+		openResolvedTarget();
 	}
 
 	/**
@@ -276,10 +335,11 @@ export function MentionElement(props: PlateElementProps) {
 		return (
 			<Link
 				to="/$orgSlug/projects/$projectSlug"
-				params={{ orgSlug: context.orgSlug, projectSlug: mentionSlug }}
+				params={{ orgSlug, projectSlug: mentionSlug }}
 				className={linkClassName}
 				aria-busy={checking}
 				onClick={handleProjectClick}
+				onAuxClick={handleProjectAuxClick}
 			>
 				{chip}
 			</Link>
@@ -289,11 +349,12 @@ export function MentionElement(props: PlateElementProps) {
 	return (
 		<Link
 			to="/$orgSlug/projects/$projectSlug/milestones"
-			params={{ orgSlug: context.orgSlug, projectSlug: mentionSlug }}
+			params={{ orgSlug, projectSlug: mentionSlug }}
 			search={{ milestone: mentionTarget.id }}
 			className={linkClassName}
 			aria-busy={checking}
 			onClick={handleProjectClick}
+			onAuxClick={handleProjectAuxClick}
 		>
 			{chip}
 		</Link>

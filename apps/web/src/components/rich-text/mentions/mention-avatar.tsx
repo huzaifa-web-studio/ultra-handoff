@@ -16,6 +16,7 @@ import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 
 import { resolveAssetUrl } from "#/lib/files";
+import { mentionInitials } from "./mention-initials";
 import type { MentionType } from "./mention-key";
 
 /**
@@ -45,23 +46,11 @@ function paletteIndex(name: string): number {
 }
 
 /**
- * Up to two initials from a display name.
+ * The avatar or logo shown on a chip and in the picker.
  *
- * Numeric words are skipped, so "Room QA Project 1795772794" reads as "RP"
- * instead of "R1". A single word uses its first two letters.
+ * A broken image is tracked per source, so a later image on the same component
+ * is still attempted. A boolean would stick at "failed" after one bad URL.
  */
-function initials(name: string): string {
-	const words = name
-		.trim()
-		.split(/\s+/)
-		.filter((word) => word.length > 0 && !/^\d+$/.test(word));
-
-	if (words.length === 0) return "#";
-	if (words.length === 1) return words[0]?.slice(0, 2).toUpperCase() ?? "#";
-
-	return `${words[0]?.[0] ?? ""}${words.at(-1)?.[0] ?? ""}`.toUpperCase();
-}
-
 export function MentionAvatar({
 	type,
 	name,
@@ -73,9 +62,10 @@ export function MentionAvatar({
 	image?: string | null;
 	className?: string;
 }) {
-	const [failed, setFailed] = useState(false);
+	const [failedSrc, setFailedSrc] = useState<string | null>(null);
 	const src = type === "everyone" ? undefined : resolveAssetUrl(image);
 	const round = type === "user";
+	const failed = Boolean(src) && failedSrc === src;
 
 	if (type === "everyone") {
 		return (
@@ -99,7 +89,7 @@ export function MentionAvatar({
 				alt=""
 				loading="lazy"
 				decoding="async"
-				onError={() => setFailed(true)}
+				onError={() => setFailedSrc(src ?? null)}
 				className={cn(
 					"size-4 shrink-0 object-cover",
 					round ? "rounded-full" : "rounded-none",
@@ -119,7 +109,7 @@ export function MentionAvatar({
 				className,
 			)}
 		>
-			{initials(name)}
+			{mentionInitials(name)}
 		</span>
 	);
 }

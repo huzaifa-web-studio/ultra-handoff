@@ -15,6 +15,7 @@ import type { TenantTx } from "../../../db/tenant";
 import { sanitizeRichText } from "../../../lib/rich-text";
 import type { TenantContext } from "../../../middleware/tenant";
 import { assertCommentMentions } from "../../mention.service";
+import { resolveMentionMedia } from "../../mention-media.service";
 import { insertScopeEntry } from "./payload";
 import type { MilestoneScopeEntryRecord } from "./types";
 
@@ -47,13 +48,17 @@ export async function createChangeScopeEntry(
 		await assertCommentMentions(tx, tenant, input.projectId, description.value);
 	}
 
+	// A trusted body was stored on another surface and can still carry an old
+	// avatar or logo, so the resolver runs for both paths.
+	const resolvedBody = await resolveMentionMedia(tx, tenant, description.value);
+
 	return insertScopeEntry(tx, tenant, {
 		projectId: input.projectId,
 		milestoneId: input.milestoneId,
 		kind: "change",
 		round: null,
 		title,
-		body: description.value,
+		body: resolvedBody,
 		bodyText: description.text,
 		changeRequestId: input.changeRequestId,
 		statusPeriodId: null,

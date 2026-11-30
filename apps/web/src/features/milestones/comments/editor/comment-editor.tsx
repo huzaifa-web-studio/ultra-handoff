@@ -428,6 +428,14 @@ export function CommentEditor({
 		enabled: mentionsEnabled && Boolean(mention) && !readOnly,
 	});
 
+	/*
+	 * A disabled query stays "pending" with no data, so it must not be read as
+	 * loading. Without a scope the picker would say "Searching..." forever.
+	 */
+	const mentionScopeReady = Boolean(
+		mentionContext?.projectId || mentionContext?.conversationId,
+	);
+
 	/**
 	 * Recompute the trigger after every editor change.
 	 *
@@ -812,7 +820,10 @@ export function CommentEditor({
 					<MentionPicker
 						groups={groups}
 						activeIndex={activeIndex}
-						loading={candidates.isPending || candidates.isFetching}
+						loading={
+							mentionScopeReady &&
+							(candidates.isPending || candidates.isFetching)
+						}
 						hasMore={Boolean(
 							candidates.data?.hasMore.users ||
 								candidates.data?.hasMore.projects ||

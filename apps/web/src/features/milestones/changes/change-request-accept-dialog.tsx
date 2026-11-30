@@ -26,6 +26,7 @@ import {
 import { Input } from "@org/ui/components/input";
 import { Textarea } from "@org/ui/components/textarea";
 import { useRef, useState } from "react";
+import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { CommentEditor } from "../comments/editor/comment-editor";
 import { MILESTONE_NOTE_MAX, MILESTONE_TITLE_MAX } from "../schema";
 import type { ChangeRequest } from "./api";
@@ -127,19 +128,21 @@ export function ChangeRequestAcceptDialog({
 							Accepted scope
 						</span>
 						<div className="border border-app-border bg-app-panel">
-							<CommentEditor
-								initialValue={request.body}
-								onChange={(value) => {
-									bodyRef.current = value;
-								}}
-								onSubmit={() => void submit()}
-								ariaLabel="Accepted scope"
-								placeholder="Describe the accepted work."
-								organizationId={organizationId}
-								organizationSlug={orgSlug}
-								minHeightClass="min-h-40"
-								readOnly={pending}
-							/>
+							<MentionProvider value={{ orgSlug, projectId }}>
+								<CommentEditor
+									initialValue={request.body}
+									onChange={(value) => {
+										bodyRef.current = value;
+									}}
+									onSubmit={() => void submit()}
+									ariaLabel="Accepted scope"
+									placeholder="Describe the accepted work."
+									organizationId={organizationId}
+									organizationSlug={orgSlug}
+									minHeightClass="min-h-40"
+									readOnly={pending}
+								/>
+							</MentionProvider>
 						</div>
 					</div>
 

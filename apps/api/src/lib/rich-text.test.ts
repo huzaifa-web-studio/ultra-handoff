@@ -404,6 +404,28 @@ describe("sanitizeCommentBody", () => {
 
 		expect(mention?.slug).toBeUndefined();
 	});
+
+	test("drops a slug from an everyone mention", () => {
+		const result = sanitizeCommentBody([
+			{
+				type: "p",
+				children: [
+					{
+						type: "mention",
+						key: "everyone:all",
+						value: "everyone",
+						slug: "website-redesign",
+						children: [{ text: "" }],
+					},
+				],
+			},
+		]);
+
+		const mention = (result.value[0] as { children?: { slug?: string }[] })
+			.children?.[0];
+
+		expect(mention?.slug).toBeUndefined();
+	});
 });
 
 describe("sanitizeRichText (milestone profile)", () => {
