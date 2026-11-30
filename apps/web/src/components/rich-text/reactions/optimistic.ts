@@ -42,6 +42,9 @@ export function toggleReactionLocal(
 						...reaction,
 						count: nextCount,
 						reactedByMe: false,
+						reactorIds: (reaction.reactorIds ?? []).filter(
+							(id) => id !== viewer.id,
+						),
 						users: reaction.users.filter((user) => user.id !== viewer.id),
 					}
 				: reaction,
@@ -57,6 +60,7 @@ export function toggleReactionLocal(
 						...reaction,
 						count: reaction.count + 1,
 						reactedByMe: true,
+						reactorIds: [...(reaction.reactorIds ?? []), viewer.id],
 						users: [...reaction.users, viewer].slice(0, 8),
 					}
 				: reaction,
@@ -69,6 +73,7 @@ export function toggleReactionLocal(
 			emoji,
 			count: 1,
 			reactedByMe: true,
+			reactorIds: [viewer.id],
 			users: [viewer],
 		},
 	];

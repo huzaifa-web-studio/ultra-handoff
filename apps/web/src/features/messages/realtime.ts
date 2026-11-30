@@ -24,7 +24,7 @@ import type {
 	RealtimeEnvelope,
 } from "@org/api";
 import { useQueryClient } from "@tanstack/react-query";
-
+import { withViewerReactionState } from "#/components/rich-text/reactions/viewer";
 import { notificationSummaryKey } from "#/features/notifications/hooks";
 import {
 	clearTyping,
@@ -65,7 +65,14 @@ export function toViewerMessage(
 ): ConversationMessage {
 	const mine = message.author?.id === viewerId && message.deletedAt === null;
 
-	return { ...message, canEdit: mine, canDelete: mine };
+	return {
+		...message,
+		// A create or update payload can carry a reaction list computed for the
+		// writer, so reconcile the pressed state for this viewer.
+		reactions: withViewerReactionState(message.reactions, viewerId),
+		canEdit: mine,
+		canDelete: mine,
+	};
 }
 
 /** Add the reply summary a newly created root does not carry yet. */
@@ -235,7 +242,7 @@ export function useMessagesRealtime(input: {
 
 		if (reaction) {
 			// No invalidation, no unread change. A chip is not a message.
-			applyReactionEvent(queryClient, orgSlug, reaction);
+			applyReactionEvent(queryClient, orgSlug, viewerId, reaction);
 			return;
 		}
 

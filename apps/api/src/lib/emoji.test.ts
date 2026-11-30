@@ -43,6 +43,14 @@ describe("isReactionEmoji", () => {
 		expect(isReactionEmoji("👍 ❤️")).toBe(false);
 	});
 
+	it("rejects a leading, trailing or doubled zero width joiner", () => {
+		// These render like the bare emoji but are a different stored string,
+		// which would allow duplicate looking chips and bypass the cap.
+		expect(isReactionEmoji("\u200d👍")).toBe(false);
+		expect(isReactionEmoji("👍\u200d")).toBe(false);
+		expect(isReactionEmoji("👍\u200d\u200d❤️")).toBe(false);
+	});
+
 	it("rejects empty and oversized values", () => {
 		expect(isReactionEmoji("")).toBe(false);
 		expect(isReactionEmoji("👍".repeat(REACTION_EMOJI_MAX_LENGTH))).toBe(false);

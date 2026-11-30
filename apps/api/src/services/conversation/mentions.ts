@@ -92,6 +92,22 @@ export async function searchConversationMentions(
 					? access.conversation.scope
 					: "direct";
 
+			/*
+			 * A person mention is only valid for an active participant. The
+			 * project search below is project wide, so its people are narrowed
+			 * to this room before the picker sees them. Otherwise the picker
+			 * offers somebody the write check will refuse.
+			 */
+			const activeParticipantIds = new Set(
+				access.participants
+					.filter(
+						(participant) =>
+							participant.leftAt === null &&
+							participant.userId !== tenant.userId,
+					)
+					.map((participant) => participant.userId),
+			);
+
 			if (scope === "project" && access.conversation.projectId) {
 				const result = await searchMentionsInTx(
 					tx,
@@ -100,24 +116,38 @@ export async function searchConversationMentions(
 					{ search, limit },
 				);
 
+				/*
+				 * Search people against the room participants directly, not by
+				 * filtering the project wide list. Filtering after the fact could
+				 * hide a valid participant who sorted below the project result
+				 * limit.
+				 */
+				const people = await searchUserProfiles(
+					[...activeParticipantIds],
+					search,
+					limit + 1,
+				);
+
 				return {
 					...result,
-					// Mentioning yourself is noise, so the picker never offers it.
-					users: result.users.filter(
-						(person) => person.userId !== tenant.userId,
-					),
+					users: people.slice(0, limit).map((person) => ({
+						userId: person.id,
+						name: person.name || person.email || "Former member",
+						image: person.image,
+					})),
 					everyone: true,
+					hasMore: {
+						...result.hasMore,
+						users: people.length > limit,
+					},
 				};
 			}
 
-			const candidateIds = access.participants
-				.filter(
-					(participant) =>
-						participant.leftAt === null && participant.userId !== tenant.userId,
-				)
-				.map((participant) => participant.userId);
-
-			const rows = await searchUserProfiles(candidateIds, search, limit + 1);
+			const rows = await searchUserProfiles(
+				[...activeParticipantIds],
+				search,
+				limit + 1,
+			);
 
 			const hasMore = rows.length > limit;
 
@@ -172,20 +202,11 @@ export async function assertConversationMentions(
 
 	if (everyone && scope === "direct") throw invalidMentionError();
 
-	if (projectMentions) {
-		if (scope !== "project" || !access.conversation.projectId) {
-			throw invalidMentionError();
-		}
-
-		await assertCommentMentions(
-			tx,
-			tenant,
-			access.conversation.projectId,
-			body,
-		);
-		return;
-	}
-
+	/*
+	 * People are always checked against active conversation participation,
+	 * whether or not the body also carries a project or milestone chip. That
+	 * keeps the rule identical to the picker and to a project free message.
+	 */
 	if (userIds.length > 0) {
 		const participants = new Set(
 			access.participants
@@ -196,5 +217,20 @@ export async function assertConversationMentions(
 		if (!userIds.every((id) => participants.has(id))) {
 			throw invalidMentionError();
 		}
+	}
+
+	if (projectMentions) {
+		if (scope !== "project" || !access.conversation.projectId) {
+			throw invalidMentionError();
+		}
+
+		// The people were already checked against room participation above.
+		await assertCommentMentions(
+			tx,
+			tenant,
+			access.conversation.projectId,
+			body,
+			{ skipUsers: true },
+		);
 	}
 }

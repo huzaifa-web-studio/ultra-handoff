@@ -150,6 +150,7 @@ export function MessageComposer({
 									organizationId={organizationId}
 									organizationSlug={orgSlug}
 									onUploadingChange={setUploading}
+									mentionsEnabled
 								/>
 
 								<div className="flex items-center gap-2">

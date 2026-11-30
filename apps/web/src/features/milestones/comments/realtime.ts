@@ -24,6 +24,7 @@ import type {
 	RealtimeEnvelope,
 } from "@org/api";
 import { useQueryClient } from "@tanstack/react-query";
+import { withViewerReactionState } from "#/components/rich-text/reactions/viewer";
 import { projectUnreadKey } from "#/features/notifications/hooks";
 import { useRealtimeEvent } from "#/features/realtime/provider";
 import type { Comment } from "./api";
@@ -42,9 +43,15 @@ export function toViewerComment(
 		!archived &&
 		comment.author?.id === viewerId;
 
-	return { ...comment, canEdit: editable, canDelete: editable };
+	return {
+		...comment,
+		// An update payload can carry a reaction list computed for its writer.
+		// Reconcile the pressed state for this viewer.
+		reactions: withViewerReactionState(comment.reactions, viewerId),
+		canEdit: editable,
+		canDelete: editable,
+	};
 }
-
 /**
  * Validate one event and return its comment payload.
  *
@@ -154,7 +161,13 @@ export function useRealtimeComments({
 
 		if (reaction) {
 			if (reaction.milestoneId === milestoneId) {
-				applyCommentReactionEvent(queryClient, orgSlug, projectId, reaction);
+				applyCommentReactionEvent(
+					queryClient,
+					orgSlug,
+					projectId,
+					viewerId,
+					reaction,
+				);
 			}
 			return;
 		}

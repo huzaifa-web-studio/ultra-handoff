@@ -16,6 +16,7 @@
 import { Elysia, t } from "elysia";
 
 import { authErrorMessage, authErrorStatus } from "../lib/auth-error";
+import { toViewerNeutralReactions } from "../lib/reaction-summary";
 import { tenantPlugin } from "../middleware/tenant";
 import type { ConversationReactionPayload } from "../realtime/events";
 import {
@@ -41,7 +42,7 @@ function publishReaction(
 		conversationId,
 		messageId: result.messageId,
 		rootMessageId: result.rootMessageId,
-		reactions: result.reactions,
+		reactions: toViewerNeutralReactions(result.reactions),
 		userId: tenant.userId,
 		added: result.added,
 	};

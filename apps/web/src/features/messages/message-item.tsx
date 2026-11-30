@@ -295,6 +295,7 @@ export function MessageItemImpl({
 										<CompactToolbar
 											organizationId={organizationId}
 											organizationSlug={organizationSlug}
+											mentionsEnabled
 										/>
 										<div className="flex items-center gap-2">
 											<Button
@@ -326,19 +327,29 @@ export function MessageItemImpl({
 								This message was deleted.
 							</p>
 						) : (
-							<CommentBody
-								value={message.body}
-								ariaLabel={`Message from ${authorName}`}
-								organizationSlug={organizationSlug}
-								canToggleChecklist={false}
-								checklistPending={false}
-								onToggleChecklist={async () => undefined}
-							/>
+							// Wrap the posted body too, not just the edit composer: a
+							// stored mention needs the context to open a profile or
+							// link to a project and milestone.
+							<MentionProvider
+								value={{
+									orgSlug: organizationSlug,
+									conversationId: message.conversationId,
+								}}
+							>
+								<CommentBody
+									value={message.body}
+									ariaLabel={`Message from ${authorName}`}
+									organizationSlug={organizationSlug}
+									canToggleChecklist={false}
+									checklistPending={false}
+									onToggleChecklist={async () => undefined}
+								/>
+							</MentionProvider>
 						)}
 					</div>
 				)}
 
-				{!deleted && message.reactions.length > 0 && (
+				{!deleted && (message.reactions.length > 0 || !readOnly) && (
 					<MessageReactions
 						orgSlug={organizationSlug}
 						conversationId={message.conversationId}

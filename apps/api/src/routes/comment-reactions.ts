@@ -14,6 +14,7 @@
 import { Elysia, t } from "elysia";
 
 import { authErrorMessage, authErrorStatus } from "../lib/auth-error";
+import { toViewerNeutralReactions } from "../lib/reaction-summary";
 import { tenantPlugin } from "../middleware/tenant";
 import { publishRealtimeEvent } from "../realtime";
 import type { CommentReactionPayload } from "../realtime/events";
@@ -51,7 +52,7 @@ export const commentReactionRoutes = new Elysia({
 					milestoneId: params.milestoneId,
 					commentId: result.commentId,
 					rootCommentId: result.rootCommentId,
-					reactions: result.reactions,
+					reactions: toViewerNeutralReactions(result.reactions),
 					userId: tenant.userId,
 					added: result.added,
 				});
@@ -92,7 +93,7 @@ export const commentReactionRoutes = new Elysia({
 					milestoneId: params.milestoneId,
 					commentId: result.commentId,
 					rootCommentId: result.rootCommentId,
-					reactions: result.reactions,
+					reactions: toViewerNeutralReactions(result.reactions),
 					userId: tenant.userId,
 					added: result.added,
 				});

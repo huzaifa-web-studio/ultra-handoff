@@ -66,14 +66,16 @@ export function CompactToolbar({
 	/**
 	 * Shows the mention action.
 	 *
-	 * Mention search is project scoped, so a direct message leaves it off while
-	 * a milestone comment turns it on.
+	 * A comment searches the project, and a message searches its conversation.
+	 * Both scopes support people, so the action is available wherever the
+	 * surrounding editor provides a `MentionProvider`.
 	 */
 	mentionsEnabled?: boolean;
 }) {
 	const uploadInputId = `editor-upload-${useId().replace(/:/g, "")}`;
 	const editor = useEditorRef();
 	const plusRef = useRef<HTMLButtonElement>(null);
+	const emojiRef = useRef<HTMLButtonElement>(null);
 	const pointRef = useRef<EditorInsertPoint | null>(null);
 	const rangeRef = useRef<TRange | null>(null);
 	const [emojiOpen, setEmojiOpen] = useState(false);
@@ -206,6 +208,7 @@ export function CompactToolbar({
 				<ToolbarSeparator />
 
 				<Button
+					ref={emojiRef}
 					type="button"
 					variant="ghost"
 					size="icon-sm"
@@ -249,7 +252,7 @@ export function CompactToolbar({
 				<Popover
 					isOpen={emojiOpen}
 					onOpenChange={setEmojiOpen}
-					triggerRef={plusRef}
+					triggerRef={emojiRef}
 					placement="top start"
 					offset={6}
 					className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden p-0"

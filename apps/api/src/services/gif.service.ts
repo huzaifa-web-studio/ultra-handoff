@@ -133,11 +133,14 @@ export function readGifItems(payload: unknown): unknown[] {
 /** The Redis cache key for one search. */
 function cacheKey(
 	mode: "search" | "trending",
+	userId: string,
 	search: string,
 	page: number,
 	limit: number,
 ): string {
-	return `gif:${mode}:${search.toLowerCase()}:${page}:${limit}`;
+	// The provider receives `customer_id`, so its trending or recent feed can
+	// be personalized. Two people must never share that cached response.
+	return `gif:${mode}:${userId}:${search.toLowerCase()}:${page}:${limit}`;
 }
 
 /** Try the cache, tolerating a Redis outage. */
@@ -200,7 +203,7 @@ export async function searchGifs(
 	const page = Math.max(1, Math.trunc(input.page));
 	const limit = Math.min(GIF_PAGE_MAX, Math.max(8, Math.trunc(input.limit)));
 	const mode = search.length > 0 ? "search" : "trending";
-	const key = cacheKey(mode, search, page, limit);
+	const key = cacheKey(mode, tenant.userId, search, page, limit);
 	const cached = await readCache(key);
 
 	if (cached) return cached;

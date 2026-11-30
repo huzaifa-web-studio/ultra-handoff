@@ -75,10 +75,10 @@ export async function loadCommentReactionSummaries(
 			reactedByMe: sql<boolean>`bool_or(
 				${commentReaction.userId} = ${tenant.userId}
 			)`,
-			userIds: sql<string[]>`(array_agg(
+			userIds: sql<string[]>`array_agg(
 				${commentReaction.userId}
 				order by ${commentReaction.createdAt}
-			))[1:${sql.raw(String(REACTION_NAMES_MAX))}]`,
+			)`,
 		})
 		.from(commentReaction)
 		.innerJoin(comment, eq(commentReaction.commentId, comment.id))
@@ -97,7 +97,8 @@ export async function loadCommentReactionSummaries(
 	const people = await loadUserMap(rows.flatMap((row) => row.userIds ?? []));
 
 	for (const row of rows) {
-		const users = (row.userIds ?? []).slice(0, REACTION_NAMES_MAX).map((id) => {
+		const reactorIds = row.userIds ?? [];
+		const users = reactorIds.slice(0, REACTION_NAMES_MAX).map((id) => {
 			const person = people.get(id);
 
 			return {
@@ -113,6 +114,7 @@ export async function loadCommentReactionSummaries(
 			emoji: row.emoji,
 			count: row.count,
 			reactedByMe: row.reactedByMe,
+			reactorIds,
 			users,
 		});
 		summaries.set(row.commentId, list);
@@ -192,6 +194,8 @@ async function mutateCommentReaction(
 				commentId,
 			);
 
+			let added = false;
+
 			if (mode === "add") {
 				const mine = await tx
 					.select({ emoji: commentReaction.emoji })
@@ -213,7 +217,7 @@ async function mutateCommentReaction(
 					});
 				}
 
-				await tx
+				const inserted = await tx
 					.insert(commentReaction)
 					.values({
 						id: randomUUID(),
@@ -222,7 +226,10 @@ async function mutateCommentReaction(
 						userId: tenant.userId,
 						emoji,
 					})
-					.onConflictDoNothing();
+					.onConflictDoNothing()
+					.returning({ id: commentReaction.id });
+
+				added = inserted.length > 0;
 			} else {
 				await tx
 					.delete(commentReaction)
@@ -239,7 +246,7 @@ async function mutateCommentReaction(
 			return {
 				commentId,
 				rootCommentId: record.parentId,
-				added: mode === "add",
+				added,
 				reactions: await loadCommentReactions(
 					tx,
 					tenant,

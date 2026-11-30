@@ -156,7 +156,7 @@ export async function searchMentionsInTx(
 			...memberRows.map((row) => row.userId),
 			...owners.map((owner) => owner.userId),
 		]),
-	];
+	].filter((userId) => userId !== tenant.userId);
 
 	const userRows = await searchUserProfiles(candidateIds, search, limit + 1);
 	const userHasMore = userRows.length > limit;
@@ -248,6 +248,14 @@ export async function assertCommentMentions(
 	tenant: TenantContext,
 	projectId: string,
 	body: unknown[],
+	options: {
+		/**
+		 * Skip the person check so the caller can validate people with a
+		 * narrower rule (an active conversation participant) while still
+		 * validating project and milestone chips here.
+		 */
+		skipUsers?: boolean;
+	} = {},
 ): Promise<void> {
 	const mentions = collectMentionKeys(body);
 
@@ -271,7 +279,7 @@ export async function assertCommentMentions(
 		),
 	];
 
-	if (userIds.length > 0) {
+	if (userIds.length > 0 && !options.skipUsers) {
 		const rows = await tx
 			.select({ userId: projectMember.userId })
 			.from(projectMember)

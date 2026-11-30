@@ -87,12 +87,31 @@ export function useToggleReaction(
 		},
 		onError: (error, input, context) => {
 			if (context) {
+				/*
+				 * Revert the viewer's own toggle against the state the cache
+				 * holds now. Replacing it with the captured snapshot could throw
+				 * away a reaction somebody else added while this request was in
+				 * flight.
+				 */
+				const current =
+					readMessageReactions(queryClient, {
+						orgSlug,
+						conversationId,
+						messageId: input.messageId,
+						rootMessageId: input.rootMessageId,
+					}) ?? context.previous;
+
 				applyReactionToCaches(queryClient, {
 					orgSlug,
 					conversationId,
 					messageId: input.messageId,
 					rootMessageId: input.rootMessageId,
-					reactions: context.previous,
+					reactions: toggleReactionLocal(
+						current,
+						input.emoji,
+						viewer,
+						!input.wasActive,
+					),
 				});
 			}
 

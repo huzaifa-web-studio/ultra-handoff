@@ -70,8 +70,9 @@ export function CommentToolbar({
 	/**
 	 * Hide the mention button.
 	 *
-	 * Why: mention search is project scoped, and a direct conversation has no
-	 * project. The rest of the toolbar works unchanged.
+	 * Why: a comment searches its project and a message searches its
+	 * conversation, so the action is only offered where the surrounding editor
+	 * provides a `MentionProvider`.
 	 */
 	mentionsEnabled?: boolean;
 }) {

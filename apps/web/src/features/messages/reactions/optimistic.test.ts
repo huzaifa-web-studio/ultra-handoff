@@ -17,6 +17,7 @@ function reaction(overrides: Partial<MessageReaction> = {}): MessageReaction {
 		emoji: "👍",
 		count: 2,
 		reactedByMe: false,
+		reactorIds: ["user-2", "user-3"],
 		users: [
 			{ id: "user-2", name: "Ayesha", image: null },
 			{ id: "user-3", name: "Bilal", image: null },
@@ -34,6 +35,7 @@ describe("toggleReactionLocal", () => {
 			emoji: "🎉",
 			count: 1,
 			reactedByMe: true,
+			reactorIds: [viewer.id],
 			users: [viewer],
 		});
 	});

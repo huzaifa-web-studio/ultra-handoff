@@ -16,6 +16,7 @@
  */
 
 import type { ReactionSummary } from "../lib/reaction-summary";
+import { toViewerNeutralReactions } from "../lib/reaction-summary";
 import type { ChangeRequestRow } from "../services/change-request";
 import type { CommentRow } from "../services/comment";
 import type {
@@ -281,7 +282,7 @@ export function toRealtimeConversationMessage(
 		parentId: message.parentId,
 		body: message.body,
 		author: message.author,
-		reactions: message.reactions,
+		reactions: toViewerNeutralReactions(message.reactions),
 		createdAt: message.createdAt,
 		updatedAt: message.updatedAt,
 		editedAt: message.editedAt,
@@ -317,7 +318,7 @@ export function toRealtimeComment(comment: CommentRow): RealtimeComment {
 		event: comment.event,
 		body: comment.body,
 		author: comment.author,
-		reactions: comment.reactions,
+		reactions: toViewerNeutralReactions(comment.reactions),
 		createdAt: comment.createdAt,
 		updatedAt: comment.updatedAt,
 		editedAt: comment.editedAt,

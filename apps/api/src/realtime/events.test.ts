@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "bun:test";
-
+import { toViewerNeutralReactions } from "../lib/reaction-summary";
 import type { ChangeRequestRow } from "../services/change-request";
 import type { CommentRow } from "../services/comment";
 import type { MilestoneSummary } from "../services/milestone";
@@ -164,5 +164,36 @@ describe("toRealtimeChangeRequest", () => {
 		expect(result.status).toBe("moved");
 		expect(result.targetMilestoneId).toBe("milestone-2");
 		expect(result.targetMilestoneTitle).toBe("Contact form");
+	});
+});
+
+describe("toViewerNeutralReactions", () => {
+	it("clears the actor's pressed state and keeps the reactor ids", () => {
+		const [result] = toViewerNeutralReactions([
+			{
+				emoji: "👍",
+				count: 1,
+				reactedByMe: true,
+				reactorIds: ["actor"],
+				users: [{ id: "actor", name: "Actor", image: null }],
+			},
+		]);
+
+		expect(result?.reactedByMe).toBe(false);
+		expect(result?.reactorIds).toEqual(["actor"]);
+	});
+
+	it("returns the same list when no chip is pressed", () => {
+		const reactions = [
+			{
+				emoji: "👍",
+				count: 1,
+				reactedByMe: false,
+				reactorIds: ["other"],
+				users: [{ id: "other", name: "Other", image: null }],
+			},
+		];
+
+		expect(toViewerNeutralReactions(reactions)).toBe(reactions);
 	});
 });

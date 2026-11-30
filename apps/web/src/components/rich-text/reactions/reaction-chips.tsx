@@ -109,14 +109,34 @@ export function ReactionChips({
 		[expanded, reactions],
 	);
 
-	if (reactions.length === 0) return null;
+	// A read only surface with no chips has nothing to say. An editable one
+	// keeps the add affordance, so removing the last chip does not remove the
+	// way back.
+	if (reactions.length === 0 && readOnly) return null;
+
+	const empty = reactions.length === 0;
 
 	return (
-		<div className="mt-1 flex flex-wrap items-center gap-1">
+		<div
+			className={cn(
+				"mt-1 flex flex-wrap items-center gap-1",
+				// An empty row is only the add button. On a fine pointer it waits
+				// for the row hover, so a quiet transcript stays quiet; a touch
+				// screen keeps it visible.
+				empty &&
+					"pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:group-hover/message:opacity-100 pointer-fine:group-hover/comment:opacity-100 pointer-fine:group-focus-within/message:opacity-100 pointer-fine:group-focus-within/comment:opacity-100",
+			)}
+		>
 			{visible.map((reaction) => {
 				const label = reactionTitle(reaction);
 				const active = reaction.reactedByMe;
 				const busy = readOnly || disabledEmoji === reaction.emoji;
+				// A disabled control must not tell the reader to activate it.
+				const action = readOnly
+					? ""
+					: active
+						? " Activate to remove your reaction."
+						: " Activate to react.";
 
 				return (
 					<HoverCardTrigger key={reaction.emoji}>
@@ -125,11 +145,7 @@ export function ReactionChips({
 								type="button"
 								aria-pressed={active}
 								aria-disabled={busy}
-								aria-label={`${reaction.emoji} ${label}. ${
-									active
-										? "Activate to remove your reaction."
-										: "Activate to react."
-								}`}
+								aria-label={`${reaction.emoji} ${label}.${action}`}
 								onClick={() => {
 									if (busy) return;
 									onToggle(reaction.emoji, active);

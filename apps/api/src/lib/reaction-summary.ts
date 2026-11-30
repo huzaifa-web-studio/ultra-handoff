@@ -25,8 +25,39 @@ export type ReactionUser = {
 export type ReactionSummary = {
 	emoji: string;
 	count: number;
-	/** True when the viewer is one of the people who reacted. */
+	/**
+	 * True when the viewer is one of the people who reacted.
+	 *
+	 * Correct only for the request that produced the list (the actor's own
+	 * write). A realtime broadcast is viewer neutral: the client recomputes
+	 * this field from `reactorIds` for its own viewer.
+	 */
 	reactedByMe: boolean;
+	/** Every person who reacted, so a client can derive its own state. */
+	reactorIds: string[];
 	/** The first few reactor names, for the hover card. */
 	users: ReactionUser[];
 };
+
+/**
+ * Strip the actor specific pressed state before a broadcast.
+ *
+ * Why: a reaction list computed for one writer would otherwise tell every
+ * reader that somebody else's chips are theirs. `reactorIds` is enough for a
+ * client to derive the right state for its viewer.
+ */
+export function toViewerNeutralReactions(
+	reactions: ReactionSummary[],
+): ReactionSummary[] {
+	let changed = false;
+
+	const next = reactions.map((reaction) => {
+		if (!reaction.reactedByMe) return reaction;
+
+		changed = true;
+
+		return { ...reaction, reactedByMe: false };
+	});
+
+	return changed ? next : reactions;
+}

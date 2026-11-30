@@ -164,6 +164,53 @@ function handleShortcut(
 	(event.target as HTMLElement).blur();
 }
 
+/**
+ * Remove a void block directly before an empty block on Backspace.
+ *
+ * Why: an image or GIF is a void block, and an empty paragraph follows it so
+ * the caret has somewhere to live. Slate's default Backspace cannot merge
+ * across a void node, so the key appears to do nothing and the only way out is
+ * to select the block and press Delete. Removing the void block is the
+ * behaviour a writer expects from the empty line under an image.
+ *
+ * Returns true when the key was handled, so the caller can prevent the default.
+ */
+function removeVoidBlockBeforeCaret(editor: PlateEditor): boolean {
+	const { selection } = editor;
+
+	if (!selection || !RangeApi.isCollapsed(selection)) return false;
+	if (selection.anchor.offset !== 0) return false;
+
+	const entry = editor.api.above({
+		at: selection,
+		match: (node) => ElementApi.isElement(node) && editor.api.isBlock(node),
+	});
+
+	if (!entry) return false;
+
+	const [block, path] = entry;
+
+	if (!editor.api.isEmpty(block)) return false;
+
+	const previousPath = PathApi.previous(path);
+	const previous = previousPath
+		? editor.api.node(previousPath)?.[0]
+		: undefined;
+
+	if (
+		!previousPath ||
+		!previous ||
+		!ElementApi.isElement(previous) ||
+		!editor.api.isVoid(previous)
+	) {
+		return false;
+	}
+
+	editor.tf.removeNodes({ at: previousPath });
+
+	return true;
+}
+
 /** True when two preview URL lists contain the same values in the same order. */
 function sameUrls(left: string[], right: string[]): boolean {
 	if (left.length !== right.length) return false;
@@ -413,6 +460,17 @@ export function CommentEditor({
 			Boolean(candidates.data?.everyone) &&
 			(everyoneSearch.length === 0 || "everyone".startsWith(everyoneSearch));
 
+		const users = (candidates.data?.users ?? []).map((person) => ({
+			key: mentionKey("user", person.userId),
+			value: person.name,
+			type: "user" as const,
+			index: index++,
+		}));
+
+		/*
+		 * People come before the mass mention. `@` then Enter is a common reflex,
+		 * and the first highlighted row must not be a message to everybody.
+		 */
 		const everyone = showEveryone
 			? [
 					{
@@ -424,13 +482,6 @@ export function CommentEditor({
 					},
 				]
 			: [];
-
-		const users = (candidates.data?.users ?? []).map((person) => ({
-			key: mentionKey("user", person.userId),
-			value: person.name,
-			type: "user" as const,
-			index: index++,
-		}));
 
 		const projects = (candidates.data?.projects ?? []).map((project) => ({
 			key: mentionKey("project", project.id),
@@ -450,8 +501,8 @@ export function CommentEditor({
 		}));
 
 		return [
-			{ label: "Everyone", items: everyone },
 			{ label: "People", items: users },
+			{ label: "Everyone", items: everyone },
 			{ label: "Projects", items: projects },
 			{ label: "Milestones", items: milestones },
 		];
@@ -678,6 +729,20 @@ export function CommentEditor({
 					// Any key other than Escape is a deliberate new action, so a
 					// previously dismissed trigger is allowed to open again.
 					if (event.key !== "Escape") mentionDismissedRef.current = false;
+
+					if (
+						event.key === "Backspace" &&
+						!event.metaKey &&
+						!event.ctrlKey &&
+						!event.altKey &&
+						!event.shiftKey &&
+						removeVoidBlockBeforeCaret(editor)
+					) {
+						event.preventDefault();
+						event.stopPropagation();
+						return;
+					}
+
 					if (handleMentionKey(event)) return;
 					handleShortcut(event, onSubmit, onCancel, submitOnEnter, onEscape);
 				}}

@@ -95,10 +95,10 @@ export async function loadReactionSummaries(
 			reactedByMe: sql<boolean>`bool_or(
 				${conversationMessageReaction.userId} = ${tenant.userId}
 			)`,
-			userIds: sql<string[]>`(array_agg(
+			userIds: sql<string[]>`array_agg(
 				${conversationMessageReaction.userId}
 				order by ${conversationMessageReaction.createdAt}
-			))[1:${sql.raw(String(REACTION_NAMES_MAX))}]`,
+			)`,
 		})
 		.from(conversationMessageReaction)
 		.where(
@@ -122,7 +122,8 @@ export async function loadReactionSummaries(
 	);
 
 	for (const row of rows) {
-		const users = (row.userIds ?? []).slice(0, REACTION_NAMES_MAX).map((id) => {
+		const reactorIds = row.userIds ?? [];
+		const users = reactorIds.slice(0, REACTION_NAMES_MAX).map((id) => {
 			const person = people.get(id);
 
 			return {
@@ -138,6 +139,7 @@ export async function loadReactionSummaries(
 			emoji: row.emoji,
 			count: row.count,
 			reactedByMe: row.reactedByMe,
+			reactorIds,
 			users,
 		});
 		summaries.set(row.messageId, list);
@@ -219,6 +221,8 @@ async function mutateReaction(
 				messageId,
 			);
 
+			let added = false;
+
 			if (mode === "add") {
 				/*
 				 * A cap on distinct emoji per person keeps one message from
@@ -250,7 +254,7 @@ async function mutateReaction(
 					});
 				}
 
-				await tx
+				const inserted = await tx
 					.insert(conversationMessageReaction)
 					.values({
 						id: randomUUID(),
@@ -260,7 +264,11 @@ async function mutateReaction(
 						userId: tenant.userId,
 						emoji,
 					})
-					.onConflictDoNothing();
+					.onConflictDoNothing()
+					.returning({ id: conversationMessageReaction.id });
+
+				// A duplicate add changes nothing, so it must not report a change.
+				added = inserted.length > 0;
 			} else {
 				await tx
 					.delete(conversationMessageReaction)
@@ -288,7 +296,7 @@ async function mutateReaction(
 			return {
 				messageId,
 				rootMessageId: record.parentId,
-				added: mode === "add",
+				added,
 				reactions,
 				participantIds: access.participants.map(
 					(participant) => participant.userId,

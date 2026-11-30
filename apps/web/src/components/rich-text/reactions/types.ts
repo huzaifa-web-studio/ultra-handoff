@@ -21,6 +21,13 @@ export type ReactionSummary = {
 	emoji: string;
 	count: number;
 	reactedByMe: boolean;
+	/**
+	 * Every person who reacted, so a viewer can derive its own pressed state.
+	 *
+	 * A realtime broadcast is viewer neutral, so `reactedByMe` there belongs to
+	 * whoever caused the event. This list is what the client checks instead.
+	 */
+	reactorIds: string[];
 	users: ReactionUser[];
 };
 

@@ -58,6 +58,21 @@ export function isReactionEmoji(value: unknown): value is string {
 	if (!EMOJI_CHARACTERS.test(value)) return false;
 	if (!HAS_PICTOGRAPH.test(value)) return false;
 
+	/*
+	 * A joiner only links two pictographs. A leading, trailing or doubled
+	 * joiner is not a real sequence, yet the segmenter still treats it as one
+	 * cluster. Left unchecked, `👍‍` and `👍` would be separate database rows
+	 * that render identically, which lets a crafted client create duplicate
+	 * looking chips and slip past the per person reaction cap.
+	 */
+	if (
+		value.startsWith("\u200d") ||
+		value.endsWith("\u200d") ||
+		value.includes("\u200d\u200d")
+	) {
+		return false;
+	}
+
 	// A grapheme cluster count of one rejects two adjacent emoji, or an emoji
 	// followed by a stray joiner, without having to enumerate sequences.
 	return [...GRAPHEME_SEGMENTER.segment(value)].length === 1;

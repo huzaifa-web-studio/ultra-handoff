@@ -22,6 +22,7 @@ import type {
 	ReactionSummary,
 	ReactionViewer,
 } from "#/components/rich-text/reactions/types";
+import { withViewerReactionState } from "#/components/rich-text/reactions/viewer";
 import {
 	addCommentReaction,
 	type CommentThreadResponse,
@@ -177,11 +178,25 @@ export function useToggleCommentReaction(
 		},
 		onError: (error, input, context) => {
 			if (context) {
+				// Revert only the viewer's toggle against the state the cache
+				// holds now, so a reaction that arrived while this request was
+				// in flight is not thrown away.
+				const current =
+					readReactions(queryClient, orgSlug, projectId, milestoneId, {
+						commentId: input.commentId,
+						rootCommentId: input.rootCommentId,
+					}) ?? context.previous;
+
 				applyCaches(queryClient, orgSlug, projectId, {
 					milestoneId,
 					commentId: input.commentId,
 					rootCommentId: input.rootCommentId,
-					reactions: context.previous,
+					reactions: toggleReactionLocal(
+						current,
+						input.emoji,
+						viewer,
+						!input.wasActive,
+					),
 				});
 			}
 
@@ -207,12 +222,15 @@ export function applyCommentReactionEvent(
 	queryClient: QueryClient,
 	orgSlug: string,
 	projectId: string,
+	viewerId: string,
 	payload: CommentReactionPayload,
 ): void {
 	applyCaches(queryClient, orgSlug, projectId, {
 		milestoneId: payload.milestoneId,
 		commentId: payload.commentId,
 		rootCommentId: payload.rootCommentId,
-		reactions: payload.reactions,
+		// The payload is shared by every viewer, so the actor's own pressed
+		// state is not ours. Derive it from the complete reactor id list.
+		reactions: withViewerReactionState(payload.reactions, viewerId),
 	});
 }

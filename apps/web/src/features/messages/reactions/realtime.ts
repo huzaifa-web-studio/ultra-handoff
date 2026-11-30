@@ -11,7 +11,7 @@
 
 import type { ConversationReactionPayload, RealtimeEnvelope } from "@org/api";
 import type { QueryClient } from "@tanstack/react-query";
-
+import { withViewerReactionState } from "#/components/rich-text/reactions/viewer";
 import { applyReactionToCaches } from "./cache";
 
 /** Validate one reaction frame before it touches a cache. */
@@ -46,6 +46,7 @@ export function readReactionEvent(
 export function applyReactionEvent(
 	queryClient: QueryClient,
 	orgSlug: string,
+	viewerId: string,
 	payload: ConversationReactionPayload,
 ): void {
 	applyReactionToCaches(queryClient, {
@@ -53,6 +54,8 @@ export function applyReactionEvent(
 		conversationId: payload.conversationId,
 		messageId: payload.messageId,
 		rootMessageId: payload.rootMessageId,
-		reactions: payload.reactions,
+		// The server list is viewer neutral apart from `reactedByMe`, which
+		// belongs to the actor. Recompute it for this viewer.
+		reactions: withViewerReactionState(payload.reactions, viewerId),
 	});
 }
