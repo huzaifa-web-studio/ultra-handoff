@@ -26,6 +26,7 @@ import {
 	requireConversation,
 	toMessageRow,
 } from "./access";
+import { assertConversationMentions } from "./mentions";
 import { loadMessageReactions } from "./reactions";
 import type { ConversationMessageRow } from "./types";
 
@@ -83,6 +84,8 @@ export async function editConversationMessage(
 			if (access.conversation.archivedAt !== null) {
 				throw archivedConversationError(access.conversation.scope);
 			}
+
+			await assertConversationMentions(tx, tenant, access, body.value);
 
 			const record = await loadMessageRecord(
 				tx,

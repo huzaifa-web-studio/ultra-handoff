@@ -15,7 +15,9 @@ import { realtimeRoutes } from "./realtime/gateway";
 import { accountRoutes } from "./routes/account";
 import { changeRequestRoutes } from "./routes/change-requests";
 import { channelRoutes } from "./routes/channels";
+import { commentReactionRoutes } from "./routes/comment-reactions";
 import { commentRoutes } from "./routes/comments";
+import { conversationMentionRoutes } from "./routes/conversation-mentions";
 import { conversationRoutes } from "./routes/conversations";
 import { fileRoutes } from "./routes/files";
 import { gifRoutes } from "./routes/gifs";
@@ -80,8 +82,10 @@ async function buildApp() {
 		.use(overviewRoutes)
 		// Discussion threads on a milestone (tenant scoped).
 		.use(commentRoutes)
+		.use(commentReactionRoutes)
 		// Direct conversations and their messages (tenant scoped).
 		.use(conversationRoutes)
+		.use(conversationMentionRoutes)
 		.use(messageReactionRoutes)
 		.use(gifRoutes)
 		.use(channelRoutes)
@@ -140,6 +144,7 @@ export type App = Awaited<ReturnType<typeof buildApp>>;
  */
 export type {
 	ChangeRequestRealtimePayload,
+	CommentReactionPayload,
 	CommentReadPayload,
 	CommentRealtimePayload,
 	ConversationActivity,

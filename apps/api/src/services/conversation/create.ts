@@ -35,6 +35,7 @@ import {
 	toScope,
 } from "./access";
 import { advanceConversationCursor, advanceThreadCursor } from "./cursors";
+import { assertConversationMentions } from "./mentions";
 import {
 	upsertChannelMessageNotification,
 	upsertDirectMessageNotification,
@@ -103,6 +104,8 @@ export async function createConversationMessage(
 						: "This channel is archived and is read only.",
 				});
 			}
+
+			await assertConversationMentions(tx, tenant, access, body.value);
 
 			/*
 			 * A project room notification names the project, and its row carries

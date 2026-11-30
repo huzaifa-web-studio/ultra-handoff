@@ -37,7 +37,7 @@ export function ThreadChip({
 			onClick={onOpen}
 			aria-expanded={open}
 			className={cn(
-				"mt-1.5 flex max-w-full items-center gap-2 border px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+				"mt-1.5 flex w-full max-w-full items-center gap-2 border px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
 				open
 					? "border-app-focus bg-app-selected"
 					: "border-app-border bg-app-panel hover:border-app-border-strong hover:bg-app-panel-subtle",

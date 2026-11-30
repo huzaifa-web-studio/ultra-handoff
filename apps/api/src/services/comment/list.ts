@@ -27,6 +27,7 @@ import {
 	loadPeople,
 	toCommentRow,
 } from "./access";
+import { loadCommentReactionSummaries } from "./reactions";
 import type {
 	CommentListQuery,
 	CommentListResult,
@@ -112,12 +113,18 @@ export async function listMilestoneComments(
 							.orderBy(asc(comment.createdAt), asc(comment.id))
 					: [];
 
-			const [people, total, baselineAt, cursors] = await Promise.all([
-				loadPeople([...pageRoots, ...replies]),
-				countComments(tx, tenant, milestoneId),
-				loadUnreadBaseline(tx, tenant, projectId),
-				loadThreadReadCursors(tx, tenant, rootIds),
-			]);
+			const [people, total, baselineAt, cursors, reactions] = await Promise.all(
+				[
+					loadPeople([...pageRoots, ...replies]),
+					countComments(tx, tenant, milestoneId),
+					loadUnreadBaseline(tx, tenant, projectId),
+					loadThreadReadCursors(tx, tenant, rootIds),
+					loadCommentReactionSummaries(tx, tenant, milestoneId, [
+						...rootIds,
+						...replies.map((reply) => reply.id),
+					]),
+				],
+			);
 
 			const recordsByRoot = new Map<string, CommentRecord[]>();
 
@@ -138,9 +145,21 @@ export async function listMilestoneComments(
 				const cursor = cursors.get(root.id);
 
 				return {
-					comment: toCommentRow(root, people, tenant.userId, locked),
+					comment: toCommentRow(
+						root,
+						people,
+						tenant.userId,
+						locked,
+						reactions.get(root.id),
+					),
 					replies: threadReplies.map((reply) =>
-						toCommentRow(reply, people, tenant.userId, locked),
+						toCommentRow(
+							reply,
+							people,
+							tenant.userId,
+							locked,
+							reactions.get(reply.id),
+						),
 					),
 					unread: computeThreadUnread({
 						comments: orderedRecords.map((record) => ({

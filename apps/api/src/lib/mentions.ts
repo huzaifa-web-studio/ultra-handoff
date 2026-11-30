@@ -7,15 +7,21 @@
  * to agree on its shape. Keeping the grammar in one place means a malformed key
  * can never be interpreted two ways.
  *
- * Format: `<type>:<id>`, for example `user:abc123` or `milestone:xyz789`.
+ * Format: `<type>:<id>`, for example `user:abc123`, `milestone:xyz789` or
+ * `everyone:all`.
  * The type allowlist is deliberately closed. An unknown type is dropped rather
  * than rendered, so a crafted body cannot invent a new kind of chip.
  *
  * Used by: src/lib/rich-text/ and src/services/mention.service.ts.
  */
 
-/** The entities a comment may mention. */
-export const MENTION_TYPES = ["user", "project", "milestone"] as const;
+/** The entities a comment or message may mention. */
+export const MENTION_TYPES = [
+	"user",
+	"project",
+	"milestone",
+	"everyone",
+] as const;
 
 /** One of the supported mention entities. */
 export type MentionType = (typeof MENTION_TYPES)[number];
@@ -47,7 +53,8 @@ export const MENTION_SLUG_MAX = 64;
 export const MENTION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Key grammar. Ids are opaque strings, never arbitrary text. */
-const MENTION_KEY_PATTERN = /^(user|project|milestone):([A-Za-z0-9_-]{1,64})$/;
+const MENTION_KEY_PATTERN =
+	/^(user|project|milestone|everyone):([A-Za-z0-9_-]{1,64})$/;
 
 /** True for a plain object, not an array or null. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -66,10 +73,13 @@ export function parseMentionKey(value: unknown): ParsedMention | null {
 	const match = MENTION_KEY_PATTERN.exec(value);
 	if (!match) return null;
 
-	return {
-		type: match[1] as MentionType,
-		id: match[2] as string,
-	};
+	const type = match[1] as MentionType;
+	const id = match[2] as string;
+
+	// Everyone is a singleton, so only the canonical id is accepted.
+	if (type === "everyone" && id !== "all") return null;
+
+	return { type, id };
 }
 
 /** Build the canonical key for one mention. */

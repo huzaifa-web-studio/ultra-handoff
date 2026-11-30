@@ -18,6 +18,7 @@
  */
 
 import type {
+	CommentReactionPayload,
 	CommentRealtimePayload,
 	RealtimeComment,
 	RealtimeEnvelope,
@@ -27,6 +28,7 @@ import { projectUnreadKey } from "#/features/notifications/hooks";
 import { useRealtimeEvent } from "#/features/realtime/provider";
 import type { Comment } from "./api";
 import { applyCommentEvent, commentsKey } from "./hooks";
+import { applyCommentReactionEvent } from "./reactions";
 
 /** Recompute the two capabilities the server strips before broadcasting. */
 export function toViewerComment(
@@ -88,6 +90,33 @@ export function readCommentPayload(
 	};
 }
 
+/** Validate one comment reaction frame. */
+export function readCommentReactionPayload(
+	event: RealtimeEnvelope,
+): CommentReactionPayload | null {
+	if (event.type !== "comment.reaction") return null;
+
+	const data = event.data;
+
+	if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+
+	const record = data as Record<string, unknown>;
+
+	if (typeof record.milestoneId !== "string") return null;
+	if (typeof record.commentId !== "string") return null;
+	if (typeof record.userId !== "string") return null;
+	if (typeof record.added !== "boolean") return null;
+	if (!Array.isArray(record.reactions)) return null;
+	if (
+		record.rootCommentId !== null &&
+		typeof record.rootCommentId !== "string"
+	) {
+		return null;
+	}
+
+	return data as CommentReactionPayload;
+}
+
 /** Map an event name to the cache operation it performs. */
 function toKind(
 	type: RealtimeEnvelope["type"],
@@ -121,6 +150,15 @@ export function useRealtimeComments({
 	const queryClient = useQueryClient();
 
 	useRealtimeEvent((event) => {
+		const reaction = readCommentReactionPayload(event);
+
+		if (reaction) {
+			if (reaction.milestoneId === milestoneId) {
+				applyCommentReactionEvent(queryClient, orgSlug, projectId, reaction);
+			}
+			return;
+		}
+
 		const kind = toKind(event.type);
 
 		if (!kind) return;

@@ -8,7 +8,8 @@
  * popover content while it is open, so the dynamic import starts on the first
  * press.
  *
- * Used by: `message-reactions.tsx` and `reaction-quick-bar.tsx`.
+ * Used by: `reaction-chips.tsx`, `reaction-quick-bar.tsx` and the two feature
+ * reaction wrappers.
  */
 
 import { Popover, PopoverTrigger } from "@org/ui/components/popover";
@@ -18,11 +19,9 @@ import { lazy, type ReactNode, Suspense, useState } from "react";
 import type { Placement } from "react-aria-components";
 
 const LazyEmojiPicker = lazy(() =>
-	import("#/components/rich-text/emoji-gif/emoji-gif-picker").then(
-		(module) => ({
-			default: module.EmojiGifPicker,
-		}),
-	),
+	import("../emoji-gif/emoji-gif-picker").then((module) => ({
+		default: module.EmojiGifPicker,
+	})),
 );
 
 export function ReactionPicker({

@@ -17,15 +17,21 @@
 
 import { createContext, type ReactNode, useContext } from "react";
 
-/** The organization and project a mention search is scoped to. */
+/**
+ * The scope a mention search belongs to.
+ *
+ * A comment is project scoped. A message is conversation scoped, and a project
+ * room also carries the project id so projects and milestones can be offered.
+ */
 export type MentionContextValue = {
 	orgSlug: string;
-	projectId: string;
+	projectId?: string;
+	conversationId?: string;
 };
 
 const MentionContext = createContext<MentionContextValue | null>(null);
 
-/** Provide the tenant and project to every mention input inside a comment. */
+/** Provide the tenant and scope to every mention input inside the editor. */
 export function MentionProvider({
 	value,
 	children,

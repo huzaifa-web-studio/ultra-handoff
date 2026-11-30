@@ -12,8 +12,8 @@
  * Used by: mention-element.tsx, mention-input.tsx and comment-utils.ts.
  */
 
-/** The entities a comment may mention. */
-export type MentionType = "user" | "project" | "milestone";
+/** The entities a comment or message may mention. */
+export type MentionType = "user" | "project" | "milestone" | "everyone";
 
 /** The parsed form of a mention key. */
 export type MentionTarget = {
@@ -31,7 +31,8 @@ export type MentionNode = {
 };
 
 /** Key grammar. Matches the server allowlist. */
-const MENTION_KEY_PATTERN = /^(user|project|milestone):([A-Za-z0-9_-]{1,64})$/;
+const MENTION_KEY_PATTERN =
+	/^(user|project|milestone|everyone):([A-Za-z0-9_-]{1,64})$/;
 
 /** A project slug is lowercase letters, numbers and single hyphens. */
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -43,10 +44,13 @@ export function parseMentionKey(value: unknown): MentionTarget | null {
 	const match = MENTION_KEY_PATTERN.exec(value);
 	if (!match) return null;
 
-	return {
-		type: match[1] as MentionType,
-		id: match[2] as string,
-	};
+	const type = match[1] as MentionType;
+	const id = match[2] as string;
+
+	// Everyone is a singleton, so only the canonical id is accepted.
+	if (type === "everyone" && id !== "all") return null;
+
+	return { type, id };
 }
 
 /** Build the canonical key for one mention. */
@@ -66,13 +70,14 @@ export function isSafeSlug(value: unknown): value is string {
 
 /** The visible prefix for one mention type. */
 export function mentionPrefix(type: MentionType): string {
-	return type === "user" ? "@" : "#";
+	return type === "user" || type === "everyone" ? "@" : "#";
 }
 
 /** The readable label for one mention type, used in the picker groups. */
 export function mentionTypeLabel(type: MentionType): string {
 	if (type === "user") return "Person";
 	if (type === "project") return "Project";
+	if (type === "everyone") return "Everyone";
 
 	return "Milestone";
 }

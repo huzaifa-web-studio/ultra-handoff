@@ -272,3 +272,68 @@ export type CommentSearchHit = CommentSearchResponse["results"][number];
 
 	return response.data;
 }
+
+/** The canonical reaction state after one add or remove. */
+export type CommentReactionResponse = {
+	commentId: string;
+	added: boolean;
+	reactions: Comment["reactions"];
+};
+
+/** Add the viewer's reaction to one comment. */
+export async function addCommentReaction(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+	commentId: string,
+	emoji: string,
+): Promise<CommentReactionResponse> {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.milestones({ milestoneId })
+		.comments({ commentId })
+		.reactions.put({ emoji });
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not add that reaction."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not add that reaction.", 0);
+	}
+
+	return response.data;
+}
+
+/** Remove the viewer's reaction from one comment. */
+export async function removeCommentReaction(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+	commentId: string,
+	emoji: string,
+): Promise<CommentReactionResponse> {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.milestones({ milestoneId })
+		.comments({ commentId })
+		.reactions.delete({}, { query: { emoji } });
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not remove that reaction."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not remove that reaction.", 0);
+	}
+
+	return response.data;
+}

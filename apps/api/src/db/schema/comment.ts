@@ -14,13 +14,14 @@ import {
 	check,
 	index,
 	jsonb,
+	pgPolicy,
 	pgTable,
 	text,
 	timestamp,
 	uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
-import { tenantIsolation, userIsolation } from "../rls";
+import { appRole, tenantIsolation, userIsolation } from "../rls";
 import { milestone } from "./milestone";
 import { project } from "./project";
 
@@ -136,6 +137,74 @@ export const comment = pgTable(
 			sql`${table.kind} = 'comment' or ${table.parentId} is null`,
 		),
 		tenantIsolation(table.organizationId),
+	],
+).enableRLS();
+
+/**
+ * One emoji reaction on one comment.
+ *
+ * Why a separate table: a comment can carry many reactions from many people,
+ * and one person may use more than one emoji. The unique index makes a double
+ * click a no-op, and the comment id keeps the row tied to the discussion.
+ *
+ * Access follows the workspace. The comment service is the project boundary:
+ * it checks milestone access before it reads or writes a reaction, exactly as
+ * it does for the comment body. The policies here keep the write self only.
+ *
+ * Used by: `services/comment/reactions.ts`, the page reads and the realtime fan
+ * out.
+ */
+export const commentReaction = pgTable(
+	"comment_reaction",
+	{
+		id: text("id").primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		commentId: text("comment_id")
+			.notNull()
+			.references(() => comment.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		emoji: text("emoji").notNull(),
+		createdAt: timestamp("created_at").defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("comment_reaction_comment_user_emoji_idx").on(
+			table.commentId,
+			table.userId,
+			table.emoji,
+		),
+		index("comment_reaction_organization_comment_idx").on(
+			table.organizationId,
+			table.commentId,
+		),
+		index("comment_reaction_organization_idx").on(table.organizationId),
+		check(
+			"comment_reaction_emoji_check",
+			sql`char_length(${table.emoji}) between 1 and 64`,
+		),
+		pgPolicy("comment_reaction_select", {
+			as: "permissive",
+			for: "select",
+			to: appRole,
+			using: sql`${table.organizationId} = current_setting('app.current_org_id', true)`,
+		}),
+		pgPolicy("comment_reaction_insert", {
+			as: "permissive",
+			for: "insert",
+			to: appRole,
+			withCheck: sql`${table.organizationId} = current_setting('app.current_org_id', true)
+				and ${table.userId} = current_setting('app.current_user_id', true)`,
+		}),
+		pgPolicy("comment_reaction_delete", {
+			as: "permissive",
+			for: "delete",
+			to: appRole,
+			using: sql`${table.organizationId} = current_setting('app.current_org_id', true)
+				and ${table.userId} = current_setting('app.current_user_id', true)`,
+		}),
 	],
 ).enableRLS();
 

@@ -29,6 +29,7 @@ import {
 	toCommentRow,
 } from "./access";
 import { mentionedUserIds } from "./mentions";
+import { loadCommentReactions } from "./reactions";
 import type { CommentEditResult } from "./types";
 
 /** Change the body of your own comment. */
@@ -131,6 +132,12 @@ export async function updateMilestoneComment(
 			}
 
 			const people = await loadPeople([updated]);
+			const reactions = await loadCommentReactions(
+				tx,
+				tenant,
+				milestoneId,
+				commentId,
+			);
 			const notifications =
 				addedMentions.length > 0
 					? await createNotifications(
@@ -162,7 +169,7 @@ export async function updateMilestoneComment(
 					: [];
 
 			return {
-				comment: toCommentRow(updated, people, tenant.userId, false),
+				comment: toCommentRow(updated, people, tenant.userId, false, reactions),
 				notifications,
 			};
 		},

@@ -12,7 +12,7 @@
 
 import type { InfiniteData } from "@tanstack/react-query";
 
-import type { Comment, CommentPage } from "./api";
+import type { Comment, CommentPage, CommentThreadResponse } from "./api";
 
 /** The shape react-query stores for the paged discussion. */
 export type CommentPages = InfiniteData<CommentPage, string | null>;
@@ -176,4 +176,84 @@ export function withUnreadComment(
 			}),
 		})),
 	};
+}
+
+/** Patch one comment row's reactions, reusing it when nothing changed. */
+function withReactions(
+	comment: Comment,
+	commentId: string,
+	reactions: Comment["reactions"],
+): Comment {
+	if (comment.id !== commentId) return comment;
+	if (comment.reactions === reactions) return comment;
+
+	return { ...comment, reactions };
+}
+
+/** Patch a comment's reactions in the paged discussion. */
+export function replaceReactionsInPages(
+	data: CommentPages,
+	commentId: string,
+	reactions: Comment["reactions"],
+): CommentPages {
+	let changed = false;
+
+	const pages = data.pages.map((page) => {
+		let pageChanged = false;
+
+		const threads = page.threads.map((thread) => {
+			const comment = withReactions(thread.comment, commentId, reactions);
+
+			if (comment !== thread.comment) {
+				pageChanged = true;
+				return { ...thread, comment };
+			}
+
+			const replies = thread.replies.map((reply) => {
+				const next = withReactions(reply, commentId, reactions);
+
+				if (next !== reply) pageChanged = true;
+
+				return next;
+			});
+
+			if (replies.some((reply, index) => reply !== thread.replies[index])) {
+				return { ...thread, replies };
+			}
+
+			return thread;
+		});
+
+		if (!pageChanged) return page;
+
+		changed = true;
+
+		return { ...page, threads };
+	});
+
+	return changed ? { ...data, pages } : data;
+}
+
+/** Patch a comment's reactions in one focused thread. */
+export function replaceReactionsInThread(
+	data: CommentThreadResponse,
+	commentId: string,
+	reactions: Comment["reactions"],
+): CommentThreadResponse {
+	const comment = withReactions(data.thread.comment, commentId, reactions);
+
+	if (comment !== data.thread.comment) {
+		return { ...data, thread: { ...data.thread, comment } };
+	}
+
+	let changed = false;
+	const replies = data.thread.replies.map((reply) => {
+		const next = withReactions(reply, commentId, reactions);
+
+		if (next !== reply) changed = true;
+
+		return next;
+	});
+
+	return changed ? { ...data, thread: { ...data.thread, replies } } : data;
 }

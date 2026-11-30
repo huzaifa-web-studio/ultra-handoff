@@ -139,7 +139,7 @@ function publishTimeline(
 	for (const comment of timeline) {
 		const payload: CommentRealtimePayload = {
 			milestoneId,
-			comment,
+			comment: { ...comment, reactions: [] },
 			total: null,
 		};
 

@@ -17,7 +17,7 @@
 
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { FlagIcon, FolderIcon, UserIcon } from "lucide-react";
+import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import {
 	PlateElement,
 	type PlateElementProps,
@@ -38,6 +38,8 @@ import {
 function MentionIcon({ type }: { type: MentionType }) {
 	if (type === "user")
 		return <UserIcon className="size-3 shrink-0" aria-hidden />;
+	if (type === "everyone")
+		return <UsersIcon className="size-3 shrink-0" aria-hidden />;
 	if (type === "project") {
 		return <FolderIcon className="size-3 shrink-0" aria-hidden />;
 	}
@@ -64,7 +66,10 @@ export function MentionElement(props: PlateElementProps) {
 
 	const value = typeof mention.value === "string" ? mention.value : "";
 	const slug = isSafeSlug(mention.slug) ? mention.slug : null;
-	const linkable = target.type !== "user" && context !== null && slug !== null;
+	const linkable =
+		(target.type === "project" || target.type === "milestone") &&
+		context !== null &&
+		slug !== null;
 
 	const chip = (
 		<PlateElement

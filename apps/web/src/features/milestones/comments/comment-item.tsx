@@ -37,6 +37,7 @@ import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
 import { ThreadChip } from "#/components/thread-chip";
 import { formatCommentTime, formatDateTime } from "#/lib/date";
 import type { Comment } from "./api";
+import { CommentReactionQuickBar, CommentReactions } from "./comment-reactions";
 import {
 	COMMENT_TEXT_MAX,
 	commentHasContent,
@@ -128,6 +129,9 @@ export function CommentItem({
 
 	const authorName = comment.author?.name ?? "Former member";
 	const isOwn = Boolean(viewerId) && comment.author?.id === viewerId;
+	// The optimistic chip only needs an id and a label. The server response
+	// replaces it with the real avatar moments later.
+	const viewer = { id: viewerId, name: "You", image: null };
 	const deleted = comment.deletedAt !== null;
 	const edited = comment.editedAt !== null;
 
@@ -204,7 +208,7 @@ export function CommentItem({
 		 */
 		<div
 			className={cn(
-				"group/comment transition-colors hover:bg-app-panel-subtle",
+				"group/comment relative transition-colors hover:bg-app-panel-subtle",
 				isOwn && "border-l-2 border-app-focus pl-3",
 				highlighted && "bg-app-selected/40 outline outline-app-focus",
 			)}
@@ -269,38 +273,6 @@ export function CommentItem({
 								</span>
 							)}
 						</div>
-
-						{!deleted && !editing && (
-							<div
-								className={cn(
-									"ml-auto flex shrink-0 items-center gap-0.5 transition-opacity",
-									"pointer-fine:opacity-0",
-									"pointer-fine:group-hover/comment:opacity-100",
-									"pointer-fine:group-focus-within/comment:opacity-100",
-								)}
-							>
-								{!hideReply && onReply && canComment && (
-									<CommentAction label="Reply" onPress={onReply}>
-										<ReplyIcon aria-hidden />
-									</CommentAction>
-								)}
-
-								{comment.canEdit && (
-									<CommentAction label="Edit" onPress={startEdit}>
-										<PencilIcon aria-hidden />
-									</CommentAction>
-								)}
-
-								{comment.canDelete && (
-									<CommentAction
-										label="Delete"
-										onPress={() => onRequestDelete(comment)}
-									>
-										<Trash2Icon aria-hidden />
-									</CommentAction>
-								)}
-							</div>
-						)}
 					</div>
 
 					{deleted ? (
@@ -381,6 +353,19 @@ export function CommentItem({
 						/>
 					)}
 
+					{!deleted && comment.kind === "comment" && (
+						<CommentReactions
+							orgSlug={orgSlug}
+							projectId={projectId}
+							milestoneId={milestoneId}
+							commentId={comment.id}
+							rootCommentId={comment.parentId}
+							reactions={comment.reactions ?? []}
+							viewer={viewer}
+							readOnly={!canComment}
+						/>
+					)}
+
 					{/*
 					 * A deleted root keeps its chip. Hiding it would strand every
 					 * reply behind a row that is no longer clickable, so the chip
@@ -396,6 +381,62 @@ export function CommentItem({
 					)}
 				</MessageContent>
 			</Message>
+
+			{/*
+			 * The action bar floats over the row, exactly like a project message.
+			 * A fine pointer reveals it on hover; a touch device or keyboard keeps
+			 * it visible, so nothing is hover only.
+			 */}
+			{!deleted && !editing && (
+				<div
+					className={cn(
+						"absolute -top-3 right-3 z-10 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 border border-app-border bg-app-panel px-0.5 shadow-sm",
+						"pointer-fine:pointer-events-none pointer-fine:opacity-0",
+						"pointer-fine:group-hover/comment:pointer-events-auto pointer-fine:group-hover/comment:opacity-100",
+						"pointer-fine:group-focus-within/comment:pointer-events-auto pointer-fine:group-focus-within/comment:opacity-100",
+					)}
+				>
+					{comment.kind === "comment" && canComment && (
+						<>
+							<CommentReactionQuickBar
+								orgSlug={orgSlug}
+								projectId={projectId}
+								milestoneId={milestoneId}
+								commentId={comment.id}
+								rootCommentId={comment.parentId}
+								reactions={comment.reactions ?? []}
+								viewer={viewer}
+							/>
+
+							<span
+								aria-hidden
+								className="pointer-fine:block mx-0.5 hidden h-4 w-px bg-app-border"
+							/>
+						</>
+					)}
+
+					{!hideReply && onReply && canComment && (
+						<CommentAction label="Reply" onPress={onReply}>
+							<ReplyIcon aria-hidden />
+						</CommentAction>
+					)}
+
+					{comment.canEdit && (
+						<CommentAction label="Edit" onPress={startEdit}>
+							<PencilIcon aria-hidden />
+						</CommentAction>
+					)}
+
+					{comment.canDelete && (
+						<CommentAction
+							label="Delete"
+							onPress={() => onRequestDelete(comment)}
+						>
+							<Trash2Icon aria-hidden />
+						</CommentAction>
+					)}
+				</div>
+			)}
 		</div>
 	);
 }

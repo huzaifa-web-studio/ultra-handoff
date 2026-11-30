@@ -22,7 +22,7 @@
 import { Button } from "@org/ui/components/button";
 import { Popover } from "@org/ui/components/popover";
 import { triggerFloatingLinkInsert } from "@platejs/link/react";
-import { AtSignIcon, ItalicIcon, LinkIcon, Loader2Icon } from "lucide-react";
+import { AtSignIcon, LinkIcon, Loader2Icon, SmileIcon } from "lucide-react";
 import type { TRange } from "platejs";
 import { useEditorRef } from "platejs/react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
@@ -42,11 +42,7 @@ import {
 	resolveInsertPoint,
 } from "./editor-insert";
 import { gifNode } from "./editor-nodes";
-import {
-	MarkButton,
-	ToolbarButton,
-	ToolbarSeparator,
-} from "./editor-toolbar-primitives";
+import { ToolbarButton, ToolbarSeparator } from "./editor-toolbar-primitives";
 import type { GifResult } from "./emoji-gif/gif-api";
 import { EDITOR_UPLOAD_ACCEPT, useEditorUploads } from "./use-editor-uploads";
 
@@ -209,9 +205,16 @@ export function CompactToolbar({
 
 				<ToolbarSeparator />
 
-				<MarkButton mark="italic" label="Italic">
-					<ItalicIcon aria-hidden />
-				</MarkButton>
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-sm"
+					aria-label="Insert emoji"
+					onMouseDown={(event) => event.preventDefault()}
+					onPress={openEmoji}
+				>
+					<SmileIcon aria-hidden />
+				</Button>
 
 				<ToolbarButton
 					label="Link"

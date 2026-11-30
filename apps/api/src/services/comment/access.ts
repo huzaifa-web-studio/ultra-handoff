@@ -173,6 +173,7 @@ export function toCommentRow(
 	>,
 	viewerId: string,
 	locked: boolean,
+	reactions: CommentRow["reactions"] = [],
 ): CommentRow {
 	const person = record.authorId ? people.get(record.authorId) : undefined;
 	const deleted = record.deletedAt !== null;
@@ -209,6 +210,8 @@ export function toCommentRow(
 					isMember: person?.isMember ?? false,
 				}
 			: null,
+		// An event is not a message and a deleted comment hides its chips.
+		reactions: deleted || isEvent ? [] : reactions,
 		createdAt: record.createdAt.toISOString(),
 		updatedAt: record.updatedAt.toISOString(),
 		editedAt: record.editedAt ? record.editedAt.toISOString() : null,

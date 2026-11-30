@@ -26,6 +26,7 @@ import {
 	loadPeople,
 	toCommentRow,
 } from "./access";
+import { loadCommentReactions } from "./reactions";
 import type { CommentRow } from "./types";
 
 /** The toggled comment, ready for the list and thread caches. */
@@ -114,10 +115,19 @@ export async function toggleMilestoneChecklistItem(
 			// A tap that matches the stored state is a no-op. Returning the row
 			// without an update keeps `updatedAt` and the static body stable.
 			if (item.checked === input.checked) {
-				const people = await loadPeople([record]);
+				const [people, reactions] = await Promise.all([
+					loadPeople([record]),
+					loadCommentReactions(tx, tenant, milestoneId, commentId),
+				]);
 
 				return {
-					comment: toCommentRow(record, people, tenant.userId, false),
+					comment: toCommentRow(
+						record,
+						people,
+						tenant.userId,
+						false,
+						reactions,
+					),
 				};
 			}
 
@@ -135,10 +145,13 @@ export async function toggleMilestoneChecklistItem(
 				});
 			}
 
-			const people = await loadPeople([updated]);
+			const [people, reactions] = await Promise.all([
+				loadPeople([updated]),
+				loadCommentReactions(tx, tenant, milestoneId, commentId),
+			]);
 
 			return {
-				comment: toCommentRow(updated, people, tenant.userId, false),
+				comment: toCommentRow(updated, people, tenant.userId, false, reactions),
 			};
 		},
 	);

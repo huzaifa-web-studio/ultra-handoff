@@ -80,6 +80,25 @@ function threadKey(
 	] as const;
 }
 
+/** The paged discussion key, for reaction patches from outside this module. */
+export function commentListKey(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+) {
+	return listKey(orgSlug, projectId, milestoneId);
+}
+
+/** One focused thread key, for reaction patches. */
+export function commentThreadKey(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+	commentId: string,
+) {
+	return threadKey(orgSlug, projectId, milestoneId, commentId);
+}
+
 /**
  * A 403 or 404 is a permission or existence answer, not a transient failure.
  * Retrying only delays the access card, so those stop after the first answer.

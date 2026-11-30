@@ -15,6 +15,7 @@
  * src/index.ts (which the web app imports as a type only).
  */
 
+import type { ReactionSummary } from "../lib/reaction-summary";
 import type { ChangeRequestRow } from "../services/change-request";
 import type { CommentRow } from "../services/comment";
 import type {
@@ -35,6 +36,23 @@ export type CommentRealtimePayload = {
 	comment: RealtimeComment;
 	/** New visible comment count on create and delete, otherwise null. */
 	total: number | null;
+};
+
+/**
+ * One comment's reactions changed.
+ *
+ * The complete list travels, not a delta, so two people reacting at the same
+ * moment converge on the same chips in every tab.
+ */
+export type CommentReactionPayload = {
+	milestoneId: string;
+	commentId: string;
+	/** The thread root the comment belongs to. Null when it is a root. */
+	rootCommentId: string | null;
+	reactions: ReactionSummary[];
+	/** The person who added or removed the reaction. */
+	userId: string;
+	added: boolean;
 };
 
 /**
@@ -299,6 +317,7 @@ export function toRealtimeComment(comment: CommentRow): RealtimeComment {
 		event: comment.event,
 		body: comment.body,
 		author: comment.author,
+		reactions: comment.reactions,
 		createdAt: comment.createdAt,
 		updatedAt: comment.updatedAt,
 		editedAt: comment.editedAt,

@@ -113,12 +113,15 @@ async function requireSearchProject(
 }
 
 /**
- * Search mention candidates for one comment.
+ * Search mention candidates inside an existing transaction.
  *
- * The three groups are read in one transaction so a project lookup cannot race
- * a membership change between two of the queries.
+ * The three groups are read together so a project lookup cannot race a
+ * membership change between two of the queries. The conversation mention
+ * search calls this for a project room, which is why the transaction is a
+ * parameter rather than opened here.
  */
-export async function searchMentions(
+export async function searchMentionsInTx(
+	tx: TenantTx,
 	tenant: TenantContext,
 	projectId: string,
 	query: MentionSearchQuery,
@@ -130,102 +133,105 @@ export async function searchMentions(
 	const search = query.search.trim().slice(0, MENTION_SEARCH_MAX);
 	const pattern = search.length > 0 ? `%${escapeLike(search)}%` : null;
 
+	await requireSearchProject(tx, tenant, projectId);
+
+	// People: read the project membership ids, add the organization owners
+	// (they are always project owners), then search names in SQL on the
+	// privileged client. Only `limit + 1` profiles ever leave Postgres,
+	// instead of every member name on every keystroke.
+	const memberRows = await tx
+		.select({ userId: projectMember.userId })
+		.from(projectMember)
+		.where(
+			and(
+				eq(projectMember.organizationId, tenant.organizationId),
+				eq(projectMember.projectId, projectId),
+			),
+		)
+		.orderBy(asc(projectMember.userId));
+
+	const owners = await listOrganizationOwners(tenant.organizationId);
+	const candidateIds = [
+		...new Set([
+			...memberRows.map((row) => row.userId),
+			...owners.map((owner) => owner.userId),
+		]),
+	];
+
+	const userRows = await searchUserProfiles(candidateIds, search, limit + 1);
+	const userHasMore = userRows.length > limit;
+	const users = userRows.slice(0, limit).map((person) => ({
+		userId: person.id,
+		name: person.name || person.email || "Former member",
+		image: person.image,
+	}));
+
+	// Projects: the same visibility clause the project list uses. One extra
+	// row only answers "was there more", and is never sent to the client.
+	const projectRows = await tx
+		.select({
+			id: project.id,
+			name: project.name,
+			slug: project.slug,
+		})
+		.from(project)
+		.where(
+			and(
+				eq(project.organizationId, tenant.organizationId),
+				projectVisibility(tx, tenant),
+				...(pattern ? [ilike(project.name, pattern)] : []),
+			),
+		)
+		.orderBy(asc(project.name))
+		.limit(limit + 1);
+
+	const projectHasMore = projectRows.length > limit;
+
+	// Milestones: every milestone whose project is visible. The join is on
+	// business tables only, so no Better Auth row is pulled in.
+	const milestoneRows = await tx
+		.select({
+			id: milestone.id,
+			title: milestone.title,
+			projectId: project.id,
+			projectName: project.name,
+			projectSlug: project.slug,
+		})
+		.from(milestone)
+		.innerJoin(project, eq(milestone.projectId, project.id))
+		.where(
+			and(
+				eq(milestone.organizationId, tenant.organizationId),
+				projectVisibility(tx, tenant),
+				...(pattern ? [ilike(milestone.title, pattern)] : []),
+			),
+		)
+		.orderBy(desc(milestone.updatedAt))
+		.limit(limit + 1);
+
+	const milestoneHasMore = milestoneRows.length > limit;
+
+	return {
+		users,
+		projects: projectRows.slice(0, limit),
+		milestones: milestoneRows.slice(0, limit),
+		hasMore: {
+			users: userHasMore,
+			projects: projectHasMore,
+			milestones: milestoneHasMore,
+		},
+	};
+}
+
+/** Search mention candidates for one project in its own transaction. */
+export async function searchMentions(
+	tenant: TenantContext,
+	projectId: string,
+	query: MentionSearchQuery,
+): Promise<MentionSearchResult> {
 	return withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
-		async (tx) => {
-			await requireSearchProject(tx, tenant, projectId);
-
-			// People: read the project membership ids, add the organization owners
-			// (they are always project owners), then search names in SQL on the
-			// privileged client. Only `limit + 1` profiles ever leave Postgres,
-			// instead of every member name on every keystroke.
-			const memberRows = await tx
-				.select({ userId: projectMember.userId })
-				.from(projectMember)
-				.where(
-					and(
-						eq(projectMember.organizationId, tenant.organizationId),
-						eq(projectMember.projectId, projectId),
-					),
-				)
-				.orderBy(asc(projectMember.userId));
-
-			const owners = await listOrganizationOwners(tenant.organizationId);
-			const candidateIds = [
-				...new Set([
-					...memberRows.map((row) => row.userId),
-					...owners.map((owner) => owner.userId),
-				]),
-			];
-
-			const userRows = await searchUserProfiles(
-				candidateIds,
-				search,
-				limit + 1,
-			);
-			const userHasMore = userRows.length > limit;
-			const users = userRows.slice(0, limit).map((person) => ({
-				userId: person.id,
-				name: person.name || person.email || "Former member",
-				image: person.image,
-			}));
-
-			// Projects: the same visibility clause the project list uses. One extra
-			// row only answers "was there more", and is never sent to the client.
-			const projectRows = await tx
-				.select({
-					id: project.id,
-					name: project.name,
-					slug: project.slug,
-				})
-				.from(project)
-				.where(
-					and(
-						eq(project.organizationId, tenant.organizationId),
-						projectVisibility(tx, tenant),
-						...(pattern ? [ilike(project.name, pattern)] : []),
-					),
-				)
-				.orderBy(asc(project.name))
-				.limit(limit + 1);
-
-			const projectHasMore = projectRows.length > limit;
-
-			// Milestones: every milestone whose project is visible. The join is
-			// on business tables only, so no Better Auth row is pulled in.
-			const milestoneRows = await tx
-				.select({
-					id: milestone.id,
-					title: milestone.title,
-					projectId: project.id,
-					projectName: project.name,
-					projectSlug: project.slug,
-				})
-				.from(milestone)
-				.innerJoin(project, eq(milestone.projectId, project.id))
-				.where(
-					and(
-						eq(milestone.organizationId, tenant.organizationId),
-						projectVisibility(tx, tenant),
-						...(pattern ? [ilike(milestone.title, pattern)] : []),
-					),
-				)
-				.orderBy(desc(milestone.updatedAt))
-				.limit(limit + 1);
-
-			const milestoneHasMore = milestoneRows.length > limit;
-
-			return {
-				users,
-				projects: projectRows.slice(0, limit),
-				milestones: milestoneRows.slice(0, limit),
-				hasMore: {
-					users: userHasMore,
-					projects: projectHasMore,
-					milestones: milestoneHasMore,
-				},
-			};
-		},
+		(tx) => searchMentionsInTx(tx, tenant, projectId, query),
 	);
 }
 

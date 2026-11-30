@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { memo, useState } from "react";
 import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
+import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { ThreadChip } from "#/components/thread-chip";
 import {
 	commentHasContent,
@@ -271,46 +272,52 @@ export function MessageItemImpl({
 
 				{editing && !readOnly ? (
 					<div className="mt-1 w-full min-w-72 border border-app-border bg-app-panel">
-						<CommentEditor
-							initialValue={message.body}
-							editorId={`message-editor-${messageId}`}
-							onChange={setDraft}
-							onSubmit={() => void save()}
-							onCancel={() => setEditing(false)}
-							readOnly={edit.isPending}
-							minHeightClass="min-h-12"
-							organizationId={organizationId}
-							organizationSlug={organizationSlug}
-							mentionsEnabled={false}
-							ariaLabel="Edit message"
-							placeholder="Edit your message..."
-							footer={
-								<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-									<CompactToolbar
-										organizationId={organizationId}
-										organizationSlug={organizationSlug}
-									/>
-									<div className="flex items-center gap-2">
-										<Button
-											variant="ghost"
-											size="sm"
-											onPress={() => setEditing(false)}
-										>
-											<XIcon aria-hidden />
-											Cancel
-										</Button>
-										<Button
-											size="sm"
-											loading={edit.isPending}
-											onPress={() => void save()}
-										>
-											<CheckIcon aria-hidden />
-											Save
-										</Button>
+						<MentionProvider
+							value={{
+								orgSlug: organizationSlug,
+								conversationId: message.conversationId,
+							}}
+						>
+							<CommentEditor
+								initialValue={message.body}
+								editorId={`message-editor-${messageId}`}
+								onChange={setDraft}
+								onSubmit={() => void save()}
+								onCancel={() => setEditing(false)}
+								readOnly={edit.isPending}
+								minHeightClass="min-h-12"
+								organizationId={organizationId}
+								organizationSlug={organizationSlug}
+								ariaLabel="Edit message"
+								placeholder="Edit your message..."
+								footer={
+									<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
+										<CompactToolbar
+											organizationId={organizationId}
+											organizationSlug={organizationSlug}
+										/>
+										<div className="flex items-center gap-2">
+											<Button
+												variant="ghost"
+												size="sm"
+												onPress={() => setEditing(false)}
+											>
+												<XIcon aria-hidden />
+												Cancel
+											</Button>
+											<Button
+												size="sm"
+												loading={edit.isPending}
+												onPress={() => void save()}
+											>
+												<CheckIcon aria-hidden />
+												Save
+											</Button>
+										</div>
 									</div>
-								</div>
-							}
-						/>
+								}
+							/>
+						</MentionProvider>
 					</div>
 				) : (
 					<div className="w-full min-w-0 text-sm leading-relaxed text-app-text">

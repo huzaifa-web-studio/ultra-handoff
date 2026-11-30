@@ -18,7 +18,7 @@
  */
 
 export { changeRequest, milestoneScopeEntry } from "./change-request";
-export { comment, commentThreadRead } from "./comment";
+export { comment, commentReaction, commentThreadRead } from "./comment";
 export {
 	conversation,
 	conversationMessage,

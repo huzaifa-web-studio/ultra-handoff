@@ -9,6 +9,7 @@
  */
 
 import type { conversation } from "../../db/schema";
+import type { ReactionSummary, ReactionUser } from "../../lib/reaction-summary";
 
 /** The scopes a conversation can carry. */
 export type ConversationScope = "direct" | "group" | "project";
@@ -84,28 +85,9 @@ export type ConversationMessageAuthor = {
 	isMember: boolean;
 } | null;
 
-/** One person who reacted, as the chip tooltip names them. */
-export type ConversationReactionUser = {
-	id: string;
-	name: string;
-	image: string | null;
-};
-
-/**
- * One emoji reaction summary on a message.
- *
- * Why aggregated instead of one row per person: the chip needs a count and the
- * viewer's own state, not a list of every reactor. The names are capped by the
- * service so a popular message in a large channel cannot inflate the payload.
- */
-export type ConversationReactionSummary = {
-	emoji: string;
-	count: number;
-	/** True when the viewer is one of the people who reacted. */
-	reactedByMe: boolean;
-	/** The first few reactor names, for the hover card. */
-	users: ConversationReactionUser[];
-};
+/** The shared reaction shapes, aliased for the conversation surface. */
+export type ConversationReactionUser = ReactionUser;
+export type ConversationReactionSummary = ReactionSummary;
 
 /** One message on the wire. */
 export type ConversationMessageRow = {

@@ -16,7 +16,7 @@
  */
 
 import { cn } from "cn";
-import { FlagIcon, FolderIcon, UserIcon } from "lucide-react";
+import { FlagIcon, FolderIcon, UserIcon, UsersIcon } from "lucide-react";
 import { type RefObject, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -63,6 +63,15 @@ function OptionIcon({ type }: { type: MentionType }) {
 	if (type === "user") {
 		return (
 			<UserIcon className="size-3.5 shrink-0 text-app-text-muted" aria-hidden />
+		);
+	}
+
+	if (type === "everyone") {
+		return (
+			<UsersIcon
+				className="size-3.5 shrink-0 text-app-text-muted"
+				aria-hidden
+			/>
 		);
 	}
 

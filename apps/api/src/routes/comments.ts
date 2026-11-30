@@ -40,21 +40,7 @@ import {
 	dispatchCommentRead,
 	dispatchNotificationDeliveries,
 } from "../services/notification-dispatch.service";
-
-/** Every comment route lives under one milestone. */
-const milestoneParams = t.Object({
-	orgSlug: t.String({ minLength: 1, maxLength: 255 }),
-	projectId: t.String({ minLength: 1, maxLength: 64 }),
-	milestoneId: t.String({ minLength: 1, maxLength: 64 }),
-});
-
-/** One comment inside a milestone. */
-const commentParams = t.Object({
-	orgSlug: t.String({ minLength: 1, maxLength: 255 }),
-	projectId: t.String({ minLength: 1, maxLength: 64 }),
-	milestoneId: t.String({ minLength: 1, maxLength: 64 }),
-	commentId: t.String({ minLength: 1, maxLength: 64 }),
-});
+import { commentParams, milestoneParams } from "./comment-params";
 
 const listQuery = t.Object({
 	cursor: t.Optional(t.String({ maxLength: 200 })),

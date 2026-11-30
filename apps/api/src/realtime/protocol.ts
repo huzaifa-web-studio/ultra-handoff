@@ -78,6 +78,7 @@ export type RealtimeEventType =
 	| "comment.created"
 	| "comment.updated"
 	| "comment.deleted"
+	| "comment.reaction"
 	| "milestone.created"
 	| "milestone.updated"
 	| "milestone.deleted"

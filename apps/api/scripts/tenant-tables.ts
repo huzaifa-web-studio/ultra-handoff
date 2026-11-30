@@ -26,6 +26,7 @@ export const TENANT_TABLES: readonly string[] = [
 	"milestone_status_period",
 	"milestone_scope_entry",
 	"comment",
+	"comment_reaction",
 	"conversation",
 	"conversation_participant",
 	"conversation_message",

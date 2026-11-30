@@ -30,6 +30,7 @@ import {
 	Heading2Icon,
 	Heading3Icon,
 	ImageIcon,
+	ItalicIcon,
 	LinkIcon,
 	ListIcon,
 	ListOrderedIcon,
@@ -51,7 +52,12 @@ export type InsertBlockStyle = "h2" | "h3" | "blockquote";
 export type InsertListStyle = "ul" | "ol" | "taskList";
 
 /** One mark the menu offers. */
-export type InsertMark = "bold" | "underline" | "strikethrough" | "code";
+export type InsertMark =
+	| "bold"
+	| "italic"
+	| "underline"
+	| "strikethrough"
+	| "code";
 
 export function InsertMenu({
 	triggerRef,
@@ -146,6 +152,10 @@ export function InsertMenu({
 					<DropdownMenuItem onAction={() => onMark("bold")}>
 						<BoldIcon aria-hidden />
 						Bold
+					</DropdownMenuItem>
+					<DropdownMenuItem onAction={() => onMark("italic")}>
+						<ItalicIcon aria-hidden />
+						Italic
 					</DropdownMenuItem>
 					<DropdownMenuItem onAction={() => onMark("underline")}>
 						<UnderlineIcon aria-hidden />

@@ -19,6 +19,7 @@ import {
 } from "../comment-read";
 import { requireMilestoneAccess } from "../milestone";
 import { loadCommentRecord, loadPeople, toCommentRow } from "./access";
+import { loadCommentReactionSummaries } from "./reactions";
 import type { CommentThreadResult } from "./types";
 
 /**
@@ -68,9 +69,13 @@ export async function getMilestoneCommentThread(
 				)
 				.orderBy(asc(comment.createdAt), asc(comment.id));
 
-			const [people, baselineAt] = await Promise.all([
+			const [people, baselineAt, reactions] = await Promise.all([
 				loadPeople([root, ...replies]),
 				loadUnreadBaseline(tx, tenant, projectId),
+				loadCommentReactionSummaries(tx, tenant, milestoneId, [
+					root.id,
+					...replies.map((reply) => reply.id),
+				]),
 			]);
 
 			const unread = await threadUnreadState(
@@ -89,9 +94,21 @@ export async function getMilestoneCommentThread(
 
 			return {
 				thread: {
-					comment: toCommentRow(root, people, tenant.userId, locked),
+					comment: toCommentRow(
+						root,
+						people,
+						tenant.userId,
+						locked,
+						reactions.get(root.id),
+					),
 					replies: replies.map((reply) =>
-						toCommentRow(reply, people, tenant.userId, locked),
+						toCommentRow(
+							reply,
+							people,
+							tenant.userId,
+							locked,
+							reactions.get(reply.id),
+						),
 					),
 					unread,
 				},

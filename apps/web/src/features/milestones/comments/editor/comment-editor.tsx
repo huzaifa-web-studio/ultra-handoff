@@ -59,11 +59,11 @@ import {
 	type MentionPickerGroup,
 	type MentionPickerItem,
 } from "#/components/rich-text/mentions/mention-picker";
+import { useMentionCandidates } from "#/components/rich-text/mentions/use-mention-candidates";
 import { LinkPreviewProvider } from "#/features/link-previews/link-preview-context";
 import { extractLinkUrls } from "#/features/link-previews/utils";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
 import { CommentChecklistProvider } from "../comment-checklist";
-import { useMentionCandidates } from "../hooks";
 import {
 	commentEditorPlugins,
 	commentStaticEditorPlugins,
@@ -373,12 +373,13 @@ export function CommentEditor({
 	const search = mention?.query ?? "";
 	const debouncedSearch = useDebouncedValue(search, 220);
 
-	const candidates = useMentionCandidates(
-		mentionContext?.orgSlug ?? organizationSlug,
-		mentionContext?.projectId ?? "",
-		debouncedSearch,
-		mentionsEnabled && Boolean(mention) && !readOnly,
-	);
+	const candidates = useMentionCandidates({
+		orgSlug: mentionContext?.orgSlug ?? organizationSlug,
+		projectId: mentionContext?.projectId,
+		conversationId: mentionContext?.conversationId,
+		search: debouncedSearch,
+		enabled: mentionsEnabled && Boolean(mention) && !readOnly,
+	});
 
 	/**
 	 * Recompute the trigger after every editor change.
@@ -407,6 +408,23 @@ export function CommentEditor({
 	const groups = useMemo<MentionPickerGroup[]>(() => {
 		let index = 0;
 
+		const everyoneSearch = debouncedSearch.trim().toLowerCase();
+		const showEveryone =
+			Boolean(candidates.data?.everyone) &&
+			(everyoneSearch.length === 0 || "everyone".startsWith(everyoneSearch));
+
+		const everyone = showEveryone
+			? [
+					{
+						key: mentionKey("everyone", "all"),
+						value: "everyone",
+						type: "everyone" as const,
+						secondary: "All members",
+						index: index++,
+					},
+				]
+			: [];
+
 		const users = (candidates.data?.users ?? []).map((person) => ({
 			key: mentionKey("user", person.userId),
 			value: person.name,
@@ -432,11 +450,12 @@ export function CommentEditor({
 		}));
 
 		return [
+			{ label: "Everyone", items: everyone },
 			{ label: "People", items: users },
 			{ label: "Projects", items: projects },
 			{ label: "Milestones", items: milestones },
 		];
-	}, [candidates.data]);
+	}, [candidates.data, debouncedSearch]);
 
 	const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
 	const itemSignature = items.map((item) => item.key).join("|");

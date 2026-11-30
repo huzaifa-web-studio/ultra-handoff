@@ -99,7 +99,7 @@ export function publishMilestoneUpdated(
 	for (const comment of timeline) {
 		const commentPayload: CommentRealtimePayload = {
 			milestoneId: milestone.id,
-			comment,
+			comment: { ...comment, reactions: [] },
 			total: null,
 		};
 

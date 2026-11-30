@@ -23,6 +23,7 @@ import { cn } from "cn";
 import { SendIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
+import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { authClient } from "#/features/auth/client";
 import {
 	COMMENT_TEXT_MAX,
@@ -126,58 +127,59 @@ export function MessageComposer({
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="border border-app-border bg-app-panel transition-colors focus-within:border-app-focus">
-				<CommentEditor
-					key={editorVersion}
-					initialValue={draft}
-					editorId={`message-editor-${draftId ?? conversationId}`}
-					onChange={handleChange}
-					onSubmit={() => void submit()}
-					autoFocus={autoFocus || focusAfterPost}
-					focusToken={focusToken}
-					readOnly={sending}
-					minHeightClass={minHeightClass}
-					organizationId={organizationId}
-					organizationSlug={orgSlug}
-					mentionsEnabled={false}
-					submitOnEnter
-					onUploadingChange={setUploading}
-					ariaLabel={ariaLabel}
-					placeholder={placeholder}
-					footer={
-						<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-							<CompactToolbar
-								organizationId={organizationId}
-								organizationSlug={orgSlug}
-								onUploadingChange={setUploading}
-							/>
+				<MentionProvider value={{ orgSlug, conversationId }}>
+					<CommentEditor
+						key={editorVersion}
+						initialValue={draft}
+						editorId={`message-editor-${draftId ?? conversationId}`}
+						onChange={handleChange}
+						onSubmit={() => void submit()}
+						autoFocus={autoFocus || focusAfterPost}
+						focusToken={focusToken}
+						readOnly={sending}
+						minHeightClass={minHeightClass}
+						organizationId={organizationId}
+						organizationSlug={orgSlug}
+						submitOnEnter
+						onUploadingChange={setUploading}
+						ariaLabel={ariaLabel}
+						placeholder={placeholder}
+						footer={
+							<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
+								<CompactToolbar
+									organizationId={organizationId}
+									organizationSlug={orgSlug}
+									onUploadingChange={setUploading}
+								/>
 
-							<div className="flex items-center gap-2">
-								{text.length > COMMENT_TEXT_MAX - 500 && (
-									<span
-										aria-live="polite"
-										className={cn(
-											"text-[0.65rem] tabular-nums",
-											tooLong ? "text-danger" : "text-app-text-muted",
-										)}
+								<div className="flex items-center gap-2">
+									{text.length > COMMENT_TEXT_MAX - 500 && (
+										<span
+											aria-live="polite"
+											className={cn(
+												"text-[0.65rem] tabular-nums",
+												tooLong ? "text-danger" : "text-app-text-muted",
+											)}
+										>
+											{text.length}/{COMMENT_TEXT_MAX}
+										</span>
+									)}
+
+									<Button
+										size="sm"
+										loading={sending}
+										isDisabled={!canSend}
+										aria-label="Send message"
+										onPress={() => void submit()}
 									>
-										{text.length}/{COMMENT_TEXT_MAX}
-									</span>
-								)}
-
-								<Button
-									size="sm"
-									loading={sending}
-									isDisabled={!canSend}
-									aria-label="Send message"
-									onPress={() => void submit()}
-								>
-									<SendIcon aria-hidden />
-									Send
-								</Button>
+										<SendIcon aria-hidden />
+										Send
+									</Button>
+								</div>
 							</div>
-						</div>
-					}
-				/>
+						}
+					/>
+				</MentionProvider>
 			</div>
 
 			{error && (

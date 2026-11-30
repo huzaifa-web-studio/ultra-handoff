@@ -9,6 +9,7 @@
 
 import type { comment } from "../../db/schema";
 import type { MilestoneEventType } from "../../lib/milestone-events";
+import type { ReactionSummary } from "../../lib/reaction-summary";
 import type { CommentUnread } from "../comment-read";
 import type { NotificationDelivery } from "../notification.service";
 
@@ -50,6 +51,8 @@ export type CommentRow = {
 	/** Empty for a deleted comment: the content is gone, the row is not. */
 	body: unknown[];
 	author: CommentAuthor | null;
+	/** Emoji reactions, ordered by when each emoji first appeared. */
+	reactions: ReactionSummary[];
 	createdAt: string;
 	/** Changes on an edit or a checklist toggle, so a static body can refresh. */
 	updatedAt: string;
@@ -93,6 +96,17 @@ export type CommentWriteResult = {
 	unreadTotal: number;
 	/** Transport metadata, stripped by the route. */
 	notifications: NotificationDelivery[];
+};
+
+/** The canonical reaction list after one add or remove. */
+export type CommentReactionResult = {
+	commentId: string;
+	/** The thread root this comment belongs to. Null when it is a root. */
+	rootCommentId: string | null;
+	/** True when the request added the reaction, false when it removed it. */
+	added: boolean;
+	/** The complete list for the comment, so the client can reconcile. */
+	reactions: ReactionSummary[];
 };
 
 /** The edit result. The count cannot change on an edit. */
