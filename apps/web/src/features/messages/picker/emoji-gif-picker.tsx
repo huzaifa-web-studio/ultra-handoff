@@ -130,11 +130,17 @@ export function EmojiGifPicker({
 					<TabsTrigger id="gif">GIF</TabsTrigger>
 				</TabsList>
 
-				<TabsContent id="emoji" className="min-h-0 flex-1">
+				<TabsContent
+					id="emoji"
+					className="flex min-h-0 flex-1 flex-col overflow-hidden"
+				>
 					<EmojiTab onSelect={onSelectEmoji} />
 				</TabsContent>
 
-				<TabsContent id="gif" className="min-h-0 flex-1">
+				<TabsContent
+					id="gif"
+					className="flex min-h-0 flex-1 flex-col overflow-hidden"
+				>
 					<GifPicker orgSlug={orgSlug} onSelect={onSelectGif} />
 				</TabsContent>
 			</Tabs>

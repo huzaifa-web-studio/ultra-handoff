@@ -20,7 +20,6 @@ import { triggerFloatingLinkInsert } from "@platejs/link/react";
 import {
 	BoldIcon,
 	CodeIcon,
-	FilmIcon,
 	ItalicIcon,
 	LinkIcon,
 	SmileIcon,
@@ -224,7 +223,12 @@ export function MessageToolbar({
 						aria-label="Insert GIF"
 						onMouseDown={(event) => event.preventDefault()}
 					>
-						<FilmIcon aria-hidden />
+						<span
+							aria-hidden
+							className="text-[0.65rem] font-semibold tracking-normal"
+						>
+							GIF
+						</span>
 					</Button>
 				</ComposerPicker>
 			</div>

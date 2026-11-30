@@ -58,7 +58,7 @@ export function ComposerPicker({
 			<Popover
 				placement={placement}
 				offset={6}
-				className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 p-0"
+				className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden p-0"
 			>
 				<Suspense
 					fallback={
