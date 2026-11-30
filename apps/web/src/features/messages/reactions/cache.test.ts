@@ -17,7 +17,7 @@ const reaction: MessageReaction = {
 	emoji: "👍",
 	count: 1,
 	reactedByMe: true,
-	users: [{ id: "user-1", name: "You" }],
+	users: [{ id: "user-1", name: "You", image: null }],
 };
 
 function message(id: string): Message {

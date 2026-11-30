@@ -128,6 +128,7 @@ export async function loadReactionSummaries(
 			return {
 				id,
 				name: person?.name || person?.email || "Former member",
+				image: person?.image ?? null,
 			};
 		});
 

@@ -10,7 +10,7 @@ import { describe, expect, it } from "bun:test";
 import type { MessageReaction } from "../reaction-api";
 import { toggleReactionLocal } from "./optimistic";
 
-const viewer = { id: "user-1", name: "You" };
+const viewer = { id: "user-1", name: "You", image: null };
 
 function reaction(overrides: Partial<MessageReaction> = {}): MessageReaction {
 	return {
@@ -18,8 +18,8 @@ function reaction(overrides: Partial<MessageReaction> = {}): MessageReaction {
 		count: 2,
 		reactedByMe: false,
 		users: [
-			{ id: "user-2", name: "Ayesha" },
-			{ id: "user-3", name: "Bilal" },
+			{ id: "user-2", name: "Ayesha", image: null },
+			{ id: "user-3", name: "Bilal", image: null },
 		],
 		...overrides,
 	};
@@ -58,7 +58,7 @@ describe("toggleReactionLocal", () => {
 		const current = reaction({
 			reactedByMe: true,
 			count: 2,
-			users: [viewer, { id: "user-2", name: "Ayesha" }],
+			users: [viewer, { id: "user-2", name: "Ayesha", image: null }],
 		});
 		const next = toggleReactionLocal([current], "👍", viewer, true);
 

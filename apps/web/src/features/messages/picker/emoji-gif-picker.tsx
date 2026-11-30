@@ -76,7 +76,10 @@ function EmojiTab({ onSelect }: { onSelect: (emoji: string) => void }) {
 							</div>
 						),
 						Row: ({ children, ...props }) => (
-							<div className="scroll-my-1 px-1.5" {...props}>
+							<div
+								className="scroll-my-1 flex w-full gap-0.5 px-1.5"
+								{...props}
+							>
 								{children}
 							</div>
 						),
@@ -84,7 +87,7 @@ function EmojiTab({ onSelect }: { onSelect: (emoji: string) => void }) {
 							<button
 								type="button"
 								aria-label={emoji.label}
-								className="flex size-8 items-center justify-center text-lg hover:bg-app-panel-subtle data-[active]:bg-app-selected focus-visible:outline focus-visible:outline-app-focus"
+								className="flex aspect-square flex-1 items-center justify-center text-lg hover:bg-app-panel-subtle data-[active]:bg-app-selected focus-visible:outline focus-visible:outline-app-focus"
 								{...props}
 							>
 								{emoji.emoji}

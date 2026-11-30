@@ -15,6 +15,7 @@ import type { MessageReaction } from "../reaction-api";
 export type ReactionViewer = {
 	id: string;
 	name: string;
+	image: string | null;
 };
 
 /**

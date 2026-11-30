@@ -338,7 +338,7 @@ export function MessageItemImpl({
 						messageId={message.id}
 						rootMessageId={message.parentId}
 						reactions={message.reactions}
-						viewer={{ id: viewerId, name: "You" }}
+						viewer={{ id: viewerId, name: "You", image: null }}
 						readOnly={readOnly}
 					/>
 				)}
@@ -393,7 +393,7 @@ export function MessageItemImpl({
 						messageId={message.id}
 						rootMessageId={message.parentId}
 						reactions={message.reactions}
-						viewer={{ id: viewerId, name: "You" }}
+						viewer={{ id: viewerId, name: "You", image: null }}
 					/>
 
 					<span

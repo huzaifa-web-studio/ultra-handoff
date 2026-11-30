@@ -55,7 +55,11 @@ export function ComposerPicker({
 		>
 			{children}
 
-			<Popover placement={placement} offset={6} className="w-[22rem] gap-0 p-0">
+			<Popover
+				placement={placement}
+				offset={6}
+				className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 p-0"
+			>
 				<Suspense
 					fallback={
 						<div className="flex h-80 items-center justify-center">

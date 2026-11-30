@@ -88,6 +88,7 @@ export type ConversationMessageAuthor = {
 export type ConversationReactionUser = {
 	id: string;
 	name: string;
+	image: string | null;
 };
 
 /**

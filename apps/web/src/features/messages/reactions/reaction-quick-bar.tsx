@@ -35,7 +35,7 @@ export function ReactionQuickBar({
 	/** The thread root for a reply, null for a root. */
 	rootMessageId: string | null;
 	reactions: MessageReaction[];
-	viewer: { id: string; name: string };
+	viewer: { id: string; name: string; image: string | null };
 }) {
 	const toggle = useToggleReaction(orgSlug, conversationId, viewer);
 
