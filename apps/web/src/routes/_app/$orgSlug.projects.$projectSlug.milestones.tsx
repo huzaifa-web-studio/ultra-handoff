@@ -18,6 +18,7 @@ import {
 	type MilestoneSelectionHandler,
 } from "#/features/milestones/milestone-page";
 import {
+	isCommentTabKey,
 	type MilestoneTabKey,
 	type MilestoneTabSearch,
 	parseMilestoneTabSearch,
@@ -71,14 +72,28 @@ function MilestonesRoute() {
 			void navigate({
 				to: "/$orgSlug/projects/$projectSlug/milestones",
 				params: { orgSlug, projectSlug },
-				search: (previous) => ({
-					...previous,
-					milestone: id ?? undefined,
-				}),
+				search: (previous) => {
+					/*
+					 * A focused thread belongs to one milestone. Closing the detail
+					 * or moving to another milestone must not leave a stale
+					 * `comment:` value that would request a thread from the
+					 * previous milestone.
+					 */
+					const clearsThread =
+						(id === null || id !== milestone) &&
+						previous.milestoneTab !== undefined &&
+						isCommentTabKey(previous.milestoneTab);
+
+					return {
+						...previous,
+						milestone: id ?? undefined,
+						...(clearsThread ? { milestoneTab: undefined } : {}),
+					};
+				},
 				replace: options?.replace ?? false,
 			});
 		},
-		[navigate, orgSlug, projectSlug],
+		[milestone, navigate, orgSlug, projectSlug],
 	);
 
 	/**

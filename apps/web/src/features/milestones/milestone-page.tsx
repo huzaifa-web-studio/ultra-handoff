@@ -28,7 +28,7 @@ import {
 } from "@org/ui/components/resizable";
 import { Sheet } from "@org/ui/components/sheet";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
@@ -121,19 +121,16 @@ export function MilestonePage({
 	// opened it instead of dropping focus on the body.
 	const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
-	const firstId = milestones[0]?.id ?? null;
-
-	// On a wide screen the detail pane should never be empty when rows exist.
-	useEffect(() => {
-		if (!isDesktop || selectedId || !firstId) return;
-
-		onSelect(firstId, { replace: true });
-	}, [isDesktop, selectedId, firstId, onSelect]);
-
+	/*
+	 * The URL is the only source of truth for the selection. No selection means
+	 * the list takes the full width, which is the state the X in the detail
+	 * header returns to. An automatic first selection would fight that X, so
+	 * there is none.
+	 */
 	function closeDetail() {
 		const element = selectedId ? rowRefs.current.get(selectedId) : null;
 
-		onSelect(null);
+		onSelect(null, { replace: isDesktop });
 		element?.focus();
 	}
 
@@ -153,11 +150,11 @@ export function MilestonePage({
 	}
 
 	function handleCreated(milestone: MilestoneDetail) {
-		onSelect(milestone.id);
+		onSelect(milestone.id, { replace: isDesktop });
 	}
 
 	function handleDeleted() {
-		onSelect(null);
+		onSelect(null, { replace: isDesktop });
 	}
 
 	/**
@@ -198,7 +195,7 @@ export function MilestonePage({
 			onLoadMore={loadMore}
 			onRetry={() => void query.refetch()}
 			selectedId={selectedId}
-			onSelect={(id) => onSelect(id)}
+			onSelect={(id) => onSelect(id, { replace: isDesktop })}
 			onCreated={handleCreated}
 			canWrite={canWrite}
 			registerRowRef={registerRowRef}
@@ -217,40 +214,47 @@ export function MilestonePage({
 			{/* Wide screens: resizable split, list left, detail right. */}
 			{isDesktop && (
 				<div className="min-h-0 flex-1">
-					<ResizablePanelGroup
-						orientation="horizontal"
-						defaultLayout={layout.defaultLayout}
-						onLayoutChanged={layout.onLayoutChanged}
-					>
-						<ResizablePanel
-							id="list"
-							defaultSize="34"
-							minSize="24"
-							maxSize="46"
+					{selectedId ? (
+						<ResizablePanelGroup
+							orientation="horizontal"
+							defaultLayout={layout.defaultLayout}
+							onLayoutChanged={layout.onLayoutChanged}
 						>
-							<div className="h-full pr-2">{list}</div>
-						</ResizablePanel>
+							<ResizablePanel
+								id="list"
+								defaultSize="34"
+								minSize="24"
+								maxSize="46"
+							>
+								<div className="h-full pr-2">{list}</div>
+							</ResizablePanel>
 
-						<ResizableHandle withHandle />
+							<ResizableHandle withHandle />
 
-						<ResizablePanel id="detail" defaultSize="66" minSize="40">
-							<div className="h-full pl-2">
-								<MilestoneDetailPanel
-									key={`${selectedId ?? "none"}-${detailVersion}`}
-									orgSlug={orgSlug}
-									organizationId={organizationId}
-									projectSlug={projectSlug}
-									projectId={projectId}
-									milestoneId={selectedId}
-									members={members}
-									selectedTab={selectedTab}
-									onTabChange={onTabChange}
-									onReload={() => void reloadDetail()}
-									onDeleted={handleDeleted}
-								/>
-							</div>
-						</ResizablePanel>
-					</ResizablePanelGroup>
+							<ResizablePanel id="detail" defaultSize="66" minSize="40">
+								<div className="h-full pl-2">
+									<MilestoneDetailPanel
+										key={`${selectedId ?? "none"}-${detailVersion}`}
+										orgSlug={orgSlug}
+										organizationId={organizationId}
+										projectSlug={projectSlug}
+										projectId={projectId}
+										milestoneId={selectedId}
+										members={members}
+										selectedTab={selectedTab}
+										onTabChange={onTabChange}
+										onClose={closeDetail}
+										onReload={() => void reloadDetail()}
+										onDeleted={handleDeleted}
+									/>
+								</div>
+							</ResizablePanel>
+						</ResizablePanelGroup>
+					) : (
+						// No selection: the list is the whole tab, which is the state
+						// the X in the detail header returns to.
+						<div className="h-full">{list}</div>
+					)}
 				</div>
 			)}
 
