@@ -5,7 +5,7 @@
  * deployment. The browser only asks this route for results, and the route
  * caches and rate limits them.
  *
- * Used by: `features/messages/picker/gif-picker.tsx`.
+ * Used by: `emoji-gif/gif-picker.tsx`.
  */
 
 import {

@@ -15,15 +15,13 @@
  * Used by: comments/editor/comment-toolbar.tsx.
  */
 
-import { insertTable } from "@platejs/table";
-import { PathApi, type TElement } from "platejs";
+import type { TElement } from "platejs";
 import type { PlateEditor } from "platejs/react";
 
 import {
 	type EditorInsertPoint,
-	ensureParagraphAfter,
+	insertTableBlock,
 	insertVoidBlock,
-	refreshInsertPoint,
 	resolveInsertPoint,
 } from "#/components/rich-text/editor-insert";
 
@@ -51,22 +49,5 @@ export function insertCommentTable(
 	editor: PlateEditor,
 	point: CommentInsertPoint,
 ): void {
-	const target = refreshInsertPoint(editor, point);
-
-	editor.tf.withoutNormalizing(() => {
-		if (target.replaceEmpty) editor.tf.removeNodes({ at: target.at });
-
-		insertTable(
-			editor,
-			{ rowCount: 3, colCount: 3, header: true },
-			{ at: target.at, select: true },
-		);
-
-		ensureParagraphAfter(editor, target.at);
-	});
-
-	const below = editor.api.start(PathApi.next(target.at));
-	if (below) editor.tf.select(below);
-
-	editor.tf.focus();
+	insertTableBlock(editor, point);
 }

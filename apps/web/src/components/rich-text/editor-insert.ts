@@ -31,6 +31,7 @@
  * comments/editor/comment-insert.ts.
  */
 
+import { insertTable } from "@platejs/table";
 import {
 	ElementApi,
 	KEYS,
@@ -157,6 +158,37 @@ export function insertVoidBlock(
 	editor.tf.focus();
 
 	return target.at;
+}
+
+/**
+ * Insert a 3 by 3 table with a header row and leave the caret below it.
+ *
+ * Shared by the comment toolbar and the compact toolbar. The helper lives with
+ * the other insertion rules so both surfaces create the same table and leave
+ * the caret in the same place.
+ */
+export function insertTableBlock(
+	editor: PlateEditor,
+	point: EditorInsertPoint,
+): void {
+	const target = refreshInsertPoint(editor, point);
+
+	editor.tf.withoutNormalizing(() => {
+		if (target.replaceEmpty) editor.tf.removeNodes({ at: target.at });
+
+		insertTable(
+			editor,
+			{ rowCount: 3, colCount: 3, header: true },
+			{ at: target.at, select: true },
+		);
+
+		ensureParagraphAfter(editor, target.at);
+	});
+
+	const below = editor.api.start(PathApi.next(target.at));
+	if (below) editor.tf.select(below);
+
+	editor.tf.focus();
 }
 
 /** Text blocks that can carry inline content at the top level. */

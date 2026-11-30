@@ -26,6 +26,7 @@ import { Button } from "@org/ui/components/button";
 import { cn } from "cn";
 import { ReplyIcon, SendIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
 import { draftStorageKey, readDraft, writeDraft } from "#/lib/drafts";
 import { useMilestoneTypingSender } from "#/lib/realtime/typing-sender";
 import {
@@ -34,7 +35,6 @@ import {
 	commentText,
 } from "./comment-utils";
 import { CommentEditor } from "./editor/comment-editor";
-import { CommentToolbar } from "./editor/comment-toolbar";
 import { useCreateComment } from "./hooks";
 
 export function CommentComposer({
@@ -138,12 +138,22 @@ export function CommentComposer({
 		hasContent && !tooLong && !create.isPending && !attachmentUploading;
 
 	async function submit() {
-		if (!canPost) return;
+		/*
+		 * Read the ref, not the state closure. A fast Enter right after a key
+		 * press can run before React has re-rendered with the newest editor
+		 * value, and posting the previous value loses the last keystroke.
+		 */
+		const body = draftRef.current;
+
+		if (create.isPending || attachmentUploading) return;
+		if (!commentHasContent(body)) return;
+		if (commentText(body).length > COMMENT_TEXT_MAX) return;
 
 		setError(null);
 
 		try {
-			await create.mutateAsync({ body: draft, parentId });
+			await create.mutateAsync({ body, parentId });
+			draftRef.current = [];
 			setDraft([]);
 			setSeed([]);
 			if (draftKey) writeDraft(draftKey, []);
@@ -199,12 +209,14 @@ export function CommentComposer({
 					key={editorVersion}
 					initialValue={seed}
 					onChange={(value) => {
+						draftRef.current = value;
 						setDraft(value);
 						notifyTyping();
 					}}
 					onSubmit={() => void submit()}
 					onCancel={onDone}
 					onEscape={onEscape}
+					submitOnEnter
 					autoFocus={autoFocus || focusAfterPost}
 					focusToken={focusToken}
 					readOnly={create.isPending}
@@ -223,10 +235,11 @@ export function CommentComposer({
 					}
 					footer={
 						<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-							<CommentToolbar
+							<CompactToolbar
 								organizationId={organizationId}
 								organizationSlug={orgSlug}
 								onUploadingChange={setAttachmentUploading}
+								mentionsEnabled
 							/>
 
 							<div className="flex items-center gap-2">

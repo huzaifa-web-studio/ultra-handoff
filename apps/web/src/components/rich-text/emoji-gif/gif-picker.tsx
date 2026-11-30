@@ -20,8 +20,8 @@ import { ImageOffIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
-import { fetchGifs, type GifResult } from "../gif-api";
-import { gifSearchKey } from "../keys";
+import { fetchGifs, type GifResult } from "./gif-api";
+import { gifSearchKey } from "./keys";
 
 /** Search and pagination for one picker session. */
 function useGifSearch(orgSlug: string, search: string, enabled: boolean) {

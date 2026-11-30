@@ -70,8 +70,3 @@ export function archivedChannelsKey(orgSlug: string) {
 export function channelBrowseKey(orgSlug: string, search: string) {
 	return [...messagesKey(orgSlug), "channel-browse", search] as const;
 }
-
-/** One GIF search, shared by the picker across messages. */
-export function gifSearchKey(orgSlug: string, search: string) {
-	return [...messagesKey(orgSlug), "gifs", search] as const;
-}

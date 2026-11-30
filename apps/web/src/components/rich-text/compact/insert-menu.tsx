@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * The composer's insert menu.
+ * The composer's insert and format menu.
  *
- * Why a plus menu instead of a row of eleven icons: a message is written far
- * more often than a table is inserted. The plus keeps the small set of common
- * actions visible and puts tables, media, lists and block styles one press
- * away. This is the compact toolbar the product asked for.
+ * Why one plus menu: a message or a comment is written far more often than a
+ * table is inserted. The plus keeps the row short and puts media, lists, block
+ * styles and the less used marks one press away. Bold, underline, strike, code
+ * and emoji therefore do not need their own permanent buttons.
  *
  * The menu is React Aria's non-modal menu, so the editor selection survives
  * while it is open. Every action still captures the selection where it needs
  * to, because a native file picker does steal focus.
  *
- * Used by: `message-toolbar.tsx`.
+ * Used by: `compact-toolbar.tsx`.
  */
 
 import { Button } from "@org/ui/components/button";
@@ -25,6 +25,8 @@ import {
 	DropdownMenuTrigger,
 } from "@org/ui/components/dropdown-menu";
 import {
+	BoldIcon,
+	CodeIcon,
 	Heading2Icon,
 	Heading3Icon,
 	ImageIcon,
@@ -35,8 +37,12 @@ import {
 	PaperclipIcon,
 	PlusIcon,
 	QuoteIcon,
+	SmileIcon,
+	StrikethroughIcon,
 	TableIcon,
+	UnderlineIcon,
 } from "lucide-react";
+import type { Ref } from "react";
 
 /** One block style the menu offers. */
 export type InsertBlockStyle = "h2" | "h3" | "blockquote";
@@ -44,24 +50,38 @@ export type InsertBlockStyle = "h2" | "h3" | "blockquote";
 /** One list style the menu offers. */
 export type InsertListStyle = "ul" | "ol" | "taskList";
 
+/** One mark the menu offers. */
+export type InsertMark = "bold" | "underline" | "strikethrough" | "code";
+
 export function InsertMenu({
+	triggerRef,
 	onTable,
 	onImage,
 	onFile,
 	onLink,
 	onList,
 	onBlock,
+	onMark,
+	onEmoji,
 }: {
+	triggerRef?: Ref<HTMLButtonElement>;
 	onTable: () => void;
 	onImage: () => void;
 	onFile: () => void;
 	onLink: () => void;
 	onList: (list: InsertListStyle) => void;
 	onBlock: (block: InsertBlockStyle) => void;
+	onMark: (mark: InsertMark) => void;
+	onEmoji: () => void;
 }) {
 	return (
 		<DropdownMenuTrigger>
-			<Button variant="ghost" size="icon-sm" aria-label="Insert content">
+			<Button
+				ref={triggerRef}
+				variant="ghost"
+				size="icon-sm"
+				aria-label="Insert content"
+			>
 				<PlusIcon aria-hidden />
 			</Button>
 
@@ -117,6 +137,36 @@ export function InsertMenu({
 						Heading 3
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
+
+				<DropdownMenuSeparator />
+
+				<DropdownMenuGroup>
+					<DropdownMenuLabel>Format</DropdownMenuLabel>
+
+					<DropdownMenuItem onAction={() => onMark("bold")}>
+						<BoldIcon aria-hidden />
+						Bold
+					</DropdownMenuItem>
+					<DropdownMenuItem onAction={() => onMark("underline")}>
+						<UnderlineIcon aria-hidden />
+						Underline
+					</DropdownMenuItem>
+					<DropdownMenuItem onAction={() => onMark("strikethrough")}>
+						<StrikethroughIcon aria-hidden />
+						Strikethrough
+					</DropdownMenuItem>
+					<DropdownMenuItem onAction={() => onMark("code")}>
+						<CodeIcon aria-hidden />
+						Inline code
+					</DropdownMenuItem>
+				</DropdownMenuGroup>
+
+				<DropdownMenuSeparator />
+
+				<DropdownMenuItem onAction={onEmoji}>
+					<SmileIcon aria-hidden />
+					Emoji
+				</DropdownMenuItem>
 			</DropdownMenu>
 		</DropdownMenuTrigger>
 	);

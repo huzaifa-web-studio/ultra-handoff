@@ -21,8 +21,8 @@
 import { Button } from "@org/ui/components/button";
 import { cn } from "cn";
 import { SendIcon } from "lucide-react";
-import { useEffect, useState } from "react";
-
+import { useEffect, useRef, useState } from "react";
+import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
 import { authClient } from "#/features/auth/client";
 import {
 	COMMENT_TEXT_MAX,
@@ -31,7 +31,6 @@ import {
 } from "#/features/milestones/comments/comment-utils";
 import { CommentEditor } from "#/features/milestones/comments/editor/comment-editor";
 import { draftStorageKey, readDraft, writeDraft } from "#/lib/drafts";
-import { MessageToolbar } from "./editor/message-toolbar";
 
 export function MessageComposer({
 	orgSlug,
@@ -67,6 +66,9 @@ export function MessageComposer({
 	const draftKey = draftStorageKey("dm", orgSlug, draftId ?? conversationId);
 
 	const [draft, setDraft] = useState<unknown[]>(() => readDraft(draftKey));
+	// Mirrors the editor value synchronously, so Enter right after a keystroke
+	// cannot send the previous render's body.
+	const draftRef = useRef(draft);
 	// Bumped after a successful send to remount the editor with an empty value.
 	const [editorVersion, setEditorVersion] = useState(0);
 	const [sending, setSending] = useState(false);
@@ -88,13 +90,18 @@ export function MessageComposer({
 	const canSend = hasContent && !tooLong && !sending && !uploading;
 
 	async function submit() {
-		if (!canSend) return;
+		const body = draftRef.current;
+
+		if (sending || uploading) return;
+		if (!commentHasContent(body)) return;
+		if (commentText(body).length > COMMENT_TEXT_MAX) return;
 
 		setError(null);
 		setSending(true);
 
 		try {
-			await onSend(draft);
+			await onSend(body);
+			draftRef.current = [];
 			setDraft([]);
 			writeDraft(draftKey, []);
 			setEditorVersion((current) => current + 1);
@@ -111,6 +118,7 @@ export function MessageComposer({
 	}
 
 	function handleChange(value: unknown[]) {
+		draftRef.current = value;
 		setDraft(value);
 		onTyping?.();
 	}
@@ -137,7 +145,7 @@ export function MessageComposer({
 					placeholder={placeholder}
 					footer={
 						<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-							<MessageToolbar
+							<CompactToolbar
 								organizationId={organizationId}
 								organizationSlug={orgSlug}
 								onUploadingChange={setUploading}

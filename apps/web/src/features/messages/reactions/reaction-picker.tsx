@@ -18,9 +18,11 @@ import { lazy, type ReactNode, Suspense, useState } from "react";
 import type { Placement } from "react-aria-components";
 
 const LazyEmojiPicker = lazy(() =>
-	import("../picker/emoji-gif-picker").then((module) => ({
-		default: module.EmojiGifPicker,
-	})),
+	import("#/components/rich-text/emoji-gif/emoji-gif-picker").then(
+		(module) => ({
+			default: module.EmojiGifPicker,
+		}),
+	),
 );
 
 export function ReactionPicker({

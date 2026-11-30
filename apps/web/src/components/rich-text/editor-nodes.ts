@@ -9,7 +9,7 @@
  * accepts only the fields built here, so this stays the single definition.
  *
  * Used by: editor-file-drop.tsx, comments/editor/comment-toolbar.tsx and
- * features/messages/editor/message-toolbar.tsx.
+ * components/rich-text/compact-toolbar.tsx.
  */
 
 import { KEYS, type TElement } from "platejs";

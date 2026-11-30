@@ -1,77 +1,86 @@
 "use client";
 
 /**
- * The message composer toolbar.
+ * The compact rich text toolbar.
  *
- * Layout: one plus menu for inserts and block structure, then the marks that
- * people use while writing, then link, emoji and GIF. There is no block style
- * select and no icon for every insert, which is what keeps a chat composer
- * short.
+ * Why one toolbar for messages and milestone comments: both are short,
+ * conversational bodies with the same insert, upload, emoji and GIF needs.
+ * Keeping one component means the two surfaces cannot drift.
+ *
+ * Layout: a plus menu, italic, link and GIF. Tables, media, lists, block
+ * styles, the less common marks and emoji live in the plus menu, so the row
+ * stays short. Keyboard shortcuts still work for the marks.
  *
  * The toolbar is rendered inside the Plate provider. Every insert either acts
  * on the live selection or on a selection captured before a popover or a file
  * picker steals focus.
  *
- * Used by: `message-composer.tsx` and the inline editor in `message-item.tsx`.
+ * Used by: `message-composer.tsx`, `message-item.tsx`, `comment-composer.tsx`
+ * and `comment-item.tsx`.
  */
 
 import { Button } from "@org/ui/components/button";
+import { Popover } from "@org/ui/components/popover";
 import { triggerFloatingLinkInsert } from "@platejs/link/react";
-import {
-	BoldIcon,
-	CodeIcon,
-	ItalicIcon,
-	LinkIcon,
-	SmileIcon,
-	StrikethroughIcon,
-	UnderlineIcon,
-} from "lucide-react";
+import { AtSignIcon, ItalicIcon, LinkIcon, Loader2Icon } from "lucide-react";
 import type { TRange } from "platejs";
 import { useEditorRef } from "platejs/react";
-import { useId, useRef } from "react";
-
-import { runFormatAction } from "#/components/rich-text/editor-actions";
+import { lazy, Suspense, useId, useRef, useState } from "react";
+import { ComposerPicker } from "./compact/composer-picker";
+import {
+	type InsertBlockStyle,
+	type InsertListStyle,
+	type InsertMark,
+	InsertMenu,
+} from "./compact/insert-menu";
+import { runFormatAction } from "./editor-actions";
 import {
 	captureEditorRange,
 	type EditorInsertPoint,
+	insertTableBlock,
+	insertVoidBlock,
 	resolveInsertPoint,
-} from "#/components/rich-text/editor-insert";
-import { gifNode } from "#/components/rich-text/editor-nodes";
+} from "./editor-insert";
+import { gifNode } from "./editor-nodes";
 import {
 	MarkButton,
 	ToolbarButton,
 	ToolbarSeparator,
-} from "#/components/rich-text/editor-toolbar-primitives";
-import {
-	EDITOR_UPLOAD_ACCEPT,
-	useEditorUploads,
-} from "#/components/rich-text/use-editor-uploads";
-import {
-	insertCommentBlock,
-	insertCommentTable,
-} from "#/features/milestones/comments/editor/comment-insert";
-import type { GifResult } from "../gif-api";
-import { ComposerPicker } from "./composer-picker";
-import {
-	type InsertBlockStyle,
-	type InsertListStyle,
-	InsertMenu,
-} from "./insert-menu";
+} from "./editor-toolbar-primitives";
+import type { GifResult } from "./emoji-gif/gif-api";
+import { EDITOR_UPLOAD_ACCEPT, useEditorUploads } from "./use-editor-uploads";
 
-export function MessageToolbar({
+/** The picker is only downloaded when the plus menu asks for it. */
+const LazyEmojiPicker = lazy(() =>
+	import("./emoji-gif/emoji-gif-picker").then((module) => ({
+		default: module.EmojiGifPicker,
+	})),
+);
+
+export function CompactToolbar({
 	organizationId,
 	organizationSlug,
 	onUploadingChange,
+	mentionsEnabled = false,
 }: {
 	organizationId: string;
 	organizationSlug: string;
-	/** Lets the composer disable Send while a file is still uploading. */
+	/** Lets the composer disable Send or Post while a file is uploading. */
 	onUploadingChange?: (uploading: boolean) => void;
+	/**
+	 * Shows the mention action.
+	 *
+	 * Mention search is project scoped, so a direct message leaves it off while
+	 * a milestone comment turns it on.
+	 */
+	mentionsEnabled?: boolean;
 }) {
-	const uploadInputId = `message-upload-${useId().replace(/:/g, "")}`;
+	const uploadInputId = `editor-upload-${useId().replace(/:/g, "")}`;
 	const editor = useEditorRef();
+	const plusRef = useRef<HTMLButtonElement>(null);
 	const pointRef = useRef<EditorInsertPoint | null>(null);
 	const rangeRef = useRef<TRange | null>(null);
+	const [emojiOpen, setEmojiOpen] = useState(false);
 	const {
 		uploading,
 		pickImage,
@@ -121,7 +130,7 @@ export function MessageToolbar({
 		const height =
 			gif.width > 0 ? Math.round((gif.height / gif.width) * 320) : undefined;
 
-		insertCommentBlock(editor, point, gifNode(gif.fullUrl, gif.title, height));
+		insertVoidBlock(editor, point, gifNode(gif.fullUrl, gif.title, height));
 		pointRef.current = null;
 		rangeRef.current = null;
 		window.setTimeout(() => editor.tf.focus(), 0);
@@ -138,19 +147,42 @@ export function MessageToolbar({
 		window.setTimeout(() => editor.tf.focus(), 0);
 	}
 
-	function insertTable() {
-		insertCommentTable(editor, resolveInsertPoint(editor));
+	function insertMark(mark: InsertMark) {
+		runFormatAction(editor, { type: "mark", mark });
 		window.setTimeout(() => editor.tf.focus(), 0);
+	}
+
+	function insertTable() {
+		insertTableBlock(editor, resolveInsertPoint(editor));
+		window.setTimeout(() => editor.tf.focus(), 0);
+	}
+
+	function openEmoji() {
+		captureSelection();
+		setEmojiOpen(true);
+	}
+
+	/** Start a mention at the current caret. */
+	function startMention() {
+		if (!editor.selection) {
+			const end = editor.api.end([]);
+
+			if (end) editor.tf.select(end);
+		}
+
+		editor.tf.focus();
+		editor.tf.insertText("@");
 	}
 
 	return (
 		<>
 			<div
 				role="toolbar"
-				aria-label="Message formatting"
+				aria-label="Formatting"
 				className="flex flex-wrap items-center gap-0.5"
 			>
 				<InsertMenu
+					triggerRef={plusRef}
 					onTable={insertTable}
 					onImage={pickImage}
 					onFile={pickFile}
@@ -162,27 +194,24 @@ export function MessageToolbar({
 					}
 					onList={insertList}
 					onBlock={insertBlock}
+					onMark={insertMark}
+					onEmoji={openEmoji}
 				/>
+
+				{mentionsEnabled && (
+					<ToolbarButton
+						label="Mention a person, project or milestone"
+						onPress={startMention}
+					>
+						<AtSignIcon aria-hidden />
+					</ToolbarButton>
+				)}
 
 				<ToolbarSeparator />
 
-				<MarkButton mark="bold" label="Bold">
-					<BoldIcon aria-hidden />
-				</MarkButton>
 				<MarkButton mark="italic" label="Italic">
 					<ItalicIcon aria-hidden />
 				</MarkButton>
-				<MarkButton mark="underline" label="Underline">
-					<UnderlineIcon aria-hidden />
-				</MarkButton>
-				<MarkButton mark="strikethrough" label="Strikethrough">
-					<StrikethroughIcon aria-hidden />
-				</MarkButton>
-				<MarkButton mark="code" label="Inline code">
-					<CodeIcon aria-hidden />
-				</MarkButton>
-
-				<ToolbarSeparator />
 
 				<ToolbarButton
 					label="Link"
@@ -190,24 +219,6 @@ export function MessageToolbar({
 				>
 					<LinkIcon aria-hidden />
 				</ToolbarButton>
-
-				<ComposerPicker
-					orgSlug={organizationSlug}
-					initialTab="emoji"
-					onBeforeOpen={captureSelection}
-					onSelectEmoji={insertEmoji}
-					onSelectGif={insertGif}
-				>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label="Insert emoji"
-						onMouseDown={(event) => event.preventDefault()}
-					>
-						<SmileIcon aria-hidden />
-					</Button>
-				</ComposerPicker>
 
 				<ComposerPicker
 					orgSlug={organizationSlug}
@@ -231,6 +242,41 @@ export function MessageToolbar({
 						</span>
 					</Button>
 				</ComposerPicker>
+
+				<Popover
+					isOpen={emojiOpen}
+					onOpenChange={setEmojiOpen}
+					triggerRef={plusRef}
+					placement="top start"
+					offset={6}
+					className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden p-0"
+				>
+					<Suspense
+						fallback={
+							<div className="flex h-80 items-center justify-center">
+								<Loader2Icon
+									aria-hidden
+									className="size-5 animate-spin text-app-text-muted"
+								/>
+								<span className="sr-only">Loading emoji</span>
+							</div>
+						}
+					>
+						<LazyEmojiPicker
+							orgSlug={organizationSlug}
+							mode="insert"
+							initialTab="emoji"
+							onSelectEmoji={(emoji) => {
+								insertEmoji(emoji);
+								setEmojiOpen(false);
+							}}
+							onSelectGif={(gif) => {
+								insertGif(gif);
+								setEmojiOpen(false);
+							}}
+						/>
+					</Suspense>
+				</Popover>
 			</div>
 
 			<span className="sr-only" aria-live="polite">

@@ -14,7 +14,7 @@
  * paragraph or a selection that moved on.
  *
  * Used by: `comments/editor/comment-toolbar.tsx` and
- * `features/messages/editor/message-toolbar.tsx`.
+ * `components/rich-text/compact-toolbar.tsx`.
  */
 
 import type { TRange } from "platejs";

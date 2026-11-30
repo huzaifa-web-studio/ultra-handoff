@@ -10,7 +10,7 @@
  * `onBeforeOpen` is called when the popover opens, before the picker steals
  * focus, so the toolbar can capture the selection the insert should use.
  *
- * Used by: `message-toolbar.tsx`.
+ * Used by: `compact-toolbar.tsx`.
  */
 
 import { Popover, PopoverTrigger } from "@org/ui/components/popover";
@@ -18,10 +18,10 @@ import { Loader2Icon } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import type { Placement } from "react-aria-components";
 
-import type { GifResult } from "../gif-api";
+import type { GifResult } from "../emoji-gif/gif-api";
 
 const LazyPicker = lazy(() =>
-	import("../picker/emoji-gif-picker").then((module) => ({
+	import("../emoji-gif/emoji-gif-picker").then((module) => ({
 		default: module.EmojiGifPicker,
 	})),
 );

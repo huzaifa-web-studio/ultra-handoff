@@ -33,6 +33,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { MemberAvatar } from "#/components/member-hover-card";
+import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
 import { ThreadChip } from "#/components/thread-chip";
 import { formatCommentTime, formatDateTime } from "#/lib/date";
 import type { Comment } from "./api";
@@ -43,7 +44,6 @@ import {
 	isCommentChanged,
 } from "./comment-utils";
 import { CommentBody, CommentEditor } from "./editor/comment-editor";
-import { CommentToolbar } from "./editor/comment-toolbar";
 import { useToggleChecklist, useUpdateComment } from "./hooks";
 
 /**
@@ -324,10 +324,11 @@ export function CommentItem({
 									minHeightClass="min-h-16"
 									footer={
 										<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-											<CommentToolbar
+											<CompactToolbar
 												organizationId={organizationId}
 												organizationSlug={orgSlug}
 												onUploadingChange={setAttachmentUploading}
+												mentionsEnabled
 											/>
 
 											<div className="flex items-center gap-2">

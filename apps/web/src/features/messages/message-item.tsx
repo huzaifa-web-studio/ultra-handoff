@@ -30,6 +30,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { memo, useState } from "react";
+import { CompactToolbar } from "#/components/rich-text/compact-toolbar";
 import { ThreadChip } from "#/components/thread-chip";
 import {
 	commentHasContent,
@@ -41,7 +42,6 @@ import {
 } from "#/features/milestones/comments/editor/comment-editor";
 import { formatClockTime, formatDateTime } from "#/lib/date";
 import type { ConversationMessage } from "./api";
-import { MessageToolbar } from "./editor/message-toolbar";
 import { useDeleteMessage, useEditMessage } from "./hooks";
 import { MessageReactions } from "./reactions/message-reactions";
 import { ReactionQuickBar } from "./reactions/reaction-quick-bar";
@@ -286,7 +286,7 @@ export function MessageItemImpl({
 							placeholder="Edit your message..."
 							footer={
 								<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-									<MessageToolbar
+									<CompactToolbar
 										organizationId={organizationId}
 										organizationSlug={organizationSlug}
 									/>

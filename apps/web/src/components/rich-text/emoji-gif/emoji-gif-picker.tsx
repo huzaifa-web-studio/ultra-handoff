@@ -12,7 +12,7 @@
  * parent lazy loads this module, so a conversation that never opens a picker
  * pays nothing for it.
  *
- * Used by: `editor/message-toolbar.tsx` and `reactions/reaction-picker.tsx`.
+ * Used by: `compact-toolbar.tsx` and `reactions/reaction-picker.tsx`.
  */
 
 import {
@@ -24,7 +24,7 @@ import {
 import { EmojiPicker } from "frimousse";
 import { useId, useState } from "react";
 
-import type { GifResult } from "../gif-api";
+import type { GifResult } from "./gif-api";
 import { GifPicker } from "./gif-picker";
 
 export type EmojiGifPickerProps = {
