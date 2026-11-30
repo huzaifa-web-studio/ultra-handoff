@@ -138,4 +138,144 @@ describe("applyMentionMedia", () => {
 
 		expect(applyMentionMedia(value, index())).toEqual(value);
 	});
+
+	it("drops a stale image from an everyone mention", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "everyone:all",
+				value: "everyone",
+				image: "/files/logos/stale.png",
+				projectId: "stale",
+			}),
+			index(),
+		);
+
+		const mention = firstMention(result);
+
+		expect("image" in mention).toBe(false);
+		expect("projectId" in mention).toBe(false);
+	});
+
+	it("drops the media of a person missing from the index", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "user:deleted-user",
+				value: "Former member",
+				image: "/files/avatars/old.png",
+			}),
+			index(),
+		);
+
+		expect("image" in firstMention(result)).toBe(false);
+	});
+
+	it("keeps the stored slug when the project is not in the index", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "project:hidden",
+				value: "Hidden",
+				slug: "hidden",
+				image: "/files/logos/hidden.png",
+				projectId: "hidden",
+			}),
+			index(),
+		);
+
+		const mention = firstMention(result);
+
+		expect(mention.slug).toBe("hidden");
+		expect("image" in mention).toBe(false);
+		expect("projectId" in mention).toBe(false);
+	});
+
+	it("walks mentions nested inside other blocks", () => {
+		const result = applyMentionMedia(
+			[
+				{
+					type: "table",
+					children: [
+						{
+							type: "tr",
+							children: [
+								{
+									type: "td",
+									children: [
+										{
+											type: "p",
+											children: [
+												{
+													type: "mention",
+													key: "user:user-1",
+													value: "Ayesha",
+												},
+											],
+										},
+									],
+								},
+							],
+						},
+					],
+				},
+			],
+			index({ users: new Map([["user-1", { image: "/files/a.png" }]]) }),
+		);
+
+		const table = result[0] as {
+			children: Array<{
+				children: Array<{ children: Array<{ children: unknown[] }> }>;
+			}>;
+		};
+		const mention = table.children[0]?.children[0]?.children[0]?.children[0] as
+			| Record<string, unknown>
+			| undefined;
+
+		expect(mention?.image).toBe("/files/a.png");
+	});
+
+	it("resolves each mention in one body independently", () => {
+		const result = applyMentionMedia(
+			[
+				{
+					type: "p",
+					children: [
+						{
+							type: "mention",
+							key: "user:user-1",
+							value: "Ayesha",
+						},
+						{
+							type: "mention",
+							key: "project:project-1",
+							value: "Website",
+						},
+					],
+				},
+			],
+			index({
+				users: new Map([["user-1", { image: "/files/a.png" }]]),
+				projects: new Map([
+					["project-1", { slug: "website", logo: "/files/p.png" }],
+				]),
+			}),
+		);
+
+		const paragraph = result[0] as { children: Record<string, unknown>[] };
+
+		expect(paragraph.children[0]).toMatchObject({ image: "/files/a.png" });
+		expect(paragraph.children[1]).toMatchObject({
+			image: "/files/p.png",
+			slug: "website",
+			projectId: "project-1",
+		});
+	});
+
+	it("leaves a mention without a parsable key untouched", () => {
+		const node = { type: "mention", value: "Broken", image: "/files/x.png" };
+		const result = applyMentionMedia(body(node), index());
+
+		expect(firstMention(result)).toEqual(node);
+	});
 });
