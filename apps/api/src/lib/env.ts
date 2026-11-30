@@ -172,3 +172,17 @@ export const s3Env = {
 	region: readString("S3_REGION", "us-east-1"),
 	useSsl: readBoolean("S3_USE_SSL", false),
 };
+
+/**
+ * Klipy GIF search settings.
+ *
+ * Optional on purpose. A deployment without a key still runs; the GIF tab is
+ * hidden and the emoji picker keeps working. The key is only ever read on the
+ * server, so a browser cannot copy it out of a bundle.
+ */
+export const gifEnv = {
+	klipyApiKey: readString("KLIPY_API_KEY"),
+};
+
+/** True when this deployment can search GIFs. */
+export const gifEnabled = gifEnv.klipyApiKey.trim().length > 0;

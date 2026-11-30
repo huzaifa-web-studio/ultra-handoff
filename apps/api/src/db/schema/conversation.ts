@@ -584,6 +584,109 @@ export const conversationMessage = pgTable(
 ).enableRLS();
 
 /**
+ * One emoji reaction on one message.
+ *
+ * Why a table of its own instead of a column on the message: a message can
+ * carry many reactions from many people, and each person may react with more
+ * than one emoji. A row per person per emoji is the smallest honest record, and
+ * the unique index makes adding twice a no-op instead of a duplicate chip.
+ *
+ * The emoji is stored as the characters the person picked. There is no custom
+ * emoji table yet, so a reaction is always a Unicode emoji, validated by
+ * `lib/emoji.ts` before it reaches this table.
+ *
+ * Access follows the message: only an active participant of the conversation
+ * may read or write. A person may only add or remove their own reaction.
+ *
+ * Used by: `services/conversation/reactions.ts`, the page read and the realtime
+ * fan out.
+ */
+export const conversationMessageReaction = pgTable(
+	"conversation_message_reaction",
+	{
+		id: text("id").primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		/**
+		 * The conversation the message belongs to.
+		 *
+		 * Denormalised on purpose. The page read filters by conversation and
+		 * message ids, so carrying the conversation here keeps that aggregation on
+		 * one index instead of joining back to the message table.
+		 */
+		conversationId: text("conversation_id")
+			.notNull()
+			.references(() => conversation.id, { onDelete: "cascade" }),
+		messageId: text("message_id")
+			.notNull()
+			.references(() => conversationMessage.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		emoji: text("emoji").notNull(),
+		createdAt: timestamp("created_at").defaultNow().notNull(),
+	},
+	(table) => [
+		// One person, one emoji, one message. The insert uses this as its
+		// conflict target, so a double click cannot create two chips.
+		uniqueIndex("conversation_message_reaction_unique_idx").on(
+			table.messageId,
+			table.userId,
+			table.emoji,
+		),
+		// The page aggregation reads every reaction for a set of messages.
+		index("conversation_message_reaction_message_idx").on(
+			table.conversationId,
+			table.messageId,
+		),
+		index("conversation_message_reaction_organization_idx").on(
+			table.organizationId,
+		),
+		/**
+		 * Bound the stored value.
+		 *
+		 * A Unicode emoji sequence, including a family or a flag, is well under
+		 * this. The service also validates that the value is one grapheme, so this
+		 * check is the database backstop rather than the product rule.
+		 */
+		check(
+			"conversation_message_reaction_emoji_check",
+			sql`char_length(${table.emoji}) between 1 and 64`,
+		),
+		pgPolicy("conversation_message_reaction_select", {
+			as: "permissive",
+			for: "select",
+			to: appRole,
+			using: sql`${table.organizationId} = current_setting('app.current_org_id', true)
+				and ${participantExists('"conversation_message_reaction"."conversation_id"')}`,
+		}),
+		pgPolicy("conversation_message_reaction_insert", {
+			as: "permissive",
+			for: "insert",
+			to: appRole,
+			withCheck: sql`${table.organizationId} = current_setting('app.current_org_id', true)
+				and ${table.userId} = current_setting('app.current_user_id', true)
+				and ${participantExists('"conversation_message_reaction"."conversation_id"')}
+				and exists (
+					select 1
+					from "conversation_message" message
+					where message."id" = "conversation_message_reaction"."message_id"
+						and message."conversation_id" = "conversation_message_reaction"."conversation_id"
+				)`,
+		}),
+		pgPolicy("conversation_message_reaction_delete", {
+			as: "permissive",
+			for: "delete",
+			to: appRole,
+			using: sql`${table.organizationId} = current_setting('app.current_org_id', true)
+				and ${table.userId} = current_setting('app.current_user_id', true)
+				and ${participantExists('"conversation_message_reaction"."conversation_id"')}`,
+		}),
+	],
+).enableRLS();
+
+/**
  * One person's read cursor for one message thread.
  *
  * Why a cursor per thread and not only per conversation: a reply lands inside

@@ -19,6 +19,7 @@ import type { ChangeRequestRow } from "../services/change-request";
 import type { CommentRow } from "../services/comment";
 import type {
 	ConversationMessageRow,
+	ConversationReactionSummary,
 	ConversationScope,
 	ConversationSummary,
 } from "../services/conversation";
@@ -205,6 +206,25 @@ export type ConversationReadPayload = {
 	lastReadMessageId: string;
 };
 
+/**
+ * One message's reactions changed.
+ *
+ * The complete list travels, not a delta. A chip row is small, and sending the
+ * canonical state means two people reacting at the same moment cannot produce
+ * a count that disagrees across browser tabs. `rootMessageId` lets the client
+ * patch the right thread cache without scanning every loaded thread.
+ */
+export type ConversationReactionPayload = {
+	conversationId: string;
+	messageId: string;
+	/** The root whose thread contains the message. Null for a root itself. */
+	rootMessageId: string | null;
+	reactions: ConversationReactionSummary[];
+	/** The person who added or removed the reaction, so the viewer can ignore its echo. */
+	userId: string;
+	added: boolean;
+};
+
 /** A typing frame. One payload shape per scope. */
 export type ConversationTypingPayload = {
 	conversationId: string;
@@ -243,6 +263,7 @@ export function toRealtimeConversationMessage(
 		parentId: message.parentId,
 		body: message.body,
 		author: message.author,
+		reactions: message.reactions,
 		createdAt: message.createdAt,
 		updatedAt: message.updatedAt,
 		editedAt: message.editedAt,

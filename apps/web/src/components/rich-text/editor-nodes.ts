@@ -8,7 +8,8 @@
  * dropped file would render differently from a picked one. The API sanitizer
  * accepts only the fields built here, so this stays the single definition.
  *
- * Used by: editor-file-drop.tsx and comments/editor/comment-toolbar.tsx.
+ * Used by: editor-file-drop.tsx, comments/editor/comment-toolbar.tsx and
+ * features/messages/editor/message-toolbar.tsx.
  */
 
 import { KEYS, type TElement } from "platejs";
@@ -38,6 +39,24 @@ export function imageNode(url: string, fileName: string): TElement {
 		type: KEYS.img,
 		url,
 		alt: imageAltFromName(fileName),
+		children: [{ text: "" }],
+	};
+}
+
+/**
+ * A GIF block chosen from the picker.
+ *
+ * The width is bounded and set here, not measured at render time, so the
+ * message does not jump when the animation decodes. The provider already
+ * returns a medium WebP, so a fixed 320px width is a sensible chat size.
+ */
+export function gifNode(url: string, title: string, height?: number): TElement {
+	return {
+		type: KEYS.img,
+		url,
+		alt: title.slice(0, 200) || "GIF",
+		width: 320,
+		...(height && height > 0 ? { height } : {}),
 		children: [{ text: "" }],
 	};
 }

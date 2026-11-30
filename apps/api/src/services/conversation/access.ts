@@ -472,6 +472,7 @@ export function toMessageRow(
 	record: MessageRecord,
 	people: Map<string, PersonEntry>,
 	viewerId: string,
+	reactions: ConversationMessageRow["reactions"] = [],
 ): ConversationMessageRow {
 	const person = record.authorId ? people.get(record.authorId) : undefined;
 	const deleted = record.deletedAt !== null;
@@ -490,6 +491,12 @@ export function toMessageRow(
 					isMember: person?.isMember ?? false,
 				}
 			: null,
+		/*
+		 * A deleted message hides its reactions. The rows stay in the database so
+		 * the record is not rewritten, but a chip attached to an empty line has
+		 * nothing to describe.
+		 */
+		reactions: deleted ? [] : reactions,
 		createdAt: record.createdAt.toISOString(),
 		updatedAt: record.updatedAt.toISOString(),
 		editedAt: record.editedAt ? record.editedAt.toISOString() : null,

@@ -30,8 +30,8 @@ import {
 	commentText,
 } from "#/features/milestones/comments/comment-utils";
 import { CommentEditor } from "#/features/milestones/comments/editor/comment-editor";
-import { CommentToolbar } from "#/features/milestones/comments/editor/comment-toolbar";
 import { draftStorageKey, readDraft, writeDraft } from "#/lib/drafts";
+import { MessageToolbar } from "./editor/message-toolbar";
 
 export function MessageComposer({
 	orgSlug,
@@ -137,10 +137,9 @@ export function MessageComposer({
 					placeholder={placeholder}
 					footer={
 						<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-							<CommentToolbar
+							<MessageToolbar
 								organizationId={organizationId}
 								organizationSlug={orgSlug}
-								mentionsEnabled={false}
 								onUploadingChange={setUploading}
 							/>
 

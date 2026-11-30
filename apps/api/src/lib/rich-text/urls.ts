@@ -39,17 +39,42 @@ export function safeUrl(url: unknown): string | undefined {
 }
 
 /**
- * Keep an image source only when it is one of our own uploads.
+ * Third party image hosts the editor may store a URL for.
+ *
+ * Why an allowlist instead of relaxing `safeImageUrl`: a GIF chosen from the
+ * Klipy picker is served from Klipy's CDN. Storing the provider URL keeps the
+ * GIF animated at its original quality and costs no storage, but it still has
+ * to be a known host so a crafted document cannot point at an arbitrary
+ * tracking pixel. The list is deliberately tiny and https only.
+ */
+const TRUSTED_IMAGE_HOSTS = new Set(["static.klipy.com"]);
+
+/**
+ * Keep an image source only when it is one of our own uploads or a trusted GIF
+ * host.
  *
  * Why stricter than `safeAssetUrl`: an external image is fetched by every
- * reader's browser, which turns a pasted URL into a tracking pixel. Images are
- * always uploaded through the editor, so a stored image is always a relative
- * `/files/...` path. Anything else is dropped.
+ * reader's browser, which turns a pasted URL into a tracking pixel. Uploaded
+ * images are relative `/files/...` paths. A GIF picked from the Klipy picker is
+ * the one exception, and only from the CDN host above.
  */
 export function safeImageUrl(url: unknown): string | undefined {
 	const value = safeAssetUrl(url);
 
-	return value?.startsWith("/files/") ? value : undefined;
+	if (!value) return undefined;
+	if (value.startsWith("/files/")) return value;
+
+	try {
+		const parsed = new URL(value);
+
+		if (parsed.protocol !== "https:") return undefined;
+		if (parsed.username || parsed.password) return undefined;
+		if (!TRUSTED_IMAGE_HOSTS.has(parsed.hostname)) return undefined;
+
+		return value;
+	} catch {
+		return undefined;
+	}
 }
 
 /**

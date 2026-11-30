@@ -30,6 +30,7 @@ import {
 	requireConversation,
 	toMessageRow,
 } from "./access";
+import { loadReactionSummaries } from "./reactions";
 import type {
 	ConversationRootMessage,
 	ConversationThreadPage,
@@ -147,15 +148,21 @@ async function loadReplySummaries(
 	return summaries;
 }
 
-/** Map one root record into the wire shape with its reply summary. */
+/**
+ * Map one root record into the wire shape with its reply summary.
+ *
+ * Reactions travel with the message itself, so the mapper takes them rather
+ * than reaching for the cache a second time.
+ */
 function toRootRow(
 	record: MessageRecord,
 	people: Parameters<typeof toMessageRow>[1],
 	viewerId: string,
 	summary: ReplySummary | undefined,
+	reactions: Parameters<typeof toMessageRow>[3],
 ): ConversationRootMessage {
 	return {
-		...toMessageRow(record, people, viewerId),
+		...toMessageRow(record, people, viewerId, reactions),
 		replyCount: summary?.replyCount ?? 0,
 		unreadReplyCount: summary?.unreadReplyCount ?? 0,
 	};
@@ -207,7 +214,7 @@ export async function listConversationRoots(
 
 				const hasNewer = rows.length > query.limit;
 				const page = hasNewer ? rows.slice(0, query.limit) : rows;
-				const [people, summaries] = await Promise.all([
+				const [people, summaries, reactions] = await Promise.all([
 					loadPeople(
 						tenant.organizationId,
 						page.map((record) => record.authorId),
@@ -218,11 +225,23 @@ export async function listConversationRoots(
 						conversationId,
 						page.map((record) => record.id),
 					),
+					loadReactionSummaries(
+						tx,
+						tenant,
+						conversationId,
+						page.map((record) => record.id),
+					),
 				]);
 
 				return {
 					messages: page.map((record) =>
-						toRootRow(record, people, tenant.userId, summaries.get(record.id)),
+						toRootRow(
+							record,
+							people,
+							tenant.userId,
+							summaries.get(record.id),
+							reactions.get(record.id),
+						),
 					),
 					nextCursor: null,
 					hasNewer,
@@ -254,12 +273,18 @@ export async function listConversationRoots(
 			const hasMore = rows.length > query.limit;
 			const pageDesc = hasMore ? rows.slice(0, query.limit) : rows;
 			const oldest = pageDesc[pageDesc.length - 1];
-			const [people, summaries] = await Promise.all([
+			const [people, summaries, reactions] = await Promise.all([
 				loadPeople(
 					tenant.organizationId,
 					pageDesc.map((record) => record.authorId),
 				),
 				loadReplySummaries(
+					tx,
+					tenant,
+					conversationId,
+					pageDesc.map((record) => record.id),
+				),
+				loadReactionSummaries(
 					tx,
 					tenant,
 					conversationId,
@@ -271,7 +296,13 @@ export async function listConversationRoots(
 				messages: [...pageDesc]
 					.reverse()
 					.map((record) =>
-						toRootRow(record, people, tenant.userId, summaries.get(record.id)),
+						toRootRow(
+							record,
+							people,
+							tenant.userId,
+							summaries.get(record.id),
+							reactions.get(record.id),
+						),
 					),
 				nextCursor: hasMore && oldest ? encodeCursor(oldest.id) : null,
 				hasNewer: false,
@@ -351,32 +382,49 @@ export async function listThreadReplies(
 			const pageDesc = hasMore ? rows.slice(0, query.limit) : rows;
 			const oldest = pageDesc[pageDesc.length - 1];
 
-			const [people, threadRead, counterpartRead, totals] = await Promise.all([
-				loadPeople(tenant.organizationId, [
-					rootRecord.authorId,
-					...pageDesc.map((record) => record.authorId),
-				]),
-				loadThreadRead(tx, tenant, conversationId, rootId, tenant.userId),
-				access.counterpart
-					? loadThreadRead(
-							tx,
-							tenant,
-							conversationId,
-							rootId,
-							access.counterpart.userId,
-						)
-					: Promise.resolve(null),
-				tx
-					.select({ count: sql<number>`count(*)`.mapWith(Number) })
-					.from(conversationMessage)
-					.where(scope),
-			]);
+			const [people, threadRead, counterpartRead, totals, reactions] =
+				await Promise.all([
+					loadPeople(tenant.organizationId, [
+						rootRecord.authorId,
+						...pageDesc.map((record) => record.authorId),
+					]),
+					loadThreadRead(tx, tenant, conversationId, rootId, tenant.userId),
+					access.counterpart
+						? loadThreadRead(
+								tx,
+								tenant,
+								conversationId,
+								rootId,
+								access.counterpart.userId,
+							)
+						: Promise.resolve(null),
+					tx
+						.select({ count: sql<number>`count(*)`.mapWith(Number) })
+						.from(conversationMessage)
+						.where(scope),
+					loadReactionSummaries(tx, tenant, conversationId, [
+						rootId,
+						...pageDesc.map((record) => record.id),
+					]),
+				]);
 
 			return {
-				root: toMessageRow(rootRecord, people, tenant.userId),
+				root: toMessageRow(
+					rootRecord,
+					people,
+					tenant.userId,
+					reactions.get(rootRecord.id),
+				),
 				replies: [...pageDesc]
 					.reverse()
-					.map((record) => toMessageRow(record, people, tenant.userId)),
+					.map((record) =>
+						toMessageRow(
+							record,
+							people,
+							tenant.userId,
+							reactions.get(record.id),
+						),
+					),
 				/**
 				 * The total across every page, so a thread with more replies than
 				 * one page can still label itself honestly. Deleted replies are

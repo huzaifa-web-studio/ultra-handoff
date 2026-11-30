@@ -30,7 +30,7 @@ import {
 } from "react";
 
 import { formatDayHeading } from "#/lib/date";
-import type { Message } from "./api";
+import type { ConversationMessage, Message } from "./api";
 import { MessageItem, type PendingMessage } from "./message-item";
 
 /** The distance from the bottom that still counts as "at the bottom". */
@@ -68,9 +68,9 @@ export function MessageList({
 	onLoadOlder: () => void;
 	onRetryPending: (nonce: string) => void;
 	/** Open the thread panel for a root and focus its composer. */
-	onReply: (message: Message) => void;
+	onReply: (message: ConversationMessage) => void;
 	/** Open the dedicated thread view in a new browser tab. */
-	onOpenThreadInNewTab: (message: Message) => void;
+	onOpenThreadInNewTab: (message: ConversationMessage) => void;
 	/** The root whose thread panel is open. */
 	activeThreadId: string | null;
 	/** A search hit to scroll to and highlight. */
@@ -261,8 +261,8 @@ export function MessageList({
 										highlighted={highlightId === message.id}
 										repliesOpen={activeThreadId === message.id}
 										readOnly={readOnly}
-										onReply={() => onReply(message)}
-										onOpenThread={() => onOpenThreadInNewTab(message)}
+										onReply={onReply}
+										onOpenThread={onOpenThreadInNewTab}
 									/>
 								</div>
 							</Fragment>

@@ -210,9 +210,10 @@ function sanitizeNode(
 		return file;
 	}
 
-	// An image is a void block with no text. It is kept only when its source
-	// is one of our own uploads; an external image would phone home to the
-	// third party every time the document renders.
+	// An image is a void block with no text. It is kept when its source is one
+	// of our own uploads or the trusted GIF host. An arbitrary external image
+	// would phone home to a third party every time the document renders, which
+	// is why the allowlist in `urls.ts` is deliberately tiny.
 	if (type === "img") {
 		const url = safeImageUrl(node.url);
 		if (!url) return null;
@@ -246,6 +247,20 @@ function sanitizeNode(
 			node.width <= MAX_IMAGE_WIDTH
 		) {
 			image.width = node.width;
+		}
+
+		/*
+		 * A GIF knows its aspect ratio before it loads, so the stored height is
+		 * kept as a layout hint. It is bounded by the same maximum as the width,
+		 * and an ordinary uploaded image simply has no height field.
+		 */
+		if (
+			typeof node.height === "number" &&
+			Number.isInteger(node.height) &&
+			node.height >= 1 &&
+			node.height <= MAX_IMAGE_WIDTH
+		) {
+			image.height = node.height;
 		}
 
 		// Captions are stored as a plain text array on the image node, which is

@@ -56,6 +56,7 @@ import {
 	conversationThreadKey,
 	messagesKey,
 } from "./keys";
+import { applyReactionEvent, readReactionEvent } from "./reactions/realtime";
 
 /** Recompute the two capabilities the server strips before broadcasting. */
 export function toViewerMessage(
@@ -227,6 +228,14 @@ export function useMessagesRealtime(input: {
 				clearTyping(channel, typing.userId);
 			}
 
+			return;
+		}
+
+		const reaction = readReactionEvent(event);
+
+		if (reaction) {
+			// No invalidation, no unread change. A chip is not a message.
+			applyReactionEvent(queryClient, orgSlug, reaction);
 			return;
 		}
 

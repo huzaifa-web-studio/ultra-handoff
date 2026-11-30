@@ -40,7 +40,7 @@ import {
 	conversationChannel,
 	useTypingUsers,
 } from "#/lib/realtime/typing-store";
-import type { Message } from "./api";
+import type { ConversationMessage, Message } from "./api";
 import { archivedConversationNotice } from "./archived";
 import { ChannelSettingsDialog } from "./channel-settings";
 import { ConversationIdentity } from "./conversation-identity";
@@ -172,7 +172,7 @@ export function ConversationView({
 	}, [detail.error, navigate, onMissing, orgSlug]);
 
 	/** Open the thread panel under one root and focus its composer. */
-	const handleReply = useCallback((message: Message) => {
+	const handleReply = useCallback((message: ConversationMessage) => {
 		setActiveThreadId(message.id);
 		setThreadJumpId(null);
 		setThreadFocusOnOpen(true);
@@ -233,7 +233,7 @@ export function ConversationView({
 	);
 
 	const handleOpenThreadInNewTab = useCallback(
-		(message: Message) => {
+		(message: ConversationMessage) => {
 			openThreadTab(message.id, toOpenThreadTab(message));
 		},
 		[openThreadTab],

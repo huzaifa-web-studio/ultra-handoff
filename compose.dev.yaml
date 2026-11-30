@@ -186,6 +186,8 @@ services:
       S3_BUCKET: ${S3_BUCKET:-handoff}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_USE_SSL: ${S3_USE_SSL:-false}
+      # Optional. Klipy GIF search. Empty hides the GIF tab.
+      KLIPY_API_KEY: ${KLIPY_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

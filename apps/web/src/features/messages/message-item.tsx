@@ -29,7 +29,7 @@ import {
 	Trash2Icon,
 	XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ThreadChip } from "#/components/thread-chip";
 import {
 	commentHasContent,
@@ -39,10 +39,12 @@ import {
 	CommentBody,
 	CommentEditor,
 } from "#/features/milestones/comments/editor/comment-editor";
-import { CommentToolbar } from "#/features/milestones/comments/editor/comment-toolbar";
 import { formatClockTime, formatDateTime } from "#/lib/date";
 import type { ConversationMessage } from "./api";
+import { MessageToolbar } from "./editor/message-toolbar";
 import { useDeleteMessage, useEditMessage } from "./hooks";
+import { MessageReactions } from "./reactions/message-reactions";
+import { ReactionQuickBar } from "./reactions/reaction-quick-bar";
 
 /** Initials for an avatar fallback. */
 function initials(name: string): string {
@@ -96,7 +98,7 @@ function PendingRow({
 	);
 }
 
-export function MessageItem({
+export function MessageItemImpl({
 	message,
 	pending,
 	viewerId,
@@ -147,9 +149,9 @@ export function MessageItem({
 	 */
 	readOnly?: boolean;
 	/** Open the thread panel and focus its composer. */
-	onReply?: () => void;
+	onReply?: (message: ConversationMessage) => void;
 	/** Open the dedicated thread view in a new browser tab. */
-	onOpenThread?: () => void;
+	onOpenThread?: (message: ConversationMessage) => void;
 }) {
 	/*
 	 * Hooks run before the early returns below, because a component must call
@@ -284,10 +286,9 @@ export function MessageItem({
 							placeholder="Edit your message..."
 							footer={
 								<div className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border px-1.5 py-1">
-									<CommentToolbar
+									<MessageToolbar
 										organizationId={organizationId}
 										organizationSlug={organizationSlug}
-										mentionsEnabled={false}
 									/>
 									<div className="flex items-center gap-2">
 										<Button
@@ -330,6 +331,18 @@ export function MessageItem({
 					</div>
 				)}
 
+				{!deleted && message.reactions.length > 0 && (
+					<MessageReactions
+						orgSlug={organizationSlug}
+						conversationId={message.conversationId}
+						messageId={message.id}
+						rootMessageId={message.parentId}
+						reactions={message.reactions}
+						viewer={{ id: viewerId, name: "You" }}
+						readOnly={readOnly}
+					/>
+				)}
+
 				{error && (
 					<p role="alert" className="text-xs text-danger">
 						{error}
@@ -347,7 +360,7 @@ export function MessageItem({
 						replyCount={replyCount}
 						unreadReplyCount={unreadReplyCount}
 						open={repliesOpen}
-						onOpen={() => onReply?.()}
+						onOpen={() => onReply?.(message)}
 					/>
 				)}
 
@@ -366,7 +379,7 @@ export function MessageItem({
 			{!readOnly && !editing && !deleted && (
 				<div
 					className={cn(
-						"absolute -top-3 right-4 z-10 flex items-center gap-0.5 border border-app-border bg-app-panel px-0.5 shadow-sm",
+						"absolute -top-3 right-4 z-10 flex max-w-[calc(100vw-1rem)] flex-wrap items-center gap-0.5 border border-app-border bg-app-panel px-0.5 shadow-sm",
 						"pointer-fine:pointer-events-none pointer-fine:opacity-0",
 						"pointer-fine:group-hover/message:pointer-events-auto pointer-fine:group-hover/message:opacity-100",
 						"pointer-fine:group-focus-within/message:pointer-events-auto pointer-fine:group-focus-within/message:opacity-100",
@@ -374,12 +387,26 @@ export function MessageItem({
 							"pointer-fine:pointer-events-auto pointer-fine:opacity-100",
 					)}
 				>
+					<ReactionQuickBar
+						orgSlug={organizationSlug}
+						conversationId={message.conversationId}
+						messageId={message.id}
+						rootMessageId={message.parentId}
+						reactions={message.reactions}
+						viewer={{ id: viewerId, name: "You" }}
+					/>
+
+					<span
+						aria-hidden
+						className="pointer-fine:block mx-0.5 hidden h-4 w-px bg-app-border"
+					/>
+
 					{isRoot && !hideReply && (
 						<Button
 							variant="ghost"
 							size="icon-xs"
 							aria-label="Reply in thread"
-							onPress={onReply}
+							onPress={() => onReply?.(message)}
 						>
 							<ReplyIcon aria-hidden />
 						</Button>
@@ -390,7 +417,7 @@ export function MessageItem({
 							variant="ghost"
 							size="icon-xs"
 							aria-label="Open thread in new tab"
-							onPress={onOpenThread}
+							onPress={() => onOpenThread?.(message)}
 						>
 							<ExternalLinkIcon aria-hidden />
 						</Button>
@@ -447,3 +474,12 @@ export function MessageItem({
 		</div>
 	);
 }
+
+/**
+ * Memoised export.
+ *
+ * Why: a reaction or a keystroke in the composer must not re-render every row
+ * in the transcript. The parent passes stable callbacks and the cache keeps
+ * untouched message objects identical, so this comparison is meaningful.
+ */
+export const MessageItem = memo(MessageItemImpl);

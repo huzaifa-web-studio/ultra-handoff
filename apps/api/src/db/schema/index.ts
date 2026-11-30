@@ -22,6 +22,7 @@ export { comment, commentThreadRead } from "./comment";
 export {
 	conversation,
 	conversationMessage,
+	conversationMessageReaction,
 	conversationParticipant,
 	conversationThreadRead,
 } from "./conversation";

@@ -43,26 +43,11 @@ import {
 } from "../services/conversation";
 import { publishConversationToUsers } from "../services/conversation/publish";
 import { dispatchNotificationDeliveries } from "../services/notification-dispatch.service";
-
-/** One conversation in the URL. */
-const conversationParams = t.Object({
-	orgSlug: t.String({ minLength: 1, maxLength: 255 }),
-	conversationId: t.String({ minLength: 1, maxLength: 64 }),
-});
-
-/** One message inside a conversation. */
-const messageParams = t.Object({
-	orgSlug: t.String({ minLength: 1, maxLength: 255 }),
-	conversationId: t.String({ minLength: 1, maxLength: 64 }),
-	messageId: t.String({ minLength: 1, maxLength: 64 }),
-});
-
-/** One thread inside a conversation. */
-const threadParams = t.Object({
-	orgSlug: t.String({ minLength: 1, maxLength: 255 }),
-	conversationId: t.String({ minLength: 1, maxLength: 64 }),
-	rootId: t.String({ minLength: 1, maxLength: 64 }),
-});
+import {
+	conversationParams,
+	messageParams,
+	threadParams,
+} from "./conversation-params";
 
 const listQuery = t.Object({
 	cursor: t.Optional(t.String({ maxLength: 200 })),

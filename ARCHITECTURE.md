@@ -271,6 +271,39 @@ Search uses a trigram GIN index on `body_text` for both conversations and
 milestone comments. The message list supports `before`, `after` and `around`
 cursors, so a search hit opens the page that contains it.
 
+## Message Reactions and GIFs
+
+A reaction is a chip on a message, never a timeline entry and never a thread
+reply. `conversation_message_reaction` stores one row per person per emoji, with
+a unique `(message_id, user_id, emoji)` index so adding twice is a no-op. The
+row carries the conversation id as well, so a page read aggregates a whole
+timeline in one grouped query instead of one query per message.
+
+Access follows the message: select, insert and delete all require an active
+participant, and insert and delete are additionally self only. A deleted message
+hides its chips and refuses new reactions. Archived channels are read only.
+
+The page read returns `reactions: { emoji, count, reactedByMe, users }[]` on
+every message. `users` is capped at eight in SQL for the hover label, so a
+popular message in a large channel cannot inflate the payload. Chips are ordered
+by when each emoji first appeared, which keeps their position stable as counts
+change.
+
+The write is optimistic. `PUT .../reactions` adds and `DELETE .../reactions`
+removes, with the emoji in the request, and both return the canonical list. The
+realtime event `conversation.message.reaction` carries the full list plus the
+root id, so a reply can patch the right thread cache without scanning. A
+reaction never creates a notification, never changes unread and never reorders
+the conversation.
+
+GIF search is a server proxy over Klipy, whose key stays in `KLIPY_API_KEY`.
+The picker asks `GET /orgs/:orgSlug/gifs`, the route caches results in Redis for
+ten minutes and rate limits the person, and the browser receives small WebP
+previews and a medium WebP for the message. A deployment without a key hides the
+GIF tab and keeps emoji working. Images in a message body are normally restricted
+to our own `/files/` storage; `static.klipy.com` is the single documented
+exception in `safeImageUrl`, and it is https only.
+
 ## Group Channels
 
 A channel is the same `conversation` row with `scope = 'group'`, so it reuses

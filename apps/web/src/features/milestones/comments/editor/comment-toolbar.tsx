@@ -37,15 +37,7 @@ import {
 	UnderlineIcon,
 } from "lucide-react";
 import { useEditorRef } from "platejs/react";
-import { useId, useRef, useState } from "react";
-import { toast } from "sonner";
-import {
-	canInsertInlineAt,
-	captureEditorRange,
-	insertInlineInParagraph,
-	insertInlineNode,
-} from "#/components/rich-text/editor-insert";
-import { fileNode, imageNode } from "#/components/rich-text/editor-nodes";
+import { useId } from "react";
 import {
 	BlockSelect,
 	ListButton,
@@ -53,16 +45,11 @@ import {
 	ToolbarButton,
 	ToolbarSeparator,
 } from "#/components/rich-text/editor-toolbar-primitives";
-import { beginOrganizationOperation } from "#/features/organization/switch-guard";
 import {
-	FILE_POLICIES,
-	type UploadPurpose,
-	uploadFile,
-	validateUploadFile,
-} from "#/lib/upload";
+	EDITOR_UPLOAD_ACCEPT,
+	useEditorUploads,
+} from "#/components/rich-text/use-editor-uploads";
 import {
-	type CommentInsertPoint,
-	insertCommentBlock,
 	insertCommentTable,
 	resolveCommentInsertPoint,
 } from "./comment-insert";
@@ -93,128 +80,19 @@ export function CommentToolbar({
 	// editors (the conversation and a thread) are mounted at once.
 	const uploadInputId = `comment-upload-${useId().replace(/:/g, "")}`;
 	const editor = useEditorRef();
-	const imageInputRef = useRef<HTMLInputElement>(null);
-	const fileInputRef = useRef<HTMLInputElement>(null);
-	// The selection is captured before the picker steals focus, so the node lands
-	// where the writer left the caret even after a long upload.
-	const pointRef = useRef<CommentInsertPoint | null>(null);
-	// Attachments are inline, so they need the text selection rather than the
-	// block path. The clone survives the picker closing.
-	const rangeRef = useRef<ReturnType<typeof captureEditorRange>>(null);
-	const [uploading, setUploading] = useState<"image" | "file" | null>(null);
-
-	const canUpload =
-		Boolean(organizationId) && Boolean(organizationSlug) && uploading === null;
-
-	function pickImage() {
-		pointRef.current = resolveCommentInsertPoint(editor);
-		imageInputRef.current?.click();
-	}
-
-	function pickFile() {
-		pointRef.current = resolveCommentInsertPoint(editor);
-		// An attachment chip flows inside the text, so the caret is what decides
-		// where it lands. The block point stays as the fallback for an empty
-		// paragraph or an invalid selection.
-		rangeRef.current = captureEditorRange(editor);
-		fileInputRef.current?.click();
-	}
-
-	/**
-	 * Upload one file and insert the matching node.
-	 *
-	 * The organization guard is used for the same reason as the milestone
-	 * editor: a slow upload must not be interrupted by a workspace switch
-	 * without telling the person what is happening.
-	 */
-	async function upload(
-		file: File,
-		purpose: Extract<UploadPurpose, "comment-image" | "comment-file">,
-	) {
-		if (!organizationId || !organizationSlug) return;
-
-		const problem = validateUploadFile(file, purpose);
-
-		if (problem) {
-			toast.error(problem);
-			return;
-		}
-
-		const kind = purpose === "comment-image" ? "image" : "file";
-		const toastId = toast.loading(
-			kind === "image" ? "Uploading image..." : "Uploading file...",
-		);
-
-		// The guard write can fail on a browser with storage disabled. Keeping
-		// the operation optional means a failure still lands in the catch and
-		// still releases the composer.
-		let operation: ReturnType<typeof beginOrganizationOperation> | null = null;
-
-		try {
-			operation = beginOrganizationOperation({
-				organizationId,
-				organizationSlug,
-				reason:
-					kind === "image"
-						? "Uploading a comment image"
-						: "Uploading a comment file",
-			});
-
-			setUploading(kind);
-			onUploadingChange?.(true);
-
-			const uploaded = await uploadFile({
-				file,
-				purpose,
-				organizationId,
-				onProgress: (percent) => {
-					toast.loading(
-						kind === "image"
-							? `Uploading image ${percent}%`
-							: `Uploading file ${percent}%`,
-						{ id: toastId },
-					);
-				},
-			});
-
-			const point = pointRef.current ?? resolveCommentInsertPoint(editor);
-
-			if (purpose === "comment-image") {
-				insertCommentBlock(editor, point, imageNode(uploaded.url, file.name));
-			} else {
-				const node = fileNode(uploaded.url, file);
-				const range = rangeRef.current;
-
-				// The chip is inline, so the caret position is preferred. A null or
-				// stale range means the editor moved on, so the block point is the
-				// safe place to fall back to.
-				if (range && canInsertInlineAt(editor, range)) {
-					insertInlineNode(editor, range, node);
-				} else {
-					insertInlineInParagraph(editor, point, node);
-				}
-			}
-
-			toast.success(kind === "image" ? "Image added." : "File added.", {
-				id: toastId,
-			});
-		} catch (error) {
-			toast.error(
-				error instanceof Error
-					? error.message
-					: kind === "image"
-						? "Could not upload the image."
-						: "Could not upload the file.",
-				{ id: toastId },
-			);
-		} finally {
-			operation?.end();
-			setUploading(null);
-			onUploadingChange?.(false);
-			pointRef.current = null;
-			rangeRef.current = null;
-		}
-	}
+	const {
+		uploading,
+		canUpload,
+		pickImage,
+		pickFile,
+		upload,
+		imageInputRef,
+		fileInputRef,
+	} = useEditorUploads({
+		organizationId,
+		organizationSlug,
+		onUploadingChange,
+	});
 
 	/**
 	 * Start a mention from the toolbar.
@@ -330,7 +208,7 @@ export function CommentToolbar({
 				id={`${uploadInputId}-image`}
 				name={`${uploadInputId}-image`}
 				type="file"
-				accept={FILE_POLICIES["comment-image"].accept}
+				accept={EDITOR_UPLOAD_ACCEPT.image}
 				aria-hidden
 				tabIndex={-1}
 				className="hidden"
@@ -347,7 +225,7 @@ export function CommentToolbar({
 				id={`${uploadInputId}-file`}
 				name={`${uploadInputId}-file`}
 				type="file"
-				accept={FILE_POLICIES["comment-file"].accept}
+				accept={EDITOR_UPLOAD_ACCEPT.file}
 				aria-hidden
 				tabIndex={-1}
 				className="hidden"

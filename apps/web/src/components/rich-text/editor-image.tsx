@@ -14,7 +14,11 @@
  * instead of opening a floating toolbar.
  *
  * Stored shape stays small and portable:
- *   { type: "img", url, alt?, width?, caption?, children: [{ text: "" }] }
+ *   { type: "img", url, alt?, width?, height?, caption?, children: [{ text: "" }] }
+ *
+ * `height` is only written by the GIF picker, where the provider supplies the
+ * aspect ratio. It lets the browser reserve the right space before the image
+ * loads, so a GIF never pushes the transcript down.
  *
  * Used by: features/milestones/editor/editor-kit.tsx and
  * features/milestones/editor/milestone-editor.tsx (read only render).
@@ -72,6 +76,20 @@ function alignmentClass(align: ImageAlign): string {
 	if (align === "right") return "ml-auto";
 
 	return "mx-auto";
+}
+
+/** The width and height hints a GIF stores so the row does not jump. */
+function readImageIntrinsicSize(element: MilestoneImageElement): {
+	width?: number;
+	height?: number;
+} {
+	const width =
+		typeof element.width === "number" ? Math.round(element.width) : undefined;
+	const rawHeight = (element as { height?: unknown }).height;
+	const height =
+		typeof rawHeight === "number" ? Math.round(rawHeight) : undefined;
+
+	return { width, height };
 }
 
 /** Alt text, including the value the HTML parser stores in attributes. */
@@ -179,6 +197,7 @@ export const ImageElement = withHOC(
 		const remove = useRemoveNodeButton({ element });
 		const src = resolveAssetUrl(element.url);
 		const alt = imageAlt(element);
+		const intrinsic = readImageIntrinsicSize(element);
 
 		// A document written by an older build can carry an unusable URL. The
 		// sanitizer drops those, so this is only a defensive fallback.
@@ -214,6 +233,8 @@ export const ImageElement = withHOC(
 						<img
 							src={src}
 							alt={alt}
+							width={intrinsic.width}
+							height={intrinsic.height}
 							loading="lazy"
 							draggable={false}
 							onDoubleClick={
@@ -310,6 +331,7 @@ export function ImageElementStatic(
 	const caption = captionNode ? NodeApi.string(captionNode) : "";
 	const width =
 		typeof element.width === "number" ? `${element.width}px` : "100%";
+	const intrinsic = readImageIntrinsicSize(element);
 
 	if (!src) {
 		return <SlateElement {...props} as="div" className={props.className} />;
@@ -325,6 +347,8 @@ export function ImageElementStatic(
 				<img
 					src={src}
 					alt={alt}
+					width={intrinsic.width}
+					height={intrinsic.height}
 					loading="lazy"
 					className="block h-auto w-full max-w-full border border-app-border bg-app-panel-subtle object-contain"
 				/>

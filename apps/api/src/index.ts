@@ -18,11 +18,13 @@ import { channelRoutes } from "./routes/channels";
 import { commentRoutes } from "./routes/comments";
 import { conversationRoutes } from "./routes/conversations";
 import { fileRoutes } from "./routes/files";
+import { gifRoutes } from "./routes/gifs";
 import { healthRoutes } from "./routes/health";
 import { publicInvitationRoutes } from "./routes/invitations";
 import { linkPreviewRoutes } from "./routes/link-previews";
 import { memberRoutes } from "./routes/members";
 import { mentionRoutes } from "./routes/mentions";
+import { messageReactionRoutes } from "./routes/message-reactions";
 import { milestoneRoutes } from "./routes/milestones";
 import { notificationRoutes } from "./routes/notifications";
 import { organizationRoutes } from "./routes/organization";
@@ -80,6 +82,8 @@ async function buildApp() {
 		.use(commentRoutes)
 		// Direct conversations and their messages (tenant scoped).
 		.use(conversationRoutes)
+		.use(messageReactionRoutes)
+		.use(gifRoutes)
 		.use(channelRoutes)
 		// Client change requests on a milestone (tenant scoped).
 		.use(changeRequestRoutes)
@@ -141,6 +145,7 @@ export type {
 	ConversationActivity,
 	ConversationMemberChangedPayload,
 	ConversationMessageRealtimePayload,
+	ConversationReactionPayload,
 	ConversationReadPayload,
 	ConversationTypingPayload,
 	ConversationUpdatedPayload,

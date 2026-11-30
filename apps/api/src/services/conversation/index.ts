@@ -57,6 +57,10 @@ export {
 	type ProjectConversationUnread,
 	projectConversationId,
 } from "./project";
+export {
+	addConversationMessageReaction,
+	removeConversationMessageReaction,
+} from "./reactions";
 export { markConversationRead, markThreadRead } from "./read";
 export { searchConversationMessages } from "./search";
 export type {
@@ -72,6 +76,9 @@ export type {
 	ConversationMessageResult,
 	ConversationMessageRow,
 	ConversationParticipantView,
+	ConversationReactionResult,
+	ConversationReactionSummary,
+	ConversationReactionUser,
 	ConversationReadResult,
 	ConversationRootMessage,
 	ConversationScope,

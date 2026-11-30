@@ -84,6 +84,28 @@ export type ConversationMessageAuthor = {
 	isMember: boolean;
 } | null;
 
+/** One person who reacted, as the chip tooltip names them. */
+export type ConversationReactionUser = {
+	id: string;
+	name: string;
+};
+
+/**
+ * One emoji reaction summary on a message.
+ *
+ * Why aggregated instead of one row per person: the chip needs a count and the
+ * viewer's own state, not a list of every reactor. The names are capped by the
+ * service so a popular message in a large channel cannot inflate the payload.
+ */
+export type ConversationReactionSummary = {
+	emoji: string;
+	count: number;
+	/** True when the viewer is one of the people who reacted. */
+	reactedByMe: boolean;
+	/** The first few reactor names, for the hover card. */
+	users: ConversationReactionUser[];
+};
+
 /** One message on the wire. */
 export type ConversationMessageRow = {
 	id: string;
@@ -93,6 +115,8 @@ export type ConversationMessageRow = {
 	/** Empty for a deleted message: the content is gone, the row is not. */
 	body: unknown[];
 	author: ConversationMessageAuthor;
+	/** Aggregated emoji reactions, ordered by when each emoji first appeared. */
+	reactions: ConversationReactionSummary[];
 	createdAt: string;
 	updatedAt: string;
 	editedAt: string | null;
@@ -166,6 +190,19 @@ export type ConversationMessageResult = {
 		lastMessageAuthorId: string | null;
 		lastMessagePreview: string;
 	};
+};
+
+/** The canonical reaction list after one add or remove. */
+export type ConversationReactionResult = {
+	messageId: string;
+	/** The thread root this message belongs to. Null when it is a root. */
+	rootMessageId: string | null;
+	/** True when the request added the reaction, false when it removed it. */
+	added: boolean;
+	/** The complete reaction list for the message, so the client can reconcile. */
+	reactions: ConversationReactionSummary[];
+	/** Every participant, so the route can publish to each side. */
+	participantIds: string[];
 };
 
 /** The read cursor move result. */

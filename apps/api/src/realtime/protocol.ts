@@ -87,6 +87,7 @@ export type RealtimeEventType =
 	| "conversation.message.created"
 	| "conversation.message.updated"
 	| "conversation.message.deleted"
+	| "conversation.message.reaction"
 	| "conversation.read"
 	| "conversation.updated"
 	| "conversation.member.changed"

@@ -26,6 +26,7 @@ import {
 	requireConversation,
 	toMessageRow,
 } from "./access";
+import { loadMessageReactions } from "./reactions";
 import type { ConversationMessageRow } from "./types";
 
 /** What the list shows when the newest message was deleted. */
@@ -142,9 +143,15 @@ export async function editConversationMessage(
 			}
 
 			const people = await loadPeople(tenant.organizationId, [tenant.userId]);
+			const reactions = await loadMessageReactions(
+				tx,
+				tenant,
+				conversationId,
+				messageId,
+			);
 
 			return {
-				message: toMessageRow(updated, people, tenant.userId),
+				message: toMessageRow(updated, people, tenant.userId, reactions),
 				participantIds: access.participants.map(
 					(participant) => participant.userId,
 				),
