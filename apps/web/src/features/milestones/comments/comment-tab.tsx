@@ -12,26 +12,32 @@
  * in `use-comment-timeline`. This file is the layout and the two interactions
  * that need both halves: opening a thread and returning focus when it closes.
  *
- * A thread panel is a sibling of the timeline when the pane is wide, and covers
- * it when the pane is narrow. The covered timeline is inert, so the keyboard
- * cannot reach content the reader cannot see.
+ * A thread panel is a resizable sibling of the timeline when the pane is wide,
+ * and covers it when the pane is narrow. The split is remembered per browser,
+ * and the panel has both a minimum and a maximum. The covered timeline is inert,
+ * so the keyboard cannot reach content the reader cannot see.
  *
  * Used by: detail/fixed-tabs.tsx.
  */
 
 import { Button } from "@org/ui/components/button";
-import { Input } from "@org/ui/components/input";
+import {
+	ResizableHandle,
+	ResizablePanel,
+	ResizablePanelGroup,
+	useDefaultLayout,
+} from "@org/ui/components/resizable";
 import { ScrollArea } from "@org/ui/components/scroll-area";
 import { cn } from "cn";
-import { ArrowDownIcon, RefreshCwIcon, SearchIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { useClockTick } from "#/hooks/use-clock-tick";
 import { useElementWidth } from "#/hooks/use-element-width";
-import { formatDateTime } from "#/lib/date";
 import type { Comment } from "./api";
 import { CommentComposer } from "./comment-composer";
 import { CommentDeleteDialog } from "./comment-delete-dialog";
+import { CommentSearch } from "./comment-search";
 import { CommentSkeleton } from "./comment-skeleton";
 import { CommentThreadPanel } from "./comment-thread-panel";
 import { CommentTimeline } from "./comment-timeline";
@@ -80,6 +86,16 @@ export function CommentTab({
 	const isWide = paneWidth >= THREAD_PANEL_MIN_PANE_PX;
 	// A covered timeline is not being read, so it must not move the cursor.
 	const covered = !isWide && Boolean(activeThreadId);
+
+	/*
+	 * The side by side split is remembered per browser, like the milestone
+	 * split. The panel keeps a minimum so the composer stays usable and a
+	 * maximum so it can never squeeze the timeline away.
+	 */
+	const threadLayout = useDefaultLayout({
+		id: "handoff-comments-thread-split-v1",
+		panelIds: ["comments", "thread"],
+	});
 
 	const {
 		query,
@@ -246,6 +262,113 @@ export function CommentTab({
 		);
 	}
 
+	const timelineColumn = (
+		<div
+			className={cn(
+				"flex h-full min-h-0 w-full min-w-0 flex-1 flex-col",
+				!isWide && activeThreadId && "invisible",
+			)}
+			inert={!isWide && Boolean(activeThreadId)}
+		>
+			<CommentSearch
+				open={searchOpen}
+				onOpenChange={setSearchOpen}
+				value={search}
+				onValueChange={setSearch}
+				results={searchResults.data?.results ?? []}
+				isPending={searchResults.isPending}
+				isError={searchResults.isError}
+				total={query.data?.pages[0]?.total ?? 0}
+				onSelect={handleSearchSelect}
+			/>
+
+			<div className="relative min-h-0 flex-1">
+				<ScrollArea ref={scrollRef} className="h-full" onScroll={handleScroll}>
+					<div className="flex flex-col gap-4 p-4">
+						{query.hasNextPage && (
+							<div className="flex justify-center">
+								<Button
+									variant="outline"
+									size="xs"
+									loading={query.isFetchingNextPage}
+									onPress={loadEarlier}
+								>
+									Load earlier comments
+								</Button>
+							</div>
+						)}
+
+						{renderContent()}
+					</div>
+				</ScrollArea>
+
+				{/*
+				 * A remote row arrived while the reader was further up. The pill is
+				 * the polite alternative to yanking the view.
+				 */}
+				{remoteTotal > 0 && (
+					<div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+						<Button
+							variant="surface"
+							size="xs"
+							className="pointer-events-auto"
+							onPress={scrollToLatest}
+						>
+							<ArrowDownIcon aria-hidden />
+							{remoteLabel}
+						</Button>
+					</div>
+				)}
+			</div>
+
+			{archived ? (
+				<p className="border-t border-app-border p-4 text-xs text-app-text-muted">
+					This project is archived, so the discussion is read only. Restore the
+					project to reply.
+				</p>
+			) : canComment ? (
+				<div className="border-t border-app-border p-3">
+					{typingName && (
+						<p className="pb-2 text-xs text-app-text-muted">
+							{typingName} is typing...
+						</p>
+					)}
+					<CommentComposer
+						orgSlug={orgSlug}
+						organizationId={organizationId}
+						projectId={projectId}
+						milestoneId={milestoneId}
+						draftId={`${milestoneId}:root`}
+						onPosted={handlePosted}
+					/>
+				</div>
+			) : (
+				<p className="border-t border-app-border p-4 text-xs text-app-text-muted">
+					You can read this discussion but not take part in it.
+				</p>
+			)}
+		</div>
+	);
+
+	const threadPanel = activeThreadId ? (
+		<CommentThreadPanel
+			key={activeThreadId}
+			orgSlug={orgSlug}
+			organizationId={organizationId}
+			projectId={projectId}
+			milestoneId={milestoneId}
+			viewerId={viewerId}
+			rootId={activeThreadId}
+			canComment={canComment}
+			archived={archived}
+			active={active}
+			jumpMessageId={threadJumpId}
+			autoFocus={focusOnOpen}
+			focusToken={replyFocusToken}
+			onClose={handleCloseThread}
+		/>
+	) : null;
+
 	return (
 		<MentionProvider value={{ orgSlug, projectId }}>
 			<div className="flex min-h-0 flex-1 flex-col">
@@ -258,208 +381,38 @@ export function CommentTab({
 					ref={paneRef}
 					className="relative flex min-h-0 flex-1 overflow-hidden"
 				>
-					<div
-						className={cn(
-							"flex min-w-0 flex-1 flex-col",
-							!isWide && activeThreadId && "invisible",
-						)}
-						inert={!isWide && Boolean(activeThreadId)}
-					>
-						<div className="flex items-center gap-2 border-b border-app-border px-3 py-1.5">
-							{searchOpen ? (
-								<>
-									<div className="relative flex-1">
-										<SearchIcon
-											aria-hidden
-											className="pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-y-1/2 text-app-text-muted"
-										/>
-										<Input
-											type="search"
-											value={search}
-											onChange={(event) => setSearch(event.target.value)}
-											placeholder="Search this discussion"
-											aria-label="Search this discussion"
-											className="h-8 pl-6"
-											autoFocus
-										/>
-										{search.length > 0 && (
-											<Button
-												variant="ghost"
-												size="icon-xs"
-												className="absolute top-1/2 right-0 -translate-y-1/2"
-												aria-label="Clear search"
-												onPress={() => setSearch("")}
-											>
-												<XIcon aria-hidden />
-											</Button>
-										)}
-									</div>
-									<Button
-										variant="ghost"
-										size="icon-xs"
-										aria-label="Close search"
-										onPress={() => {
-											setSearchOpen(false);
-											setSearch("");
-										}}
-									>
-										<XIcon aria-hidden />
-									</Button>
-								</>
-							) : (
-								<>
-									<span className="text-xs text-app-text-muted">
-										{query.data?.pages[0]?.total ?? 0} comments
-									</span>
-									<Button
-										className="ml-auto"
-										variant="ghost"
-										size="icon-xs"
-										aria-label="Search this discussion"
-										onPress={() => setSearchOpen(true)}
-									>
-										<SearchIcon aria-hidden />
-									</Button>
-								</>
-							)}
-						</div>
-
-						{searchOpen && search.trim().length >= 2 && (
-							<div className="max-h-48 overflow-y-auto border-b border-app-border">
-								{searchResults.isPending ? (
-									<p className="p-3 text-xs text-app-text-muted">
-										Searching...
-									</p>
-								) : searchResults.isError ? (
-									<p role="alert" className="p-3 text-xs text-danger">
-										Could not search the discussion.
-									</p>
-								) : (searchResults.data?.results.length ?? 0) === 0 ? (
-									<p className="p-3 text-xs text-app-text-muted">
-										No comments match that search.
-									</p>
-								) : (
-									searchResults.data?.results.map((result) => (
-										<button
-											key={result.id}
-											type="button"
-											className="block w-full border-b border-app-border px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-app-panel-subtle focus-visible:bg-app-selected focus-visible:outline-none"
-											onClick={() => handleSearchSelect(result)}
-										>
-											<span className="flex items-baseline gap-2">
-												<span className="text-xs font-medium text-app-text">
-													{result.authorName}
-												</span>
-												<span className="text-[0.65rem] text-app-text-muted">
-													{formatDateTime(result.createdAt)}
-												</span>
-											</span>
-											<span className="mt-0.5 block truncate text-xs text-app-text-muted">
-												{result.snippet}
-											</span>
-										</button>
-									))
-								)}
-							</div>
-						)}
-
-						<div className="relative min-h-0 flex-1">
-							<ScrollArea
-								ref={scrollRef}
-								className="h-full"
-								onScroll={handleScroll}
-							>
-								<div className="flex flex-col gap-4 p-4">
-									{query.hasNextPage && (
-										<div className="flex justify-center">
-											<Button
-												variant="outline"
-												size="xs"
-												loading={query.isFetchingNextPage}
-												onPress={loadEarlier}
-											>
-												Load earlier comments
-											</Button>
-										</div>
-									)}
-
-									{renderContent()}
-								</div>
-							</ScrollArea>
-
-							{/*
-							 * A remote row arrived while the reader was further up. The
-							 * pill is the polite alternative to yanking the view.
-							 */}
-							{remoteTotal > 0 && (
-								<div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-									<Button
-										variant="surface"
-										size="xs"
-										className="pointer-events-auto"
-										onPress={scrollToLatest}
-									>
-										<ArrowDownIcon aria-hidden />
-										{remoteLabel}
-									</Button>
-								</div>
-							)}
-						</div>
-
-						{archived ? (
-							<p className="border-t border-app-border p-4 text-xs text-app-text-muted">
-								This project is archived, so the discussion is read only.
-								Restore the project to reply.
-							</p>
-						) : canComment ? (
-							<div className="border-t border-app-border p-3">
-								{typingName && (
-									<p className="pb-2 text-xs text-app-text-muted">
-										{typingName} is typing...
-									</p>
-								)}
-								<CommentComposer
-									orgSlug={orgSlug}
-									organizationId={organizationId}
-									projectId={projectId}
-									milestoneId={milestoneId}
-									draftId={`${milestoneId}:root`}
-									onPosted={handlePosted}
-								/>
-							</div>
-						) : (
-							<p className="border-t border-app-border p-4 text-xs text-app-text-muted">
-								You can read this discussion but not take part in it.
-							</p>
-						)}
-					</div>
-
-					{activeThreadId && (
-						<div
-							className={cn(
-								"bg-app-panel",
-								isWide
-									? "w-80 shrink-0 border-l border-app-border"
-									: "absolute inset-0 z-20",
-							)}
+					{isWide && activeThreadId ? (
+						<ResizablePanelGroup
+							orientation="horizontal"
+							defaultLayout={threadLayout.defaultLayout}
+							onLayoutChanged={threadLayout.onLayoutChanged}
+							className="min-h-0"
 						>
-							<CommentThreadPanel
-								key={activeThreadId}
-								orgSlug={orgSlug}
-								organizationId={organizationId}
-								projectId={projectId}
-								milestoneId={milestoneId}
-								viewerId={viewerId}
-								rootId={activeThreadId}
-								canComment={canComment}
-								archived={archived}
-								active={active}
-								jumpMessageId={threadJumpId}
-								autoFocus={focusOnOpen}
-								focusToken={replyFocusToken}
-								onClose={handleCloseThread}
-							/>
-						</div>
+							<ResizablePanel id="comments" minSize="42%">
+								{timelineColumn}
+							</ResizablePanel>
+
+							<ResizableHandle withHandle />
+
+							<ResizablePanel
+								id="thread"
+								defaultSize="360px"
+								minSize="250px"
+								maxSize="55%"
+							>
+								{threadPanel}
+							</ResizablePanel>
+						</ResizablePanelGroup>
+					) : (
+						<>
+							{timelineColumn}
+
+							{activeThreadId && (
+								<div className="absolute inset-0 z-20 bg-app-panel">
+									{threadPanel}
+								</div>
+							)}
+						</>
 					)}
 				</div>
 
