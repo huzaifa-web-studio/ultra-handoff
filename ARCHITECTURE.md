@@ -380,9 +380,12 @@ time, body, and a reply count chip.
 
 Replies open in a thread panel instead of expanding inline:
 
-- The panel is a sibling of the timeline when the Comments tab is wide enough
-  (640px of pane width) and covers the timeline below that. A covered timeline
-  is `inert`, so the keyboard cannot reach content the reader cannot see.
+- The panel is a resizable sibling of the timeline when the Comments tab is
+  wide enough (640px of pane width) and covers the timeline below that. The
+  split is remembered per browser, the timeline keeps at least 42%, and the
+  panel keeps between 250px and 55% so neither side can be squeezed away. A
+  covered timeline is `inert`, so the keyboard cannot reach content the reader
+  cannot see.
 - The panel reads the complete thread by id, so a deep link or a search hit for
   a root that is not on the loaded page still opens.
 - The panel owns its composer and its draft. A half written reply survives
@@ -395,13 +398,21 @@ The URL contract is one search value: `?milestone=<id>&milestoneTab=comment:<roo
 Notification links already write it. The value means "Comments tab, with that
 thread panel open", not a tab of its own, so it resolves to Comments and is not
 rendered in the tab strip. Closing the panel writes `milestoneTab=comments`.
-Changing or closing the milestone clears a `comment:` value so a thread from the
-previous milestone is never requested.
+Switching milestones uses the target milestone's own remembered tab, so a
+thread from the previous milestone is never requested.
 
 The milestone list has no automatic first selection. `?milestone=` present means
 the detail pane is open; absent means the list takes the full width, which is
 the state the X in the detail header returns to. On a wide screen, selecting and
 closing use `replace` so browsing rows does not flood history.
+
+A per project memory in local storage makes the tab resumable. It stores the
+milestone to reopen and the last tab of every milestone that was visited. On a
+desktop entry with no selection, the remembered milestone is reopened on its
+remembered tab. Closing the detail clears only the reopen marker, so the next
+visit starts on the full width list, while opening that milestone again resumes
+its tab. A 404 for a remembered milestone closes the pane instead of leaving a
+dead card.
 
 ## Authentication Flow (Planned)
 

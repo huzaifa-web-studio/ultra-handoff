@@ -44,6 +44,7 @@ import {
 	type MilestoneSort,
 	type MilestoneStatusFilter,
 } from "./schema";
+import { forgetMilestone } from "./selection-memory";
 import type { MilestoneTabKey } from "./tabs";
 
 /** Selection setters supplied by the route, which owns the URL. */
@@ -105,6 +106,8 @@ export function MilestonePage({
 		orgSlug,
 		projectId,
 		onDeleted: (milestoneId) => {
+			forgetMilestone(orgSlug, projectSlug, milestoneId);
+
 			if (milestoneId === selectedId) onSelect(null, { replace: isDesktop });
 		},
 	});
@@ -154,6 +157,8 @@ export function MilestonePage({
 	}
 
 	function handleDeleted() {
+		if (selectedId) forgetMilestone(orgSlug, projectSlug, selectedId);
+
 		onSelect(null, { replace: isDesktop });
 	}
 

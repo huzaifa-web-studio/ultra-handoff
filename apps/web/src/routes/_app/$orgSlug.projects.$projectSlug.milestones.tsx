@@ -1,12 +1,17 @@
 /**
  * Project milestones route.
  *
- * Why this file stays thin: it owns the URL contract (`?milestone=`) and
- * nothing else. All behaviour lives in features/milestones/milestone-page.tsx.
+ * Why this file stays thin: it owns the URL contract (`?milestone=` and
+ * `?milestoneTab=`) and the small memory that lets the reader resume. All
+ * rendering behaviour lives in features/milestones/milestone-page.tsx.
  *
  * The selected milestone is a search parameter rather than a path segment so
  * the list stays mounted while the detail changes. That keeps filter state,
  * scroll position and the mobile sheet's back button behaviour intact.
+ *
+ * The memory is per project and per milestone: leaving the tab and coming back
+ * reopens the milestone the reader was on, on the tab they left it on. Closing
+ * the detail clears the reopen marker but keeps each milestone's last tab.
  *
  * Used by: the project workspace layout.
  */
@@ -18,12 +23,17 @@ import {
 	type MilestoneSelectionHandler,
 } from "#/features/milestones/milestone-page";
 import {
-	isCommentTabKey,
+	forgetOpenMilestone,
+	milestoneTabFor,
+} from "#/features/milestones/selection-memory";
+import {
 	type MilestoneTabKey,
 	type MilestoneTabSearch,
 	parseMilestoneTabSearch,
 	toMilestoneTabSearchValue,
 } from "#/features/milestones/tabs";
+import { useMilestoneSelectionMemory } from "#/features/milestones/use-selection-memory";
+import { useMediaQuery } from "#/hooks/use-media-query";
 
 /** The tab values the URL contract accepts. Anything else is dropped. */
 type MilestoneSearch = {
@@ -58,6 +68,7 @@ function MilestonesRoute() {
 	const { orgSlug, projectSlug } = Route.useParams();
 	const { milestone, milestoneTab } = Route.useSearch();
 	const navigate = useNavigate();
+	const isDesktop = useMediaQuery("(min-width: 1024px)");
 
 	/**
 	 * Write the selection into the URL.
@@ -66,34 +77,37 @@ function MilestonesRoute() {
 	 * navigating, so the back button is not flooded with one entry per row. On a
 	 * narrow screen the selection opens a sheet, so it pushes and the back
 	 * button closes it.
+	 *
+	 * The tab is taken from the target milestone's own memory, so switching
+	 * milestones does not carry the previous milestone's Comments or Scope tab
+	 * across. Closing clears both values and the reopen marker.
 	 */
 	const setMilestone = useCallback<MilestoneSelectionHandler>(
 		(id, options) => {
+			/*
+			 * Closing is an explicit action, so the reopen marker is cleared
+			 * here rather than inside the search updater, which must stay pure.
+			 */
+			if (id === null) forgetOpenMilestone(orgSlug, projectSlug);
+
+			const tab = id
+				? (milestoneTabFor(orgSlug, projectSlug, id) ?? "overview")
+				: null;
+
 			void navigate({
 				to: "/$orgSlug/projects/$projectSlug/milestones",
 				params: { orgSlug, projectSlug },
-				search: (previous) => {
-					/*
-					 * A focused thread belongs to one milestone. Closing the detail
-					 * or moving to another milestone must not leave a stale
-					 * `comment:` value that would request a thread from the
-					 * previous milestone.
-					 */
-					const clearsThread =
-						(id === null || id !== milestone) &&
-						previous.milestoneTab !== undefined &&
-						isCommentTabKey(previous.milestoneTab);
-
-					return {
-						...previous,
-						milestone: id ?? undefined,
-						...(clearsThread ? { milestoneTab: undefined } : {}),
-					};
-				},
+				search: (previous) => ({
+					...previous,
+					milestone: id ?? undefined,
+					milestoneTab: tab
+						? (toMilestoneTabSearchValue(tab) ?? undefined)
+						: undefined,
+				}),
 				replace: options?.replace ?? false,
 			});
 		},
-		[milestone, navigate, orgSlug, projectSlug],
+		[navigate, orgSlug, projectSlug],
 	);
 
 	/**
@@ -101,7 +115,8 @@ function MilestonesRoute() {
 	 *
 	 * `replace` is deliberate: changing tabs is not navigation, so the back
 	 * button should still close the detail or leave the page. Keeping the tab in
-	 * the URL means it survives a milestone switch, a refresh and a deep link.
+	 * the URL means it survives a refresh and a deep link, and the memory effect
+	 * below stores it for the next visit.
 	 */
 	const setMilestoneTab = useCallback(
 		(tab: MilestoneTabKey) => {
@@ -117,6 +132,36 @@ function MilestonesRoute() {
 		},
 		[navigate, orgSlug, projectSlug],
 	);
+
+	/**
+	 * Reopen the remembered milestone on its remembered tab.
+	 *
+	 * Why one navigation: writing the milestone and the tab separately would
+	 * render the detail twice, once on the wrong tab.
+	 */
+	const restoreSelection = useCallback(
+		(selection: { milestoneId: string; tab: MilestoneTabKey }) => {
+			void navigate({
+				to: "/$orgSlug/projects/$projectSlug/milestones",
+				params: { orgSlug, projectSlug },
+				search: {
+					milestone: selection.milestoneId,
+					milestoneTab: toMilestoneTabSearchValue(selection.tab) ?? undefined,
+				},
+				replace: true,
+			});
+		},
+		[navigate, orgSlug, projectSlug],
+	);
+
+	useMilestoneSelectionMemory({
+		orgSlug,
+		projectSlug,
+		selectedId: milestone ?? null,
+		selectedTab: milestoneTab ?? "overview",
+		isDesktop,
+		onRestore: restoreSelection,
+	});
 
 	return (
 		<MilestonePage

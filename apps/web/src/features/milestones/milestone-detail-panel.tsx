@@ -16,6 +16,8 @@
 
 import { Button } from "@org/ui/components/button";
 import { RefreshCwIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { ApiRequestError } from "#/lib/api";
 import { MilestoneDetailContent } from "./detail/content";
 import { useMilestoneDetail } from "./hooks";
 import type { AssignableMember } from "./milestone-assignee-field";
@@ -47,6 +49,25 @@ export function MilestoneDetailPanel({
 	onDeleted: () => void;
 }) {
 	const query = useMilestoneDetail(orgSlug, projectId, milestoneId);
+
+	/*
+	 * A remembered milestone can have been deleted since the last visit. A 404
+	 * is an answer, not a transient failure, so the pane closes and the list
+	 * takes the full width instead of leaving a dead card with a retry.
+	 */
+	const closedRef = useRef(false);
+
+	useEffect(() => {
+		if (closedRef.current) return;
+		if (
+			query.error instanceof ApiRequestError &&
+			query.error.status === 404 &&
+			onClose
+		) {
+			closedRef.current = true;
+			onClose();
+		}
+	}, [query.error, onClose]);
 
 	if (!milestoneId) {
 		return (
