@@ -31,6 +31,7 @@ import { ScrollArea } from "@org/ui/components/scroll-area";
 import { cn } from "cn";
 import { ArrowDownIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { HoverCardSuppressor } from "#/components/member-hover-card";
 import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { useClockTick } from "#/hooks/use-clock-tick";
 import { useElementWidth } from "#/hooks/use-element-width";
@@ -350,6 +351,16 @@ export function CommentTab({
 		</div>
 	);
 
+	/*
+	 * The covered timeline is inert, so member previews are suppressed there.
+	 * Otherwise React Aria warns about focusable triggers that cannot be focused.
+	 */
+	const timelineContent = covered ? (
+		<HoverCardSuppressor>{timelineColumn}</HoverCardSuppressor>
+	) : (
+		timelineColumn
+	);
+
 	const threadPanel = activeThreadId ? (
 		<CommentThreadPanel
 			key={activeThreadId}
@@ -389,7 +400,7 @@ export function CommentTab({
 							className="min-h-0"
 						>
 							<ResizablePanel id="comments" minSize="42%">
-								{timelineColumn}
+								{timelineContent}
 							</ResizablePanel>
 
 							<ResizableHandle withHandle />
@@ -405,7 +416,7 @@ export function CommentTab({
 						</ResizablePanelGroup>
 					) : (
 						<>
-							{timelineColumn}
+							{timelineContent}
 
 							{activeThreadId && (
 								<div className="absolute inset-0 z-20 bg-app-panel">

@@ -49,6 +49,7 @@ export function CommentComposer({
 	focusToken = 0,
 	onDone,
 	onPosted,
+	onEscape,
 }: {
 	orgSlug: string;
 	organizationId: string;
@@ -69,6 +70,11 @@ export function CommentComposer({
 	onDone?: () => void;
 	/** Lets the tab scroll to the new comment and announce it. */
 	onPosted?: () => void;
+	/**
+	 * Dismisses the surface around the composer when Escape is pressed.
+	 * The thread panel passes this so Escape closes the panel from the editor.
+	 */
+	onEscape?: () => void;
 }) {
 	const create = useCreateComment(orgSlug, projectId, milestoneId);
 	const notifyTyping = useMilestoneTypingSender(
@@ -198,6 +204,7 @@ export function CommentComposer({
 					}}
 					onSubmit={() => void submit()}
 					onCancel={onDone}
+					onEscape={onEscape}
 					autoFocus={autoFocus || focusAfterPost}
 					focusToken={focusToken}
 					readOnly={create.isPending}

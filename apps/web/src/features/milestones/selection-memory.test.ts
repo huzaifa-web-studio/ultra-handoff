@@ -14,8 +14,8 @@ import {
 	forgetOpenMilestone,
 	milestoneTabFor,
 	readMilestoneMemory,
-	rememberMilestoneTab,
 	rememberOpenMilestone,
+	resolveSelectedTab,
 } from "./selection-memory";
 
 /** A tiny localStorage replacement for the test process. */
@@ -77,14 +77,33 @@ describe("milestone selection memory", () => {
 		expect(memory.tabs["m-1"]).toBe("comment:root-1");
 	});
 
-	it("updates a tab without changing the reopen marker", () => {
+	it("updates the tab of the open milestone", () => {
 		rememberOpenMilestone("acme", "website", "m-1", "comments");
-		rememberMilestoneTab("acme", "website", "m-1", "overview");
+		rememberOpenMilestone("acme", "website", "m-1", "overview");
 
 		const memory = readMilestoneMemory("acme", "website");
 
 		expect(memory.lastMilestoneId).toBe("m-1");
 		expect(memory.tabs["m-1"]).toBe("overview");
+	});
+
+	it("uses the explicit URL tab over the remembered one", () => {
+		rememberOpenMilestone("acme", "website", "m-1", "comments");
+
+		expect(resolveSelectedTab("acme", "website", "m-1", "scope")).toBe("scope");
+	});
+
+	it("falls back to the remembered tab when the link omits one", () => {
+		rememberOpenMilestone("acme", "website", "m-1", "comment:root-1");
+
+		expect(resolveSelectedTab("acme", "website", "m-1", null)).toBe(
+			"comment:root-1",
+		);
+	});
+
+	it("defaults to Overview when the milestone has no memory", () => {
+		expect(resolveSelectedTab("acme", "website", "m-9", null)).toBe("overview");
+		expect(resolveSelectedTab("acme", "website", null, null)).toBe("overview");
 	});
 
 	it("drops every trace of a deleted milestone", () => {

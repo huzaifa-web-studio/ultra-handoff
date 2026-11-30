@@ -30,6 +30,7 @@ import { Sheet } from "@org/ui/components/sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { HoverCardSuppressor } from "#/components/member-hover-card";
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -263,8 +264,20 @@ export function MilestonePage({
 				</div>
 			)}
 
-			{/* Narrow screens: the list fills the screen. */}
-			{!isDesktop && <div className="flex min-h-0 flex-1 flex-col">{list}</div>}
+			{/*
+			 * Narrow screens: the list fills the screen. While the detail sheet
+			 * covers it, the list is inert, so member previews are suppressed to
+			 * keep the covered rows out of the focus and warning path.
+			 */}
+			{!isDesktop && (
+				<div className="flex min-h-0 flex-1 flex-col">
+					{selectedId ? (
+						<HoverCardSuppressor>{list}</HoverCardSuppressor>
+					) : (
+						list
+					)}
+				</div>
+			)}
 
 			{/*
 			 * Narrow screens: the detail slides in from the right, the same side
@@ -279,6 +292,7 @@ export function MilestonePage({
 					side="right"
 					size="full"
 					showCloseButton={false}
+					aria-label="Milestone details"
 					className="bg-app-panel"
 				>
 					{selectedId && (

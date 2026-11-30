@@ -31,8 +31,10 @@ import { cn } from "cn";
 import { CalendarIcon, MapPinIcon } from "lucide-react";
 import {
 	type ComponentProps,
+	createContext,
 	type ReactNode,
 	useCallback,
+	useContext,
 	useEffect,
 	useState,
 } from "react";
@@ -54,6 +56,24 @@ type MemberAvatarProps = {
 	shape?: "circle" | "square";
 	className?: string;
 };
+
+/**
+ * True inside a subtree that is covered or inert.
+ *
+ * Why: React Aria's `Focusable` warns when its child cannot be focused, and a
+ * covered surface is exactly that. The preview has no value behind a sheet or
+ * an overlay panel, so the trigger renders without the card while suppressed.
+ */
+const HoverCardSuppressedContext = createContext(false);
+
+/** Disable member previews for a subtree that the reader cannot interact with. */
+export function HoverCardSuppressor({ children }: { children: ReactNode }) {
+	return (
+		<HoverCardSuppressedContext.Provider value={true}>
+			{children}
+		</HoverCardSuppressedContext.Provider>
+	);
+}
 
 /** How long the pointer must rest before the card opens. */
 const OPEN_DELAY_MS = 400;
@@ -181,6 +201,12 @@ export function MemberProfileHover({
 	onMissing?: () => void;
 	children: ComponentProps<typeof Focusable>["children"];
 }) {
+	const suppressed = useContext(HoverCardSuppressedContext);
+
+	// A covered surface cannot be focused, so a preview there would only
+	// produce a dev warning and an unreachable popover.
+	if (suppressed) return <>{children}</>;
+
 	return (
 		<HoverCardTrigger delay={OPEN_DELAY_MS} closeDelay={CLOSE_DELAY_MS}>
 			<Focusable>{children}</Focusable>

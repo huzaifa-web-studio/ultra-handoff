@@ -171,6 +171,7 @@ export function MilestoneListPanel({
 						/>
 						<Input
 							type="search"
+							name="milestone-search"
 							value={filters.search}
 							onChange={(event) =>
 								onFiltersChange({ search: event.target.value })
@@ -191,6 +192,7 @@ export function MilestoneListPanel({
 
 				<div className="flex flex-wrap items-center gap-2">
 					<Select
+						name="milestone-status-filter"
 						aria-label="Filter by status"
 						selectedKey={filters.status}
 						onSelectionChange={(key) => {
@@ -245,6 +247,7 @@ export function MilestoneListPanel({
 					</Select>
 
 					<Select
+						name="milestone-sort"
 						aria-label="Sort milestones"
 						selectedKey={filters.sort}
 						onSelectionChange={(key) => {

@@ -82,6 +82,7 @@ export function MilestoneStatusSelect({
 
 	return (
 		<Select
+			name="milestone-status"
 			aria-label={
 				variant === "badge"
 					? `Status: ${label}. Change status`

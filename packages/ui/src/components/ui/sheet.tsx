@@ -83,6 +83,8 @@ function Sheet({
 	side = "right",
 	size = "default",
 	showCloseButton = true,
+	"aria-label": ariaLabel,
+	"aria-labelledby": ariaLabelledBy,
 	...props
 }: Omit<ModalOverlayPrimitiveProps, "className" | "children"> &
 	Pick<React.ComponentProps<typeof ModalPrimitive>, "isDismissable"> & {
@@ -91,6 +93,12 @@ function Sheet({
 		side?: "top" | "right" | "bottom" | "left";
 		size?: SheetSize;
 		showCloseButton?: boolean;
+		/**
+		 * The accessible name of the sheet dialog. A sheet that does not render a
+		 * `SheetTitle` must pass one of these, otherwise the dialog is unnamed.
+		 */
+		"aria-label"?: string;
+		"aria-labelledby"?: string;
 	}) {
 	return (
 		<SheetOverlay {...props}>
@@ -105,6 +113,8 @@ function Sheet({
 			>
 				<SheetPrimitive
 					data-slot="sheet"
+					aria-label={ariaLabel}
+					aria-labelledby={ariaLabelledBy}
 					className="[display:inherit] h-full max-h-[inherit] [flex-direction:inherit] [gap:inherit] outline-none"
 				>
 					{children}

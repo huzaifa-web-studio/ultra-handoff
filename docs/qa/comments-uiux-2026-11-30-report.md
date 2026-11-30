@@ -3,23 +3,24 @@
 Date: 30 Nov 2026
 Branch: `feature/comments-uiux`
 Commit tested: `2f161cb feat: remember the open milestone and tab per project`
+Follow-up tested: working tree on top of `e191d2c docs: add the milestone comments UI UX QA report`
 Environment: local dev stack, web on `localhost:3000`, API on `localhost:3001`,
 Chrome DevTools MCP, owner session and an isolated client session
 Viewports: 1440x900 and 600x800
 
 ## Verdict
 
-Release ready for the tested flows. No blocking defect was found.
+Release ready. Every finding from the initial pass is fixed and retested.
 
 The comment surface now behaves like Messages: replies open in a resizable side
 panel, comment rows are message style, and activity rows stay centered. The
 milestone list returns to full width when the detail closes, and the per project
 memory reopens the last milestone on its last tab.
 
-Two minor UX and copy issues were found (QA-CMT-001 and QA-CMT-002). Neither
-blocks the feature. The remaining findings are pre-existing accessibility
-warnings in shared primitives and two product decisions worth confirming. No
-product code was changed in this pass. This is a report only.
+The initial pass found two minor UX and copy issues, one hygiene issue, two
+product decisions and three pre-existing accessibility warnings. The follow-up
+section below records the fix for each one and the retest result. No open defect
+remains.
 
 ## Scope
 
@@ -177,6 +178,45 @@ The bogus comment deep link test intentionally requested a missing thread. The
 404 is the expected answer and the panel closed correctly. No other network
 failure was recorded.
 
+## Follow-up pass: fixes and retest
+
+A follow-up pass fixed every finding above and retested the feature on the same
+QA project and both viewports. The initial findings are kept as the record of
+the first pass; this section is the current state.
+
+### Fixes
+
+| ID | Status | Change |
+|---|---|---|
+| QA-CMT-001 | Fixed | Escape from the thread composer now closes the panel. `CommentEditor` gained an `onEscape` hook that the thread panel uses. The mention picker still consumes Escape first, and a dismissed picker no longer reopens on keyup. |
+| QA-CMT-002 | Fixed | The discussion header renders `1 comment` for a total of one and `N comments` otherwise. |
+| QA-CMT-003 | Fixed | Removed the unused `rememberMilestoneTab` production export and replaced its test with a test for the live update path. |
+| QA-CMT-004 | Confirmed | Auto reopen stays desktop only. On a phone the restore would open the full screen sheet and hide the list the reader just returned to. Tapping a milestone still resumes its remembered tab. |
+| QA-CMT-005 | Fixed | A link that carries only `?milestone=<id>` now resolves that milestone's remembered tab through `resolveSelectedTab`, so it behaves like a row click and never overwrites the memory with Overview. An explicit `milestoneTab` still wins. |
+| QA-CMT-006 | Fixed | Removed the redundant `Focusable` wrapper inside `TooltipTrigger`; every trigger is already a focusable React Aria control. A second, separate warning source was also fixed by suppressing member previews inside covered or inert subtrees. |
+| QA-CMT-007 | Fixed | Named the milestone search, status filter, status selects, sort select and title field. |
+| QA-CMT-008 | Fixed | `Sheet` now accepts `aria-label` and `aria-labelledby` for its dialog. The mobile milestone sheet passes `aria-label="Milestone details"`. |
+| QA-CMT-009 | Expected | The single 404 remains the intentional missing thread deep link. |
+
+### Retest
+
+| Check | Result |
+|---|---|
+| `bunx tsc --noEmit -p apps/web/tsconfig.json` | pass |
+| `bunx biome check apps/web/src` | pass, 389 files |
+| `bun test` in `apps/web` | 161 pass, 0 fail, 323 expect calls, 18 files |
+| `nx run web:build --skip-nx-cache` | pass |
+| Escape with focus in the thread composer | pass, panel closes, focus returns to the root row |
+| Escape with the mention picker open | pass, picker closes and stays closed, panel stays open |
+| Header copy with one root comment | pass, `1 comment` |
+| Direct `?milestone=<id>` link | pass, opens the remembered tab and leaves the memory unchanged |
+| Mobile sheet dialog name | pass, `aria-label="Milestone details"` |
+| Console on the desktop comments tab | pass, no warnings or errors |
+| Console with the mobile sheet open | pass, no warnings or errors |
+| Console with the narrow thread overlay open | pass, no warnings or errors |
+| Toolbar tooltip on keyboard focus | pass, `Bold` tooltip visible and the button is focusable |
+| Status change activity row | pass, centered with equal left and right gaps |
+
 ## Code review notes
 
 - No `any`, `console.log`, em dash, standalone CSS, or direct color was found in
@@ -204,10 +244,11 @@ failure was recorded.
 - A deleted root that still has replies. The code keeps the reply chip on a
   deleted root and the panel shows the deleted notice; this was verified by
   reading the code, not by deleting the test root.
-- A status change activity row specifically. The pass saw change request
-  activity rows, which use the same centered component.
 - The search error state and the comments load error state under a forced
   network failure.
+
+A status change activity row was exercised in the follow-up pass and is
+centered like the other activity rows.
 
 ## Test data created
 
@@ -223,11 +264,7 @@ follow-up pass.
 
 ## Recommendation
 
-Ship the feature after the two minor follow-ups:
-
-1. Make Escape close the panel from the composer (QA-CMT-001).
-2. Fix the "1 comments" pluralization (QA-CMT-002).
-
-The pre-existing accessibility warnings (QA-CMT-006 to QA-CMT-008) should be
-handled in a separate shell and toolbar pass, not in this feature. Confirm the
-two product decisions (QA-CMT-004 and QA-CMT-005) before the next release.
+Ship the feature. Every finding from the initial pass is fixed or confirmed,
+and the follow-up retest is clean. The product decisions are settled: auto
+reopen stays desktop only, and a direct milestone link resumes the remembered
+tab instead of resetting it.

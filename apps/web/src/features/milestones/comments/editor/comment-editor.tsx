@@ -75,6 +75,7 @@ function handleShortcut(
 	onSubmit?: () => void,
 	onCancel?: () => void,
 	submitOnEnter = false,
+	onEscape?: () => void,
 ): void {
 	// The link prompt and the image caption are real form fields inside the
 	// editor tree. Their Enter and Shift+Enter belong to them, not to the post.
@@ -116,6 +117,16 @@ function handleShortcut(
 			return;
 		}
 
+		// A host that owns a surface around the editor can dismiss it. The
+		// thread panel uses this so Escape closes the panel from the composer,
+		// not just from the panel background.
+		if (onEscape) {
+			event.preventDefault();
+			event.stopPropagation();
+			onEscape();
+			return;
+		}
+
 		(event.target as HTMLElement).blur();
 		return;
 	}
@@ -135,6 +146,16 @@ function handleShortcut(
 	if (onCancel) {
 		event.preventDefault();
 		onCancel();
+		return;
+	}
+
+	// A host that owns a surface around the editor can dismiss it. The thread
+	// panel uses this so Escape closes the panel from the composer, not just
+	// from the panel background.
+	if (onEscape) {
+		event.preventDefault();
+		event.stopPropagation();
+		onEscape();
 		return;
 	}
 
@@ -247,6 +268,7 @@ export function CommentEditor({
 	onChange,
 	onSubmit,
 	onCancel,
+	onEscape,
 	ariaLabel,
 	editorId,
 	placeholder,
@@ -265,6 +287,11 @@ export function CommentEditor({
 	onChange: (value: unknown[]) => void;
 	onSubmit?: () => void;
 	onCancel?: () => void;
+	/**
+	 * Dismisses the surface that contains the editor when Escape is pressed and
+	 * the editor has no cancel action of its own. Used by the thread panel.
+	 */
+	onEscape?: () => void;
 	ariaLabel: string;
 	/** Stable DOM id, so the editable is a named form field. */
 	editorId?: string;
@@ -332,6 +359,13 @@ export function CommentEditor({
 	const mentionContext = useMentionContext();
 	const [mention, setMention] = useState<MentionTrigger | null>(null);
 	const [activeIndex, setActiveIndex] = useState(0);
+	/*
+	 * Escape dismisses the picker without touching the typed `@`. The keyup and
+	 * selection watchers run after that keydown, so without this guard they
+	 * would immediately reopen the picker from the same trigger. Typing or
+	 * clicking clears the guard, because those are deliberate reopen actions.
+	 */
+	const mentionDismissedRef = useRef(false);
 	const pickerRef = useRef<HTMLDivElement>(null);
 	const wrapperRef = useRef<HTMLFieldSetElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
@@ -355,7 +389,7 @@ export function CommentEditor({
 	 * settled, which is when the caret rectangle is reliable.
 	 */
 	const refreshMention = useCallback(() => {
-		if (readOnly || !mentionsEnabled) {
+		if (readOnly || !mentionsEnabled || mentionDismissedRef.current) {
 			setMention(null);
 			return;
 		}
@@ -512,6 +546,7 @@ export function CommentEditor({
 		if (event.key === "Escape") {
 			event.preventDefault();
 			event.stopPropagation();
+			mentionDismissedRef.current = true;
 			setMention(null);
 			return true;
 		}
@@ -594,6 +629,8 @@ export function CommentEditor({
 	}, [mention]);
 
 	function handleChange(value: unknown[]) {
+		// Typing after an Escape is a fresh trigger, so the picker may reopen.
+		mentionDismissedRef.current = false;
 		onChange(value);
 
 		const next = extractLinkUrls(value);
@@ -619,8 +656,11 @@ export function CommentEditor({
 				aria-label="Comment editor"
 				className="m-0 min-w-0 border-0 p-0"
 				onKeyDownCapture={(event) => {
+					// Any key other than Escape is a deliberate new action, so a
+					// previously dismissed trigger is allowed to open again.
+					if (event.key !== "Escape") mentionDismissedRef.current = false;
 					if (handleMentionKey(event)) return;
-					handleShortcut(event, onSubmit, onCancel, submitOnEnter);
+					handleShortcut(event, onSubmit, onCancel, submitOnEnter, onEscape);
 				}}
 				onBlur={(event) => {
 					const next = event.relatedTarget;
@@ -661,7 +701,10 @@ export function CommentEditor({
 							className={`${minHeightClass} max-h-72 w-full cursor-text overflow-y-auto px-3 py-2 text-sm break-words whitespace-pre-wrap text-app-text outline-none [&_[data-slate-placeholder]]:text-app-text-muted [&_[data-slate-placeholder]]:opacity-100`}
 							disableDefaultStyles
 							onKeyUp={() => refreshMention()}
-							onMouseUp={() => refreshMention()}
+							onMouseUp={() => {
+								mentionDismissedRef.current = false;
+								refreshMention();
+							}}
 							{...drop.dropProps}
 						/>
 

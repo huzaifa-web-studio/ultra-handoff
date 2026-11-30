@@ -381,6 +381,10 @@ export function CommentThreadPanel({
 								autoFocus={autoFocus}
 								focusToken={focusToken}
 								onPosted={handlePosted}
+								// Escape inside the editor closes the whole panel. The
+								// editor handles it in the capture phase, so Slate and
+								// the mention picker keep their own Escape behaviour.
+								onEscape={onClose}
 							/>
 						) : (
 							<p className="text-xs text-app-text-muted">

@@ -17,7 +17,7 @@
  */
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import {
 	MilestonePage,
 	type MilestoneSelectionHandler,
@@ -25,6 +25,7 @@ import {
 import {
 	forgetOpenMilestone,
 	milestoneTabFor,
+	resolveSelectedTab,
 } from "#/features/milestones/selection-memory";
 import {
 	type MilestoneTabKey,
@@ -69,6 +70,26 @@ function MilestonesRoute() {
 	const { milestone, milestoneTab } = Route.useSearch();
 	const navigate = useNavigate();
 	const isDesktop = useMediaQuery("(min-width: 1024px)");
+
+	/**
+	 * Resolve the tab the detail should open on.
+	 *
+	 * An explicit `milestoneTab` wins, because it is the live URL contract used
+	 * by notification links. When a link carries only `?milestone=<id>`, the
+	 * milestone's remembered tab is used instead of defaulting to Overview. That
+	 * keeps a plain milestone link consistent with a row click, and it stops such
+	 * a link from overwriting the remembered tab with Overview.
+	 */
+	const selectedTab = useMemo<MilestoneTabKey>(
+		() =>
+			resolveSelectedTab(
+				orgSlug,
+				projectSlug,
+				milestone ?? null,
+				milestoneTab ?? null,
+			),
+		[milestoneTab, milestone, orgSlug, projectSlug],
+	);
 
 	/**
 	 * Write the selection into the URL.
@@ -158,7 +179,7 @@ function MilestonesRoute() {
 		orgSlug,
 		projectSlug,
 		selectedId: milestone ?? null,
-		selectedTab: milestoneTab ?? "overview",
+		selectedTab,
 		isDesktop,
 		onRestore: restoreSelection,
 	});
@@ -168,7 +189,7 @@ function MilestonesRoute() {
 			orgSlug={orgSlug}
 			projectSlug={projectSlug}
 			selectedId={milestone ?? null}
-			selectedTab={milestoneTab ?? "overview"}
+			selectedTab={selectedTab}
 			onSelect={setMilestone}
 			onTabChange={setMilestoneTab}
 		/>

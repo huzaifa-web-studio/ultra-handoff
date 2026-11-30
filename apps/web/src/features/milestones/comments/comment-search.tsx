@@ -87,7 +87,7 @@ export function CommentSearch({
 				) : (
 					<>
 						<span className="text-xs text-app-text-muted">
-							{total} comments
+							{total === 1 ? "1 comment" : `${total} comments`}
 						</span>
 						<Button
 							className="ml-auto"

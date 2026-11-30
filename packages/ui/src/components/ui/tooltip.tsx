@@ -3,7 +3,6 @@
 import { cn } from "cn";
 import * as React from "react";
 import {
-	Focusable,
 	OverlayArrow,
 	Tooltip as TooltipPrimitive,
 	TooltipTrigger as TooltipTriggerPrimitive,
@@ -16,15 +15,22 @@ function TooltipTrigger({
 }: React.ComponentProps<typeof TooltipTriggerPrimitive>) {
 	const [trigger, tooltip] = React.Children.toArray(children);
 
+	/*
+	 * The trigger is passed through untouched.
+	 *
+	 * Why: every call site uses a focusable react-aria control (Button or Link),
+	 * and those already consume the focusable context that TooltipTrigger
+	 * provides. Wrapping them in an extra Focusable was redundant, and it made
+	 * React Aria warn whenever the trigger sat inside an inert subtree, such as
+	 * the covered timeline beside an open thread panel.
+	 */
 	return (
 		<TooltipTriggerPrimitive
 			data-slot="tooltip-trigger"
 			delay={delay}
 			{...props}
 		>
-			<Focusable>
-				{trigger as React.ComponentProps<typeof Focusable>["children"]}
-			</Focusable>
+			{trigger}
 			{tooltip}
 		</TooltipTriggerPrimitive>
 	);

@@ -64,6 +64,7 @@ export function MilestoneDetailHeader({
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					{canEditFields ? (
 						<Input
+							name="milestone-title"
 							value={title}
 							maxLength={MILESTONE_TITLE_MAX}
 							aria-label="Milestone title"

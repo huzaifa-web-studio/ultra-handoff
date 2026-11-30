@@ -125,23 +125,6 @@ export function rememberOpenMilestone(
 	});
 }
 
-/** Remember the last tab of one milestone without changing the reopen marker. */
-export function rememberMilestoneTab(
-	orgSlug: string,
-	projectSlug: string,
-	milestoneId: string,
-	tab: MilestoneTabKey,
-): void {
-	const memory = readMilestoneMemory(orgSlug, projectSlug);
-
-	if (memory.tabs[milestoneId] === tab) return;
-
-	writeMilestoneMemory(orgSlug, projectSlug, {
-		...memory,
-		tabs: { ...memory.tabs, [milestoneId]: tab },
-	});
-}
-
 /** Clear the reopen marker, keeping every per milestone tab. */
 export function forgetOpenMilestone(
 	orgSlug: string,
@@ -186,4 +169,24 @@ export function milestoneTabFor(
 	milestoneId: string,
 ): MilestoneTabKey | null {
 	return readMilestoneMemory(orgSlug, projectSlug).tabs[milestoneId] ?? null;
+}
+
+/**
+ * Resolve the tab the detail should open on.
+ *
+ * An explicit URL value always wins, because notification links depend on it.
+ * A link that carries only `?milestone=<id>` falls back to the milestone's
+ * remembered tab instead of Overview, so it behaves like a row click and never
+ * overwrites the memory with a default the reader did not choose.
+ */
+export function resolveSelectedTab(
+	orgSlug: string,
+	projectSlug: string,
+	milestoneId: string | null,
+	explicitTab: MilestoneTabKey | null,
+): MilestoneTabKey {
+	if (explicitTab) return explicitTab;
+	if (!milestoneId) return "overview";
+
+	return milestoneTabFor(orgSlug, projectSlug, milestoneId) ?? "overview";
 }
