@@ -11,11 +11,11 @@
 
 ## 1. Verdict
 
-**The conversation scope is ready. The full media rollout is not.**
+**At the time of the first pass: the conversation scope was ready, the full media rollout was not.**
 
-Channels, direct messages and project rooms all offer the projects and milestones the writer can access. Mentions carry a user avatar or project logo when one exists, fall back to initials when one does not, and a reader without project access gets a plain message instead of an error page. Those parts work.
+Channels, direct messages and project rooms all offered the projects and milestones the writer could access. Mentions carried a user avatar or project logo when one existed, fell back to initials when one did not, and a reader without project access got a plain message instead of an error page. Those parts worked.
 
-Two medium gaps remain on adjacent surfaces. The change request composer shows a mention button whose picker never resolves, and mention media is never stored for change requests, milestone descriptions or milestone scope entries. Four low defects affect image failure recovery, emoji initials, long-chip layout and modified clicks after a rename.
+Two medium gaps remained on adjacent surfaces. The change request composer showed a mention button whose picker never resolved, and mention media was never stored for change requests, milestone descriptions or milestone scope entries. Four low defects affected image failure recovery, emoji initials, long-chip layout and modified clicks after a rename.
 
 | Severity | Count | Defects |
 |---|---:|---|
@@ -25,6 +25,8 @@ Two medium gaps remain on adjacent surfaces. The change request composer shows a
 | Observations | 8 | See section 4 |
 
 **Overall:** 30 HTTP probes, 30 browser checks and 25 new automated cases. Six defects found: 2 medium and 4 low, plus 8 observations.
+
+**Current status (after the fixes): all six defects are fixed and re-verified. See section 12.**
 
 ---
 
@@ -382,3 +384,40 @@ All probes ran against the local API from the signed in browser sessions.
 7. **Decide on backfill.** If old mentions should show current avatars and logos, add a one time rewrite of stored bodies. Otherwise document the snapshot behavior in the product notes.
 
 **Release recommendation: HOLD for the full media rollout.** The conversation requirement is met and can ship. The two medium gaps should be fixed, or explicitly scoped out, before mention media is described as working everywhere.
+
+---
+
+## 12. Fix status (1 December 2026)
+
+All six defects are fixed on `feature/message-ux-ui`. The original findings above are kept for the record.
+
+| Item | Fix | Verification |
+|---|---|---|
+| D1 | Both change request dialogs now wrap the editor in `MentionProvider` with `{ orgSlug, projectId }`. The picker only reads a query as loading when a scope is actually available, so a missing scope shows "No matches" instead of a spinner. | The new change request dialog listed `People`, `Projects` and `Milestones` with real options, and no `Everyone`, which is correct for a project scoped comment. |
+| D2 | `resolveMentionMedia` now runs in change request create and update, milestone create and update, and scope entry create and update, including a trusted body copied from an earlier surface. | A change request created through the API stored both chips with the database avatar and logo, the current slug and `projectId`. The new integration cases cover milestone create, the milestone description, change request create, change request edit, scope create and scope edit. The expanded change request rendered a round user image and a square project image. |
+| D2 follow-up | A no-op save of a description or scope body no longer looks like a text change. The comparison ignores media, slug and Postgres jsonb key order. | Re-saving the same description returns no `description` change, and the repeat-save integration assertion passes. |
+| D3 | The avatar tracks the failed source instead of a boolean, so a new image is attempted as soon as the source changes. | A broken avatar showed `RC`; after fixing the avatar and editing the message, the chip switched to the image without a reload. |
+| D4 | Initials moved to a pure `mention-initials.ts` module. It walks code points, skips emoji and punctuation, keeps letters and numbers in any script, and uses the first two letters of a single word. | The `👨‍👩‍👧 Family` project tile rendered `FA`. Nine unit cases cover emoji, CJK, accents, numbers, punctuation and empty names. |
+| D5 | The chip is capped at the column width, the name truncates with an ellipsis and carries the full value in `title`. | A 158 character milestone produced a 310px chip inside a 390px viewport, right edge 376. The name measured 280px visible against 1000px of text, so it truncated, and the document had no horizontal overflow. |
+| D6 | Modified and middle clicks open an empty tab inside the gesture, resolve access, then point that tab at the current slug. If the tab is blocked, the current tab navigates instead. A closed tab is left alone. | A ctrl click on a renamed project's chip opened a new tab at `qa-rename-2-new-…`, not the stale `qa-rename-2-old-…` URL. A plain click navigated the current tab to the new slug. |
+| W6 | The sanitizer stores a slug only for project and milestone mentions, and the resolver drops a slug from user and everyone nodes. | New pure cases pass for both the sanitizer and the resolver. |
+
+### Verification after the fixes
+
+| Check | Result |
+|---|---|
+| Biome, 799 files | PASS |
+| API TypeScript | PASS |
+| Web TypeScript | PASS |
+| API tests, standard suite | PASS, 591 pass, 0 fail, 789 total |
+| API tests with `app_test` | PASS, 754 pass, 0 fail, 68 files |
+| Web tests, 22 files | PASS, 184 pass, 0 fail |
+| Web production build | PASS |
+| Browser re-check, D1 to D6 | PASS, 8 checks |
+| Console after the fixes | PASS, no errors or warnings |
+
+**Tests added in the fix pass:** 5 API unit cases, 1 sanitizer case, 6 API integration cases and 9 web unit cases. Mention media now has 36 API cases across the pure and database suites, plus 9 web initials cases.
+
+**Temporary data:** the avatar, logo, temp projects, long milestone and change request used for the re-check were removed, and the channel last message was restored to the original row.
+
+**Release recommendation after the fixes: READY.** The conversation requirement and the adjacent surfaces now behave the same way. The remaining observations in section 4 are design tradeoffs or polish, not defects: media is a write time snapshot, stored display names are not refreshed on rename, initials are not unique, and old mentions can be backfilled later if live avatars are wanted.
