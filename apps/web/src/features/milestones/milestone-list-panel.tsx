@@ -27,16 +27,13 @@ import { PlusIcon } from "lucide-react";
 import { useProjectActions } from "#/features/projects/project-actions";
 import type { MilestoneCounts, MilestoneSummary } from "./api";
 import { MILESTONE_STATUS_COUNT_KEYS } from "./cache";
+import { groupCountLabel, groupMilestonesByStatus } from "./milestone-groups";
 import { MilestoneListItem } from "./milestone-list-item";
 import {
 	MILESTONE_STATUS_ICONS,
 	MILESTONE_STATUS_TEXT_CLASSES,
 } from "./milestone-status-style";
-import {
-	MILESTONE_STATUS_LABELS,
-	MILESTONE_STATUSES,
-	type MilestoneStatus,
-} from "./schema";
+import { MILESTONE_STATUS_LABELS, type MilestoneStatus } from "./schema";
 
 export function MilestoneListPanel({
 	milestones,
@@ -86,10 +83,7 @@ export function MilestoneListPanel({
 
 	// The API returns one ordered page across every status. Grouping happens
 	// here, so the order inside each group is exactly the order the API chose.
-	const groups = MILESTONE_STATUSES.map((status) => ({
-		status,
-		items: milestones.filter((milestone) => milestone.status === status),
-	})).filter((group) => group.items.length > 0);
+	const groups = groupMilestonesByStatus(milestones);
 
 	return (
 		<section
@@ -167,7 +161,7 @@ export function MilestoneListPanel({
 											<span className="truncate">{label}</span>
 										</h3>
 										<span className="shrink-0 text-xs text-app-text-muted">
-											{loaded < total ? `${loaded} of ${total}` : total}
+											{groupCountLabel(loaded, total)}
 										</span>
 									</div>
 
