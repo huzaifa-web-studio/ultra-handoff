@@ -147,9 +147,9 @@ function MilestonePreviewCard({
 	const milestone = preview.milestone;
 	const overdue = isMilestoneOverdue(milestone.dueDate, milestone.status);
 	/*
-	 * Eden revives a day-only date string into a `Date`, so the title is built
-	 * from the normalised day. Feeding the raw value to `formatDate` produced
-	 * "Unknown date" in browser testing.
+	 * Read the day defensively. The API types declare a day string and the
+	 * client no longer revives dates, but normalising keeps a stray timestamp
+	 * from turning the tooltip into "Unknown date".
 	 */
 	const dueDay = normalizeDay(milestone.dueDate);
 

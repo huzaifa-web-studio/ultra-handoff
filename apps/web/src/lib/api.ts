@@ -20,6 +20,16 @@ import { API_ORIGIN } from "./api-base";
  */
 export const api = treaty<App>(API_ORIGIN, {
 	fetch: { credentials: "include" },
+	/*
+	 * Keep date fields as the strings the API declares.
+	 *
+	 * Eden revives every ISO-looking value into a `Date` by default, even when
+	 * the generated response type says `string`. That mismatch is invisible
+	 * until code treats the value as text, and it broke the milestone due date
+	 * tooltip in browser testing. Disabling the revival makes the runtime match
+	 * the types, and the shared date helpers already accept both forms.
+	 */
+	parseDate: false,
 });
 
 /** Base URL used when resolving API served assets such as `/files/...`. */
