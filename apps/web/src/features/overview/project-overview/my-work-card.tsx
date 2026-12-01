@@ -12,6 +12,7 @@
  */
 
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ListTodoIcon } from "lucide-react";
 
 import type { ProjectOverviewResponse } from "../api";
@@ -48,8 +49,9 @@ export function ProjectMyWorkCard({
 					Milestones
 				</Link>
 			}
-			className={className}
+			className={cn(className, items.length === 0 && "self-start")}
 			padded={false}
+			bodyClassName="max-h-64"
 			footer={
 				items.length > 0 && myMilestones.hasMore
 					? `Showing ${items.length} of ${myMilestones.total} most urgent milestones.`

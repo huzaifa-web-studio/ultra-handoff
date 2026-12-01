@@ -9,6 +9,7 @@
  */
 
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { CalendarClockIcon } from "lucide-react";
 
 import type { ProjectOverviewResponse } from "../api";
@@ -43,8 +44,9 @@ export function NextMilestonesCard({
 					Milestones
 				</Link>
 			}
-			className={className}
+			className={cn(className, milestones.length === 0 && "self-start")}
 			padded={false}
+			bodyClassName="max-h-64"
 		>
 			{milestones.length === 0 ? (
 				<div className="flex h-full items-center justify-center p-4">

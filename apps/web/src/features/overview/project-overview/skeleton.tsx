@@ -58,7 +58,13 @@ export function ListCardSkeleton({
 	className?: string;
 }) {
 	return (
-		<BentoCard title={title} icon={icon} className={className} padded={false}>
+		<BentoCard
+			title={title}
+			icon={icon}
+			className={className}
+			padded={false}
+			bodyClassName="max-h-64"
+		>
 			<div className="flex flex-col divide-y divide-app-border">
 				{SKELETON_ROWS.slice(0, rows).map((key) => (
 					<RowSkeleton key={key} />

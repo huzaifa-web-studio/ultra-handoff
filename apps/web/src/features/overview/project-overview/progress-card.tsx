@@ -15,6 +15,7 @@
 
 import { buttonVariants } from "@org/ui/components/button";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ChartNoAxesColumnIcon, GitPullRequestIcon } from "lucide-react";
 
 import { MILESTONE_STATUS_LABELS } from "#/features/milestones/schema";
@@ -77,7 +78,7 @@ export function ProgressCard({
 			title="Delivery progress"
 			icon={ChartNoAxesColumnIcon}
 			badge={planned > 0 ? `${done}/${planned}` : undefined}
-			className={className}
+			className={cn(className, planned === 0 && "self-start")}
 		>
 			{planned === 0 ? (
 				<div className="flex h-full items-center justify-center">

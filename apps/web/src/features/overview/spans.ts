@@ -22,14 +22,21 @@ export const DASHBOARD_SPAN = {
 	messages: "md:col-span-1 md:row-span-1 xl:col-span-4 xl:row-span-1",
 } as const;
 
-/** Project overview: Next up and Recent comments are the two tall cards. */
+/**
+ * Project overview: content-sized cards, two per row at xl.
+ *
+ * The project overview no longer uses the dashboard's fixed two row spans. Its
+ * data cards are often empty, and a fixed two row span turned "Next up" into a
+ * large empty panel. Each card now takes one grid row (progress, my work and
+ * comments) or spans the wide column, and the height comes from its content.
+ */
 export const PROJECT_OVERVIEW_SPAN = {
-	next: "md:col-span-2 md:row-span-2 xl:col-span-8 xl:row-span-2",
-	progress: "md:col-span-1 md:row-span-1 xl:col-span-4 xl:row-span-1",
-	myWork: "md:col-span-1 md:row-span-1 xl:col-span-4 xl:row-span-1",
-	comments: "md:col-span-2 md:row-span-2 xl:col-span-8 xl:row-span-2",
-	team: "md:col-span-1 md:row-span-1 xl:col-span-4 xl:row-span-1",
-	details: "md:col-span-1 md:row-span-1 xl:col-span-4 xl:row-span-1",
+	next: "md:col-span-2 xl:col-span-8",
+	progress: "md:col-span-1 xl:col-span-4",
+	myWork: "md:col-span-1 xl:col-span-4",
+	comments: "md:col-span-2 xl:col-span-8",
+	team: "md:col-span-1 xl:col-span-6",
+	details: "md:col-span-1 xl:col-span-6",
 	/** Error state keeps the two surviving cards balanced. */
-	errorHalf: "md:col-span-2 md:row-span-1 xl:col-span-6 xl:row-span-1",
+	errorHalf: "md:col-span-2 xl:col-span-6",
 } as const;

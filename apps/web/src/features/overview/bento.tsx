@@ -33,14 +33,26 @@ import { type ReactNode, useId } from "react";
 export function BentoGrid({
 	children,
 	className,
+	rows = "fixed",
 }: {
 	children: ReactNode;
 	className?: string;
+	/**
+	 * `fixed` keeps the dashboard's aligned 18rem rhythm.
+	 *
+	 * `content` lets each project overview card size to its own content. Cards
+	 * in the same row stretch to the tallest filled card, so a populated row
+	 * still lines up. An empty card opts out with `self-start`, which keeps it
+	 * compact instead of reserving a full fixed row. This removes the dead
+	 * space without leaving a filled card short.
+	 */
+	rows?: "fixed" | "content";
 }) {
 	return (
 		<div
 			className={cn(
-				"grid grid-cols-1 gap-4 md:auto-rows-[18rem] md:grid-cols-2 xl:grid-cols-12",
+				"grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12",
+				rows === "fixed" ? "md:auto-rows-[18rem]" : undefined,
 				className,
 			)}
 		>

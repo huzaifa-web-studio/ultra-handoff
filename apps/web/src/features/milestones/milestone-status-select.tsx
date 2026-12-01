@@ -39,16 +39,19 @@ import {
 function StatusLabel({
 	status,
 	className,
+	labelClassName,
 }: {
 	status: MilestoneStatus;
 	className?: string;
+	/** Applied to the text only, so a narrow trigger can hide the word. */
+	labelClassName?: string;
 }) {
 	const Icon = MILESTONE_STATUS_ICONS[status];
 
 	return (
 		<span className={cn("inline-flex items-center gap-1.5", className)}>
 			<Icon className="size-3.5 shrink-0" aria-hidden />
-			{MILESTONE_STATUS_LABELS[status]}
+			<span className={labelClassName}>{MILESTONE_STATUS_LABELS[status]}</span>
 		</span>
 	);
 }
@@ -114,7 +117,17 @@ export function MilestoneStatusSelect({
 						MILESTONE_STATUS_BADGE_CLASSES[status],
 					)}
 				>
-					<SelectValue>{() => <StatusLabel status={status} />}</SelectValue>
+					<SelectValue>
+						{() => (
+							/*
+							 * Below `sm` the row's status word would overlap the
+							 * title, and the group header already names the status.
+							 * Keep the icon and the accessible label, hide the
+							 * redundant word.
+							 */
+							<StatusLabel status={status} labelClassName="hidden sm:inline" />
+						)}
+					</SelectValue>
 				</SelectTrigger>
 			) : (
 				<SelectTrigger size="sm" className="w-full">

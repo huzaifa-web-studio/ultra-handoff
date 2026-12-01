@@ -9,6 +9,7 @@
  */
 
 import { Button } from "@org/ui/components/button";
+import { cn } from "cn";
 import { UsersIcon } from "lucide-react";
 
 import { MemberAvatar } from "#/components/member-hover-card";
@@ -61,7 +62,7 @@ export function TeamCard({
 			title="Team"
 			icon={UsersIcon}
 			badge={members.length > 0 ? members.length : undefined}
-			className={className}
+			className={cn(className, members.length === 0 && "self-start")}
 		>
 			{members.length === 0 ? (
 				<div className="flex h-full items-center justify-center">

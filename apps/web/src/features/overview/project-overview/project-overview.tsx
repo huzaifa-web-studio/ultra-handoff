@@ -7,8 +7,10 @@
  * layout query, which is already cached, so the Team and details cards render
  * immediately while the overview extras load.
  *
- * The bento is two blocks. Each block has one two row card and two one row
- * cards, so every block ends on the same line.
+ * The bento is content sized. Cards take the height of their own content, so
+ * an empty "Next up" does not reserve two fixed rows. The long list bodies are
+ * capped and scroll internally, which keeps a full list from stretching the
+ * page.
  *
  * Used by: routes/_app/$orgSlug.projects.$projectSlug.index.tsx.
  */
@@ -95,7 +97,7 @@ export function ProjectOverview({
 				/>
 			)}
 
-			<BentoGrid>
+			<BentoGrid rows="content">
 				{dataError ? (
 					<>
 						<TeamCard

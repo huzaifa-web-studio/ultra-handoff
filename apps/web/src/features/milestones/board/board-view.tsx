@@ -116,8 +116,20 @@ export function MilestoneBoardView({
 			onDragStart={handleDragStart}
 			onDragEnd={handleDragEnd}
 			onDragCancel={() => setActiveId(null)}
+			/*
+			 * Auto-scroll is deliberately gentle. The defaults are fast enough to
+			 * overshoot a column, and CSS scroll snap used to turn each automatic
+			 * step into a jump to the end of the board. The container no longer
+			 * snaps, and these values move a few dozen pixels per tick so a card
+			 * can be dragged across several columns without losing the target.
+			 */
+			autoScroll={{
+				acceleration: 5,
+				interval: 5,
+				threshold: { x: 0.1, y: 0.1 },
+			}}
 		>
-			<div className="flex h-full min-h-0 w-full min-w-0 snap-x gap-3 overflow-x-auto overscroll-x-contain pb-2">
+			<div className="flex h-full min-h-0 w-full min-w-0 gap-3 overflow-x-auto overscroll-x-contain pb-2">
 				{columns.map((column) => (
 					<BoardColumnView
 						key={column.status}

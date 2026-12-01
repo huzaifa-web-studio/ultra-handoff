@@ -12,6 +12,7 @@
  */
 
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { MessageSquareIcon } from "lucide-react";
 
 import { UserAvatar } from "#/components/user-avatar";
@@ -45,8 +46,9 @@ export function RecentCommentsCard({
 					Milestones
 				</Link>
 			}
-			className={className}
+			className={cn(className, comments.length === 0 && "self-start")}
 			padded={false}
+			bodyClassName="max-h-64"
 		>
 			{comments.length === 0 ? (
 				<div className="flex h-full items-center justify-center p-4">

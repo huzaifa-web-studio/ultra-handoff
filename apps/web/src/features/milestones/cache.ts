@@ -31,7 +31,10 @@ export type MilestoneBoardData = MilestoneBoardResponse;
  * count by status name directly. Keeping the map here means an optimistic move
  * adjusts the same numbers the server returns.
  */
-const STATUS_TO_COUNT_KEY: Record<MilestoneStatus, keyof MilestoneCounts> = {
+export const MILESTONE_STATUS_COUNT_KEYS: Record<
+	MilestoneStatus,
+	keyof MilestoneCounts
+> = {
 	todo: "todo",
 	in_development: "inDevelopment",
 	in_testing: "inTesting",
@@ -56,8 +59,8 @@ function moveCounts(
 	if (from === to) return counts;
 
 	const next = { ...counts };
-	next[STATUS_TO_COUNT_KEY[from]] -= 1;
-	next[STATUS_TO_COUNT_KEY[to]] += 1;
+	next[MILESTONE_STATUS_COUNT_KEYS[from]] -= 1;
+	next[MILESTONE_STATUS_COUNT_KEYS[to]] += 1;
 
 	if (isActiveStatus(from) && !isActiveStatus(to)) next.active -= 1;
 	if (!isActiveStatus(from) && isActiveStatus(to)) next.active += 1;
@@ -189,7 +192,7 @@ export function removeMilestoneFromBoard(
 	const total = Math.max(0, column.total - 1);
 	const counts = { ...data.counts };
 
-	counts[STATUS_TO_COUNT_KEY[column.status]] -= 1;
+	counts[MILESTONE_STATUS_COUNT_KEYS[column.status]] -= 1;
 	counts.all = Math.max(0, counts.all - 1);
 	if (isActiveStatus(column.status))
 		counts.active = Math.max(0, counts.active - 1);

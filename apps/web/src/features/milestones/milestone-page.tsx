@@ -305,6 +305,7 @@ export function MilestonePage({
 	const list = (
 		<MilestoneListPanel
 			milestones={milestones}
+			counts={listCounts}
 			isPending={listQuery.isPending}
 			isError={listQuery.isError}
 			errorMessage={

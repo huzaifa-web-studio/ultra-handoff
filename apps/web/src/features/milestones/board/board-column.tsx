@@ -55,7 +55,7 @@ export function BoardColumnView({
 	return (
 		<section
 			aria-label={`${label} column`}
-			className="flex h-full w-72 shrink-0 snap-start flex-col border border-app-border bg-app-panel-subtle"
+			className="flex h-full w-72 shrink-0 flex-col border border-app-border bg-app-panel-subtle"
 		>
 			<header className="flex shrink-0 items-center justify-between gap-2 border-b border-app-border px-3 py-2">
 				<h3
