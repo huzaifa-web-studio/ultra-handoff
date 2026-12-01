@@ -15,7 +15,7 @@
 
 The project and milestone chips now open hover cards that match the existing person card: delayed hover, keyboard focus, touch long press, Escape, Tab into the card, loading skeleton, cached preview read, and a graceful unavailable state. The composer keeps plain chips. A covered or inert timeline renders the chips without a preview trigger.
 
-Two low severity defects were found and fixed during the pass: the milestone due date tooltip rendered "Unknown date", and both error cards claimed a permission problem when the target had actually been deleted. A third low severity defect, the client side date revival that caused the tooltip failure, was fixed at the API client boundary.
+Three low severity defects were found and fixed during the pass: the client revived API date strings into `Date` objects, the milestone due date tooltip rendered "Unknown date" as a result, and both error cards claimed a permission problem when the target had actually been deleted.
 
 No high or medium severity defects remain.
 
@@ -87,6 +87,7 @@ The integration run logs Redis connection warnings because the test environment 
 | HC-23 | Project card with a description, clamped to two lines | Channel message | PASS |
 | HC-24 | Due date tooltip shows the absolute day beside the relative label | Channel message | PASS after fix |
 | HC-25 | Date surfaces after the client parse change: milestone list due labels, detail edited label, person card member since, milestone card tooltip | Milestones, DM, project room | PASS |
+| HC-26 | Locked milestone card shows the lock state and the person who locked it | Project room | PASS |
 
 ### 3.4 Evidence highlights
 
@@ -96,6 +97,7 @@ The integration run logs Redis connection warnings because the test environment 
 - The delayed-fetch run showed `aria-busy="true"`, the stored logo and four skeletons, then the full card after the response.
 - The covered timeline check found two copies of the chip: the inert timeline copy had no `aria-haspopup`; the thread panel copy had `aria-haspopup="dialog"` and opened a card.
 - After renaming a temporary project, the chip label kept the old name, the card showed the new name, and the card's link carried the new slug.
+- A locked temporary milestone card showed `Locked by Room QA Owner` alongside `TO DO`, `No due date` and `Unassigned`.
 
 ---
 
@@ -138,7 +140,6 @@ The integration run logs Redis connection warnings because the test environment 
 - **W3: The milestone card shows the relative due label only.** The absolute day is in the `title`, following the rule that a relative label is a companion. The visible label keeps the product's existing list behavior.
 - **W4: Test data uses the app's soft delete.** The temporary messages and the temporary comment were deleted through the app, so the QA channel shows "This message was deleted" rows. This is the app's delete semantics, not a leftover published message.
 - **W5: The archived project named "Room QA Archive" is active.** Its name is historical. The archived state was verified with `Room QA PreArchived`, which is genuinely archived.
-- **W6: The milestone locked line was not exercised in the browser.** It is a simple conditional on `lockedAt`; the surrounding card and the locked state are covered by existing milestone tests.
 
 ---
 
@@ -182,7 +183,7 @@ The integration run logs Redis connection warnings because the test environment 
 
 - The development stack ran through `bun run docker:dev`. The first reload during the pass hit transient `ERR_CONNECTION_RESET` responses from the Vite dev server while it recompiled; a reload recovered.
 - The production web build requires `VITE_API_URL`. The pass used a placeholder origin only to validate that the build compiles.
-- QA data used: workspace `qa-rooms-1795772794`, project `room-qa-1795772794`, channel `channel-qa-mentions-1795772794`, milestone `QA Testing soon`, DM with `Room QA client`, and three temporary projects and two temporary milestones created through the API for the rename, archived and unavailable checks. The temporary projects and milestones were deleted, and the test messages and comment were soft-deleted through the app.
+- QA data used: workspace `qa-rooms-1795772794`, project `room-qa-1795772794`, channel `channel-qa-mentions-1795772794`, milestone `QA Testing soon`, DM with `Room QA client`, and three temporary projects and three temporary milestones created through the API for the rename, archived, locked and unavailable checks. The temporary projects and milestones were deleted, and the test messages and comment were soft-deleted through the app.
 
 ---
 
