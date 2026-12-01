@@ -136,9 +136,7 @@ function ProjectPreviewCard({
 							{fallbackName}
 						</p>
 						<p className="text-xs text-app-text-muted">
-							{missing
-								? "You do not have access to this project"
-								: "Preview unavailable"}
+							{missing ? "This project is unavailable" : "Preview unavailable"}
 						</p>
 					</div>
 				</div>

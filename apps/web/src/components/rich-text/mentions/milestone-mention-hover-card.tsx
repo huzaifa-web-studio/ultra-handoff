@@ -39,8 +39,10 @@ import {
 	describeDueDate,
 	formatEstimate,
 	isMilestoneOverdue,
+	normalizeDay,
 } from "#/features/milestones/schema";
 import { ApiRequestError } from "#/lib/api";
+import { formatDate } from "#/lib/date";
 import { MentionAvatar } from "./mention-avatar";
 
 /** How long the pointer must rest before the card opens. */
@@ -135,9 +137,7 @@ function MilestonePreviewCard({
 					{fallbackTitle}
 				</p>
 				<p className="text-xs text-app-text-muted">
-					{missing
-						? "You do not have access to this milestone"
-						: "Preview unavailable"}
+					{missing ? "This milestone is unavailable" : "Preview unavailable"}
 				</p>
 			</div>
 		);
@@ -146,6 +146,12 @@ function MilestonePreviewCard({
 	const preview = query.data;
 	const milestone = preview.milestone;
 	const overdue = isMilestoneOverdue(milestone.dueDate, milestone.status);
+	/*
+	 * Eden revives a day-only date string into a `Date`, so the title is built
+	 * from the normalised day. Feeding the raw value to `formatDate` produced
+	 * "Unknown date" in browser testing.
+	 */
+	const dueDay = normalizeDay(milestone.dueDate);
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -180,6 +186,7 @@ function MilestonePreviewCard({
 						"inline-flex items-center gap-1",
 						overdue && "font-medium text-danger",
 					)}
+					title={dueDay ? formatDate(`${dueDay}T00:00:00`) : undefined}
 				>
 					<CalendarIcon aria-hidden className="size-3" />
 					{describeDueDate(milestone.dueDate, milestone.status)}
