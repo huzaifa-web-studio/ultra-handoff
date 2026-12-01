@@ -2,7 +2,8 @@
 
 **Date:** 1 December 2026
 **Branch:** `feature/project-uxui`
-**Scope:** commits `382d4b4`, `69a9fa6`, `fa9b98b`, `ad951db`, `bee5c09`, `49f564b`, `3dbcfd5` (everything after the previous retest at `490391c`)
+**Scope:** commits `382d4b4`, `69a9fa6`, `fa9b98b`, `ad951db`, `bee5c09`, `49f564b`, `3dbcfd5`, plus the fixes in `9303150`
+**Fix commit:** `9303150 fix: raise tint contrast, badge target size and title clearance`
 **Previous report:** `docs/qa-reports/2026-12-01-project-milestone-workspace-ux-retest.md`
 **Environment:** local dev stack, `apps/web` on `localhost:3000`, `apps/api` on `localhost:3001`, Postgres dev database
 **Browser:** Chrome through the DevTools protocol
@@ -17,23 +18,23 @@
 
 ## 1. Verdict
 
-**Three findings, one of which is a light-mode accessibility regression introduced by the new status tint. Everything else passes.**
+**All three findings are fixed and re-verified. No defects remain.**
 
-The list now reads as discrete long cards, the status tint is visible on both surfaces in both themes, the overview rows end on a shared line at every desktop width, the assignee filter is labelled `Me` and still defaults off, and the create action uses the primary fill.
+The audit found one light-mode contrast regression from the new tint, one undersized status control and one latent title clearance issue. The fixes are one class each, and every fix was re-measured in the browser in both themes and at desktop and mobile widths.
 
 | Area | Result |
 |---|---|
-| New defects found | 1 Medium, 2 Low |
-| Blocking defects | 0 |
+| New defects found | 3 (all fixed in `9303150`) |
+| Outstanding defects | 0 |
 | Automated tests (web) | 226 pass, 0 fail (+26 new) |
 | Automated tests (API) | 602 pass, 199 skipped, 0 fail |
 | Typecheck (web + API) | Pass |
 | Biome | 817 files, clean |
 | Production web build | Pass |
-| Manual scenarios | 27 of 30 pass, 2 fail (QA-01, QA-02), 1 pass with a note (QA-03) |
+| Manual scenarios | 30 of 30 pass |
 | Layout matrix | 7 of 7 widths pass, no horizontal overflow from 320 to 1920 |
 | Console | 0 warnings, 0 errors in list, board and overview |
-| Release recommendation | **Fix QA-01 (one class) and QA-03 (one class), then ship. QA-02 is a follow-up.** |
+| Release recommendation | **Ready to ship.** |
 
 `Me` is still only a label change. The stored filter after a fresh load is `mine: false` and the button renders `aria-pressed="false"`.
 
@@ -43,13 +44,13 @@ The list now reads as discrete long cards, the status tint is visible on both su
 
 | File | Change | Review |
 |---|---|---|
-| `features/milestones/milestone-list-item.tsx` | Card border, padding, `gap-2`, tinted background, mobile title padding `pr-16`, desktop `pr-32` | Sound. The tint is applied only when the row is not selected, so the gold selection state stays unambiguous. The title padding is 16 px short of the widest badge (QA-03). |
+| `features/milestones/milestone-list-item.tsx` | Card border, padding, `gap-2`, tinted background, mobile title padding `pr-16`, desktop `pr-40` | Sound. The tint is applied only when the row is not selected, so the gold selection state stays unambiguous. The reserved `pr-40` clears the widest badge by 16 px. |
 | `features/milestones/milestone-list-panel.tsx` | `gap-2 p-3` card list, sticky header per status, `bg-app-panel-subtle` panel, API group counts | Sound. Headers are opaque, so rows scrolling underneath do not bleed through. |
 | `features/milestones/milestone-groups.ts` (new) | Pure grouping and count-label helper, used by the panel | Sound. Removes the inline grouping from the component and makes the arithmetic testable. Returns canonical board order and drops empty groups. |
-| `features/milestones/milestone-status-style.ts` | `MILESTONE_STATUS_SURFACE_CLASSES` at 10% of the status ink | Sound and token-driven. No raw colours. The 10% value is what causes QA-01 on light surfaces. |
+| `features/milestones/milestone-status-style.ts` | `MILESTONE_STATUS_SURFACE_CLASSES` at 8% of the status ink | Sound and token-driven. The 8% value is the contrast floor approved by this audit; the module documents why it is not 10%. |
+| `features/milestones/milestone-status-select.tsx` | Status word hidden below `sm`, `min-h-6 min-w-6` on the badge trigger | Sound. Accessible name unchanged (`Status: In development. Change status`), and the trigger now meets the 24 px target minimum at every width. |
 | `features/milestones/board/board-column.tsx` | Column and header background from the same surface map | Sound. Header tint layers over the column tint, so it reads stronger by design (measured below). |
 | `features/milestones/board/board-view.tsx` | Removed CSS scroll snap, gentle dnd-kit auto-scroll | Sound. No snap classes remain, horizontal scrolling holds its position, and the pointer drag path is otherwise unchanged. |
-| `features/milestones/milestone-status-select.tsx` | Status word hidden below `sm`, icon and accessible label kept | Sound. Accessible name is unchanged (`Status: In development. Change status`). Reduces the mobile trigger to 44x16 (QA-02). |
 | `features/milestones/cache.ts` | `STATUS_TO_COUNT_KEY` exported as `MILESTONE_STATUS_COUNT_KEYS` | Sound. Rename only, existing cache tests pass. |
 | `features/overview/bento.tsx`, `spans.ts` | `rows="content"` row mode, no project row spans | Sound. Dashboard keeps the fixed rhythm; project cards size to content and stretch within a row. |
 | `features/overview/project-overview/*` | `max-h-64` list bodies, `gap-3` stack, no `self-start` opt-out, skeleton matches | Sound. Empty-project skeleton and real cards use the same cap. |
@@ -65,10 +66,10 @@ The list now reads as discrete long cards, the status tint is visible on both su
 | File | Tests | What is pinned |
 |---|---|---|
 | `apps/web/src/features/milestones/milestone-groups.test.ts` | 10 | Canonical group order, empty groups dropped, API order kept inside a group, every row lands in exactly one group, input not mutated, empty page, and the header label (`8`, `3 of 8`, `10 of 8`, `0`). |
-| `apps/web/src/features/milestones/milestone-status-style.test.ts` | 10 | Every status present in every map, surface tints are the ink at `/10` and not the badge pastel, tints unique, badge keeps the pastel token, icons pairwise distinct, filter map complete, aggregates do not borrow a status icon, aggregate text colour neutral, and both light and dark declare every ink and pastel token plus the Tailwind theme mapping. |
+| `apps/web/src/features/milestones/milestone-status-style.test.ts` | 10 | Every status present in every map, the surface tint is the ink at `/8` and not the badge pastel, tints unique, badge keeps the pastel token, icons pairwise distinct, filter map complete, aggregates do not borrow a status icon, aggregate text colour neutral, and both light and dark declare every ink and pastel token plus the Tailwind theme mapping. |
 | `apps/web/src/features/overview/spans.test.ts` | 6 | No project row spans, every project and dashboard `xl` row sums to 12, `md` rows fill 2 or take a full width, no card exceeds the grid, and dashboard side cards match the tall card's row span. |
 
-The stylesheet test exists because a missing or renamed `--color-milestone-*` token would make `bg-milestone-*/10` render no colour at all, silently. It reads `packages/ui/src/styles/global.css` directly.
+The `/8` assertion is deliberate. It pins the value the contrast audit approved, so a later "make the tint stronger" cannot silently push the overdue text back under 4.5:1. The stylesheet part of the same file exists because a missing or renamed `--color-milestone-*` token would make the class render no colour at all, silently.
 
 ### 3.2 Commands
 
@@ -114,30 +115,30 @@ The 199 skipped API tests are the database integration suites that require `TEST
 | TC-25 | Create milestone plus is primary in light and dark, opens the dialog, Escape closes | Pass |
 | TC-26 | Header to tabs 0 px, tabs to content 17 px, gutter 32 px, non-project pages keep 32 px | Pass |
 | TC-27 | Console clean in list, board and overview | Pass |
-| TC-28 | Contrast audit across all text on the tinted surfaces | **Fail (QA-01)** |
-| TC-29 | Target size audit of the toolbar controls and the row status badge | **Fail (QA-02)** |
-| TC-30 | Long title stress at the widest badge | **Pass with a note (QA-03)** |
+| TC-28 | Contrast audit across all text on the tinted surfaces (after fix) | Pass |
+| TC-29 | Target size audit of the toolbar controls and the row status badge (after fix) | Pass |
+| TC-30 | Long title stress at the widest badge (after fix) | Pass |
 
 ---
 
-## 4. Measurements
+## 4. Measurements (after the fixes)
 
 ### 4.1 List cards
 
-At 1280, full width: card 925 wide by 78 high, 1 px border, radius 0, 8 px gap between cards inside a group, 57 px between groups (33 px sticky header plus 24 px list padding), panel 960 wide. At 390: card 290 by 78, title padding 64 px. At 768: card 668 wide.
+At 1280, full width: card 925 wide by 78 high, 1 px border, radius 0, 8 px gap between cards inside a group, 57 px between groups (33 px sticky header plus 24 px list padding), panel 960 wide. Title reserves 160 px on the right. At 390: card 290 by 78, title padding 64 px, badge 44 by 24. At 768: card 668 wide.
 
-Composited card background (`bg-milestone-*` at 10% over the panel), light and dark:
+Composited card background (`bg-milestone-*` at 8% over the panel), light and dark:
 
 | Status | Light card | Dark card |
 |---|---|---|
-| To do | 230,230,226 | 39,62,53 |
-| In development | 231,235,234 | 34,60,55 |
-| In testing | 237,233,222 | 42,60,45 |
-| Ready | 231,235,224 | 38,63,48 |
-| In review | 230,235,231 | 33,62,53 |
-| Blocked | 243,231,227 | 43,57,48 |
-| Done | 230,236,228 | not sampled |
-| Cancelled | 235,233,231 | not sampled |
+| To do | 234,234,230 | 34,58,49 |
+| In development | 234,237,236 | 30,57,50 |
+| In testing | 240,236,227 | 36,57,43 |
+| Ready | 235,237,229 | 33,60,45 |
+| In review | 234,237,234 | 29,58,49 |
+| Blocked | 244,234,231 | 37,54,45 |
+| Done | 234,238,232 | 29,58,46 |
+| Cancelled | 237,236,235 | 34,56,50 |
 
 Panel background is 250,249,245 in light and 20,45,36 in dark. Every tint differs from the panel and from every other status.
 
@@ -145,26 +146,26 @@ Panel background is 250,249,245 in light and 20,45,36 in dark. Every tint differ
 
 | Text on tinted card | Light | Dark |
 |---|---|---|
-| Card title (`app-text`) | 10.17 to 10.58 | 10.16 to 10.78 |
-| Meta line (`app-text-muted`) | 4.83 to 5.06 | 6.48 to 6.88 |
-| Overdue marker (`danger`) | **4.31 to 4.49** | 5.82 to 5.90 |
+| Card title (`app-text`) | 10.62 to 10.88 | 10.78 to 11.33 |
+| Meta line (`app-text-muted`) | 5.05 to 5.17 | 6.88 to 7.23 |
+| Overdue marker (`danger`) | 4.59 | 6.17 to 6.19 |
 | Group header label | 5.12 to 10.44 | 7.39 to 10.33 |
-| Group count | 5.76 | not sampled |
+| Group count | 5.76 | not re-sampled (unchanged surface) |
 
-Board column header label contrast is the same token pair on the tinted header; the light values pass (5.12 or better).
+The overdue marker is the tightest value at 4.59:1. It has 0.09 of headroom over AA, which is why the surface opacity is now pinned by a test.
 
 ### 4.3 Board
 
 | Status | Light column | Light header | Dark column | Dark header |
 |---|---|---|---|---|
-| To do | 225,223,215 | 207,207,199 | 34,47,42 | 51,64,58 |
-| In development | 226,228,223 | 209,216,214 | 29,45,44 | 42,61,62 |
-| In testing | 232,226,211 | 220,212,192 | 37,45,34 | 57,61,43 |
-| Ready | 226,228,213 | 209,216,195 | 33,48,37 | 49,66,49 |
-| In review | 225,228,220 | 207,216,209 | 28,47,42 | 40,64,58 |
-| Blocked | 239,224,216 | 234,209,201 | 38,42,37 | 59,55,49 |
-| Done | 225,229,217 | 207,218,203 | 28,47,38 | 40,64,51 |
-| Cancelled | 230,226,220 | 217,212,209 | 33,44,44 | 49,59,62 |
+| To do | 230,228,219 | 216,215,206 | 29,43,37 | 43,56,50 |
+| In development | 230,231,225 | 216,221,217 | 25,42,38 | 35,55,52 |
+| In testing | 236,230,216 | 227,219,200 | 31,42,31 | 47,55,39 |
+| Ready | 231,231,218 | 218,221,204 | 28,44,33 | 41,58,43 |
+| In review | 230,231,223 | 216,221,213 | 24,43,37 | 33,56,50 |
+| Blocked | 240,228,220 | 235,215,208 | 32,39,33 | 48,49,43 |
+| Done | 230,232,221 | 216,223,209 | 24,43,34 | 33,56,45 |
+| Cancelled | 233,230,224 | 221,219,215 | 29,40,38 | 43,51,52 |
 
 Cards are opaque (`bg-app-panel`), so the column tint shows in the header, the 8 px gutter and the empty area below the cards. Header tint composites over the column tint, which is why it reads roughly twice as strong. At 390 the board scrolls 2388 px inside 326 px with no page overflow.
 
@@ -190,56 +191,50 @@ Empty project at 1280: 270/270, 222/222, 214/214. The rows shrink with content i
 
 Opens the `New milestone` dialog with focus in the title field; Escape closes it without a write.
 
+### 4.6 Status control target size
+
+| Viewport | Badge size | Minimum target |
+|---|---|---|
+| 1280 (word visible) | 86 to 148 by 24 | 24 by 24 pass |
+| 390 (icon only) | 44 by 24 | 24 by 24 pass |
+
+Every toolbar control stays at 36 px high at 320, 390 and 1280.
+
 ---
 
-## 5. Findings
+## 5. Findings and fixes
 
-### QA-01 (Medium): overdue text drops below AA on tinted cards in light mode
+### QA-01 (Medium, fixed): overdue text dropped below AA on tinted cards in light mode
 
-**Impact:** the overdue marker (`Overdue by 4 days`, `Overdue by 1 day`) is the line that tells a reader a milestone is late. At 10% status tint the card surface darkens enough that `#b84242` falls to **4.31 to 4.49:1** against every status tint. AA requires 4.5:1 for this 12 px text.
+**Finding:** at 10% status tint the card surface darkened enough that `#b84242` fell to **4.31 to 4.49:1** against every status tint, below the 4.5:1 AA floor for the 12 px overdue marker. The same red on a plain white card was 4.81:1, so the tint was the cause. Dark mode passed at 10% (5.82 to 5.90).
 
-**Evidence:** measured by compositing each card background (which is an oklab colour with alpha) over `--app-panel-subtle` and computing the ratio against the rendered text colour.
+**Fix:** `MILESTONE_STATUS_SURFACE_CLASSES` now tints at **8%** instead of 10%, with the reason documented in the module. The stylesheet and class test now asserts `/8`, so the value cannot silently drift back.
 
-| Status tint (10%) | Overdue contrast |
-|---|---|
-| To do | 4.31 |
-| In development | 4.48 |
-| In testing | 4.44 |
-| Ready | 4.46 |
-| In review | 4.47 |
-| Blocked | 4.45 |
-| Done | 4.49 |
-| Cancelled | 4.45 |
+**Verification after fix:**
 
-The same red on a plain white card (before the tint) is 4.81:1, so the tint is the cause. Dark mode is fine (5.82 to 5.90).
+| | Light | Dark |
+|---|---|---|
+| Overdue marker | 4.59 | 6.17 to 6.19 |
+| Meta line | 5.05 to 5.17 | 6.88 to 7.23 |
+| Title | 10.62 to 10.88 | 10.78 to 11.33 |
 
-**Recommended fix (one line):** drop the surface tint from `bg-milestone-*/10` to `bg-milestone-*/8` in `MILESTONE_STATUS_SURFACE_CLASSES`. Recomputing at 8% gives:
+All eight statuses pass. The tint remains visible on both the list cards and the board columns (section 4.1 and 4.3).
 
-| Status tint (8%) | Overdue contrast |
-|---|---|
-| In testing | 4.57 |
-| In review | 4.60 |
-| Blocked | 4.57 |
+### QA-02 (Low, fixed): the row status control was under 24x24
 
-That clears AA on all eight statuses and keeps the tint visible. Alternative, if the 10% strength is preferred: use a darker danger tone for the overdue text, or set the overdue text to `app-text` and carry the warning on the icon and the word.
+**Finding:** WCAG 2.2 AA 2.5.8 asks for a 24 by 24 CSS px target. The badge trigger was 148 by 19 at desktop and 44 by 16 on mobile. The 19 px height predated this branch, but hiding the mobile word made the mobile control shorter still.
 
-**Not fixed in this pass**, because the tint strength is a product decision.
+**Fix:** the badge trigger now carries `min-h-6 min-w-6`, a 24 px floor in both directions, while keeping the compact badge look and the focus ring.
 
-### QA-02 (Low, pre-existing): the row status control is under 24x24
+**Verification after fix:** the trigger is 86 to 148 by 24 at 1280 and 44 by 24 at 390. The hit area is 24 px tall at every width, and the control still opens the status menu with the keyboard and writes nothing on Escape.
 
-**Impact:** WCAG 2.2 AA 2.5.8 asks for a 24x24 CSS px target. The badge trigger is 148x19 at desktop and 44x16 on mobile after the word is hidden. The card itself is a large target, but the status control sits on top of it, so the spacing exception does not apply.
+### QA-03 (Low, fixed): a long title could run under the widest badge
 
-The 19 px height predates this branch. Hiding the mobile word reduces the width and the height is 16 px because the icon-only trigger is shorter.
+**Finding:** the title reserved `pr-32` (128 px) at `sm` and up, while the widest badge (`In development`) is 148 px wide and starts 8 px from the card edge. The title content box therefore extended 16 px into the badge area, so a full line could be covered for its last 16 px. No current title was long enough to show it.
 
-**Recommended fix:** add `min-h-6 min-w-6` to the badge trigger, or accept it and record it as a known exception.
+**Fix:** the title now reserves `sm:pr-40` (160 px), which leaves 16 px of clearance. The comment records the measured badge width and the reason.
 
-### QA-03 (Low, latent): a long title can run 16 px under the widest badge
-
-**Impact:** at `sm` and up the title reserves `pr-32` (128 px). The widest badge, `In development`, is 148 px wide and starts 8 px from the card edge, so the title content box extends 16 px into the badge area. A line that fills its width will be covered by the badge for its last 16 px. No current title is long enough to show it, and the clamp keeps titles to two lines.
-
-**Evidence:** badge widths measured at 1280: 82, 86, 88, 103, 108, 113, 117 and 148. A 420-character title stress test clamped to two lines and its text box reached the badge edge.
-
-**Recommended fix:** use `sm:pr-40` (160 px), which leaves 16 px of clearance.
+**Verification after fix:** with a 420-character title on the 148 px badge card, the text clamps to two lines, the card stays 78 px high, the text ends 29 px before the badge, and the content box clearance is 16 px. At 390 the icon-only badge leaves 62 to 114 px of clearance.
 
 ### Observations
 
@@ -263,18 +258,19 @@ The 19 px height predates this branch. Hiding the mobile word reduces the width 
 
 ---
 
-## 7. Files changed by this QA pass
+## 7. Files changed
 
 | File | Change |
 |---|---|
 | `apps/web/src/features/milestones/milestone-groups.ts` | New pure grouping and count-label helper, used by the list panel |
 | `apps/web/src/features/milestones/milestone-list-panel.tsx` | Uses the helper instead of inline grouping |
+| `apps/web/src/features/milestones/milestone-status-style.ts` | Surface tint at 8%, with the contrast reason documented |
+| `apps/web/src/features/milestones/milestone-status-select.tsx` | `min-h-6 min-w-6` on the badge trigger |
+| `apps/web/src/features/milestones/milestone-list-item.tsx` | Title reserves `sm:pr-40` |
 | `apps/web/src/features/milestones/milestone-groups.test.ts` | New, 10 tests |
-| `apps/web/src/features/milestones/milestone-status-style.test.ts` | New, 10 tests including the stylesheet token guard |
+| `apps/web/src/features/milestones/milestone-status-style.test.ts` | New, 10 tests including the `/8` and stylesheet token guards |
 | `apps/web/src/features/overview/spans.test.ts` | New, 6 tests |
 | `docs/qa-reports/2026-12-01-project-milestone-workspace-ux-final.md` | This report |
-
-No product styling or behaviour was changed during this pass.
 
 ---
 
@@ -288,9 +284,4 @@ No product styling or behaviour was changed during this pass.
 
 ## 9. Recommendation
 
-Ship after two one-line changes:
-
-1. `MILESTONE_STATUS_SURFACE_CLASSES` at 8% instead of 10%, which fixes QA-01 and keeps the tint.
-2. `sm:pr-40` on the list card title, which closes QA-03 before a long title is ever used.
-
-QA-02 can follow as a separate accessibility task because it predates this branch. With those changes the branch has no known functional or accessibility defects in the reviewed surfaces.
+Ship it. The three findings are fixed, the fixes are measured in both themes and at mobile width, the automated suite is green, and the production build passes. The `/8` tint and the 24 px badge floor are both covered by tests or by the recorded measurements so they cannot regress silently.
