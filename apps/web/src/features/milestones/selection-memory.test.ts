@@ -17,34 +17,22 @@ import {
 	rememberOpenMilestone,
 	resolveSelectedTab,
 } from "./selection-memory";
+import {
+	installWindowStorage,
+	type TestStorage,
+} from "./window-storage.test-support";
 
-/** A tiny localStorage replacement for the test process. */
-class FakeStorage {
-	private data = new Map<string, string>();
-
-	getItem(key: string): string | null {
-		return this.data.get(key) ?? null;
-	}
-
-	setItem(key: string, value: string): void {
-		this.data.set(key, value);
-	}
-
-	removeItem(key: string): void {
-		this.data.delete(key);
-	}
-}
-
-let storage: FakeStorage;
+let storage: TestStorage;
+let restoreWindow: () => void;
 
 beforeEach(() => {
-	storage = new FakeStorage();
-	// The module reads the browser global lazily, so a minimal window is enough.
-	(globalThis as { window?: unknown }).window = { localStorage: storage };
+	const installed = installWindowStorage();
+	storage = installed.storage;
+	restoreWindow = installed.restore;
 });
 
 afterEach(() => {
-	delete (globalThis as { window?: unknown }).window;
+	restoreWindow();
 });
 
 describe("milestone selection memory", () => {

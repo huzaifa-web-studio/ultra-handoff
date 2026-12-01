@@ -13,37 +13,22 @@ import {
 	writeMilestoneFilters,
 } from "./milestone-filter-memory";
 import { EMPTY_MILESTONE_FILTERS, type MilestoneFilters } from "./schema";
+import {
+	installWindowStorage,
+	type TestStorage,
+} from "./window-storage.test-support";
 
-/** A minimal localStorage that works in the test runtime. */
-function makeStorage() {
-	const store = new Map<string, string>();
-
-	return {
-		getItem: (key: string) => store.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			store.set(key, value);
-		},
-		removeItem: (key: string) => {
-			store.delete(key);
-		},
-	};
-}
-
-let storage: ReturnType<typeof makeStorage>;
+let storage: TestStorage;
+let restoreWindow: () => void;
 
 beforeEach(() => {
-	storage = makeStorage();
-	Object.defineProperty(globalThis, "window", {
-		value: { localStorage: storage },
-		configurable: true,
-	});
+	const installed = installWindowStorage();
+	storage = installed.storage;
+	restoreWindow = installed.restore;
 });
 
 afterEach(() => {
-	Object.defineProperty(globalThis, "window", {
-		value: undefined,
-		configurable: true,
-	});
+	restoreWindow();
 });
 
 const FILTERS: MilestoneFilters = {
