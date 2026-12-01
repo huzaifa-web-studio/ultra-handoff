@@ -40,10 +40,16 @@ describe("milestone status maps", () => {
 		}
 	});
 
-	test("surface tints use the status ink at ten percent, not the pastel badge", () => {
+	test("surface tints use the status ink at eight percent, not the pastel badge", () => {
+		/*
+		 * Eight percent, not ten: ten pushed the overdue marker below the 4.5:1
+		 * AA floor on every light tint. This test pins the value that the
+		 * contrast audit approved, so a future "make it stronger" cannot
+		 * silently reintroduce the failure.
+		 */
 		for (const status of MILESTONE_STATUSES) {
 			expect(MILESTONE_STATUS_SURFACE_CLASSES[status]).toBe(
-				`bg-milestone-${kebab(status)}/10`,
+				`bg-milestone-${kebab(status)}/8`,
 			);
 		}
 	});

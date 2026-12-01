@@ -110,7 +110,13 @@ export function MilestoneStatusSelect({
 				<SelectTrigger
 					size="sm"
 					className={cn(
-						"h-auto w-fit gap-1 border-0 px-2 py-0.5 text-[0.625rem] font-semibold tracking-widest uppercase",
+						/*
+						 * A 24 px floor meets the WCAG 2.2 target size minimum on the
+						 * one control that sits over another target. The badge keeps
+						 * its compact look, but the hit area is a real touch target on
+						 * a phone as well as with a mouse.
+						 */
+						"h-auto min-h-6 min-w-6 w-fit gap-1 border-0 px-2 py-0.5 text-[0.625rem] font-semibold tracking-widest uppercase",
 						"data-[size=sm]:h-auto data-[size=sm]:px-2 data-[size=sm]:py-0.5",
 						"hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring/30",
 						"[&_svg]:size-3! [&>svg]:text-current",

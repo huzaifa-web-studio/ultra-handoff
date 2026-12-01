@@ -75,8 +75,13 @@ export function MilestoneListItem({
 				onClick={onSelect}
 				className="flex w-full cursor-pointer flex-col gap-2 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 			>
-				{/* The right padding keeps the title clear of the status control. */}
-				<span className="line-clamp-2 pr-16 text-sm font-medium text-app-text sm:pr-32">
+				{/*
+				 * The right padding keeps the title clear of the status control.
+				 * At `sm` and up the widest badge ("In development") is 148 px
+				 * plus its 8 px inset, so 160 px (pr-40) leaves real clearance.
+				 * On a phone the badge is icon only and pr-16 is enough.
+				 */}
+				<span className="line-clamp-2 pr-16 text-sm font-medium text-app-text sm:pr-40">
 					{milestone.title}
 				</span>
 

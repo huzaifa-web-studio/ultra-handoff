@@ -47,17 +47,23 @@ export const MILESTONE_STATUS_TEXT_CLASSES: Record<MilestoneStatus, string> = {
  * Why not the badge token: the badge uses a solid pastel so a small label is
  * readable. A whole column or card needs the status ink at low opacity, which
  * tints the surface without competing with the title, the rows or the border.
+ *
+ * Why eight percent rather than ten: at ten the card surface darkened enough
+ * that the overdue marker (danger on the tint) measured 4.31 to 4.49:1 in
+ * light mode, below the 4.5:1 AA floor. Eight percent keeps that text at 4.57
+ * or better on every status while the tint stays visible. Dark mode passed at
+ * both values, so one number covers both themes.
  */
 export const MILESTONE_STATUS_SURFACE_CLASSES: Record<MilestoneStatus, string> =
 	{
-		todo: "bg-milestone-todo/10",
-		in_development: "bg-milestone-in-development/10",
-		in_testing: "bg-milestone-in-testing/10",
-		ready: "bg-milestone-ready/10",
-		in_review: "bg-milestone-in-review/10",
-		blocked: "bg-milestone-blocked/10",
-		done: "bg-milestone-done/10",
-		cancelled: "bg-milestone-cancelled/10",
+		todo: "bg-milestone-todo/8",
+		in_development: "bg-milestone-in-development/8",
+		in_testing: "bg-milestone-in-testing/8",
+		ready: "bg-milestone-ready/8",
+		in_review: "bg-milestone-in-review/8",
+		blocked: "bg-milestone-blocked/8",
+		done: "bg-milestone-done/8",
+		cancelled: "bg-milestone-cancelled/8",
 	};
 
 /** Text plus the matching tinted background, for the badge. */
