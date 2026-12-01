@@ -29,6 +29,12 @@ export function NavMain({
 		url: string;
 		icon?: React.ReactNode;
 		isActive?: boolean;
+		/*
+		 * Optional trailing slot for a leaf row, such as the notifications
+		 * unread count. It is rendered inside the button so assistive tech
+		 * reads the count as part of the row, not as a stray sibling.
+		 */
+		badge?: React.ReactNode;
 		items?: {
 			title: string;
 			url: string;
@@ -111,6 +117,8 @@ export function NavMain({
 							<SidebarMenuButton
 								href={item.url}
 								isActive={pathname === item.url}
+								// Announce the current page, matching NavProjects.
+								aria-current={pathname === item.url ? "page" : undefined}
 								onClick={(e: React.MouseEvent) => {
 									e.preventDefault();
 									navigate({ to: item.url });
@@ -118,7 +126,8 @@ export function NavMain({
 								tooltip={item.title}
 							>
 								{item.icon}
-								<span>{item.title}</span>
+								<span className="truncate">{item.title}</span>
+								{item.badge}
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					),

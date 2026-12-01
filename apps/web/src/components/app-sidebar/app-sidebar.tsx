@@ -6,9 +6,10 @@ import {
 	SidebarRail,
 } from "@org/ui/components/sidebar";
 
-import { LayoutDashboardIcon, Settings2Icon } from "lucide-react";
+import { BellIcon, LayoutDashboardIcon, Settings2Icon } from "lucide-react";
 import type * as React from "react";
 import { authClient } from "#/features/auth/client";
+import { NotificationNavBadge } from "#/features/notifications/notification-nav-badge";
 import { canManageMembers } from "#/features/organization/permissions";
 import { NavMain } from "./nav-main";
 import { NavMessages } from "./nav-messages";
@@ -54,6 +55,19 @@ export function AppSidebar({
 									title: "Dashboard",
 									url: `/${orgSlug}`,
 									icon: <LayoutDashboardIcon />,
+								},
+								{
+									/*
+									 * Notifications sit beside the dashboard because
+									 * they are a daily surface: the bell in the header
+									 * is the glance, this row is the full page. The
+									 * badge reuses the bell's query, so it costs no
+									 * extra request.
+									 */
+									title: "Notifications",
+									url: `/${orgSlug}/notifications`,
+									icon: <BellIcon />,
+									badge: <NotificationNavBadge orgSlug={orgSlug} />,
 								},
 								{
 									title: "Settings",
