@@ -97,7 +97,16 @@ export function MilestoneListItem({
 					)}
 
 					<span className="ml-auto">
-						<MilestoneAssigneeStack assignees={milestone.assignees} />
+						{/*
+						 * Non-interactive on purpose: this stack sits inside the
+						 * selection button, and a profile link inside a button is
+						 * invalid nesting. The detail pane owns the interactive
+						 * avatars.
+						 */}
+						<MilestoneAssigneeStack
+							assignees={milestone.assignees}
+							interactive={false}
+						/>
 					</span>
 				</span>
 			</button>

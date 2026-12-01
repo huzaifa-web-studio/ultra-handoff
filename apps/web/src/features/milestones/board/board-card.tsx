@@ -104,7 +104,15 @@ function BoardCardBody({ milestone }: { milestone: MilestoneSummary }) {
 			</span>
 
 			<span className="mt-2 flex items-center justify-between gap-2">
-				<MilestoneAssigneeStack assignees={milestone.assignees} />
+				{/*
+				 * Non-interactive on purpose: the card body is a button, so a
+				 * profile link here would be nested interactive content. The
+				 * detail sheet keeps the interactive avatars.
+				 */}
+				<MilestoneAssigneeStack
+					assignees={milestone.assignees}
+					interactive={false}
+				/>
 			</span>
 		</>
 	);
@@ -167,16 +175,21 @@ export function BoardCard({
 			<div className="absolute top-1.5 right-1.5 flex flex-col gap-0.5">
 				{canDrag && (
 					<>
-						<button
-							type="button"
-							aria-label={`Drag ${milestone.title}`}
-							tabIndex={-1}
+						{/*
+						 * Pointer-only affordance. It is hidden from assistive
+						 * technology on purpose: it has no keyboard action, and
+						 * exposing a "Drag" button that cannot be operated from the
+						 * keyboard is worse than hiding it. The Move menu below is
+						 * the accessible and touch alternative.
+						 */}
+						<span
+							aria-hidden="true"
 							className="inline-flex size-7 cursor-grab items-center justify-center text-app-text-muted transition-colors hover:bg-app-selected active:cursor-grabbing"
 							style={{ touchAction: "none" }}
 							{...listeners}
 						>
 							<GripVerticalIcon className="size-3.5" aria-hidden />
-						</button>
+						</span>
 
 						<DropdownMenuTrigger>
 							<Button

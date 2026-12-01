@@ -36,10 +36,12 @@ import {
 } from "@org/ui/components/resizable";
 import { Sheet } from "@org/ui/components/sheet";
 import { useQueryClient } from "@tanstack/react-query";
+import { PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { HoverCardSuppressor } from "#/components/member-hover-card";
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
+import { useProjectActions } from "#/features/projects/project-actions";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { MilestoneBoardView } from "./board/board-view";
@@ -98,6 +100,7 @@ export function MilestonePage({
 
 	const isDesktop = useMediaQuery("(min-width: 1024px)");
 	const queryClient = useQueryClient();
+	const { openCreateMilestone } = useProjectActions();
 
 	// The remembered filters and view, read once per mounted project.
 	const memory = useMemo(
@@ -214,6 +217,14 @@ export function MilestonePage({
 		0,
 	);
 	const boardTotal = boardData?.counts.all ?? 0;
+
+	/*
+	 * The board is the status axis, so a status chosen in the list view does not
+	 * apply to it. The board empty state judges the other filters only; counting
+	 * the list status would show "No milestones match these filters" when the
+	 * board is merely switched on.
+	 */
+	const boardHasFilters = hasActiveFilters({ ...filters, status: "active" });
 
 	const shown = view === "list" ? milestones.length : boardShown;
 	const total = view === "list" ? listTotal : boardTotal;
@@ -373,6 +384,44 @@ export function MilestonePage({
 								/>
 							))}
 						</div>
+					) : boardTotal === 0 ? (
+						/*
+						 * One empty state for the whole board, not eight identical
+						 * "No milestones" columns. An empty column is meaningful
+						 * when other columns have work; when every column is empty
+						 * the board itself is empty.
+						 */
+						<output className="flex h-full min-w-0 flex-col items-center justify-center gap-2 border border-app-border bg-app-panel p-8 text-center">
+							<p className="text-sm font-medium text-app-text">
+								{boardHasFilters
+									? "No milestones match these filters"
+									: "No milestones yet"}
+							</p>
+							<p className="max-w-sm text-xs text-app-text-muted">
+								{boardHasFilters
+									? "Try a different assignee or due date, or clear the search."
+									: "Break the work into small, checkable pieces so everyone knows what is next."}
+							</p>
+
+							{boardHasFilters ? (
+								<Button
+									size="sm"
+									variant="outline"
+									onPress={() =>
+										handleFiltersChange({ ...EMPTY_MILESTONE_FILTERS })
+									}
+								>
+									Clear filters
+								</Button>
+							) : (
+								canWrite && (
+									<Button size="sm" onPress={openCreateMilestone}>
+										<PlusIcon aria-hidden />
+										Create the first milestone
+									</Button>
+								)
+							)}
+						</output>
 					) : (
 						<MilestoneBoardView
 							columns={boardColumns}

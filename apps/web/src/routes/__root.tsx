@@ -17,6 +17,10 @@ import { useAuthBroadcast } from "#/features/auth/sync";
 import { FileViewerProvider } from "#/features/files/file-viewer-provider";
 import { SwitchBlockedDialog } from "#/features/organization/switch-blocked-dialog";
 
+/** The webfont stylesheet, named once so the head and shell cannot drift. */
+const FONT_STYLESHEET_HREF =
+	"https://fonts.googleapis.com/css2?family=Oxanium:wght@600;700;800&family=Outfit:wght@400;500&display=swap";
+
 export const Route = createRootRoute({
 	head: () => ({
 		meta: [
@@ -37,6 +41,20 @@ export const Route = createRootRoute({
 			},
 		],
 		links: [
+			/*
+			 * Fonts are declared here, not with a CSS `@import`.
+			 *
+			 * Why: a CSS `@import` cannot be discovered until the app stylesheet
+			 * has downloaded and parsed, which makes the font request serial and
+			 * render blocking. `display=swap` keeps text visible while the webfont
+			 * loads. The two preconnects that warm the font origins also live in the
+			 * document shell, so they are part of the initial HTML instead of being
+			 * discovered after the app stylesheet has parsed.
+			 */
+			{
+				rel: "stylesheet",
+				href: FONT_STYLESHEET_HREF,
+			},
 			{
 				rel: "stylesheet",
 				href: appCss,
@@ -154,6 +172,18 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 		 */
 		<html lang="en" suppressHydrationWarning>
 			<head>
+				{/*
+				 * Preconnects belong in the initial HTML, not in the route head
+				 * data, so they are not discovered only after the stylesheets
+				 * have parsed. React hoists stylesheets, so these remain a hint
+				 * for the font file origins rather than a strict ordering.
+				 */}
+				<link rel="preconnect" href="https://fonts.googleapis.com" />
+				<link
+					rel="preconnect"
+					href="https://fonts.gstatic.com"
+					crossOrigin="anonymous"
+				/>
 				<HeadContent />
 			</head>
 			<body>
