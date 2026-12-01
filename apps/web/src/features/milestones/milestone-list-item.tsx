@@ -1,9 +1,14 @@
 /**
- * One milestone row in the list pane.
+ * One milestone card in the list pane.
  *
- * Why a container with two controls instead of one button: the row selects the
+ * Why a card instead of a table row: the list is a vertical stream of work, not
+ * a dense grid. Giving every milestone its own border and a gap to its
+ * neighbours makes the title, due date and status easier to scan than a stack
+ * of divider lines.
+ *
+ * Why a container with two controls instead of one button: the card selects the
  * milestone, and its status badge is also a control. A button cannot be nested
- * inside a button, so the row is a plain container with a real selection button
+ * inside a button, so the card is a plain container with a real selection button
  * and a sibling status picker. Both stay keyboard reachable, and neither steals
  * the other's press.
  *
@@ -53,10 +58,10 @@ export function MilestoneListItem({
 	return (
 		<div
 			className={cn(
-				"relative border-l-2 transition-colors",
+				"relative border transition-colors",
 				selected
 					? "border-app-focus bg-app-selected"
-					: "border-transparent hover:bg-app-panel-subtle",
+					: "border-app-border bg-app-panel hover:border-app-border-strong",
 			)}
 		>
 			<button
@@ -64,10 +69,10 @@ export function MilestoneListItem({
 				type="button"
 				aria-current={selected ? "true" : undefined}
 				onClick={onSelect}
-				className="flex w-full cursor-pointer flex-col gap-2 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+				className="flex w-full cursor-pointer flex-col gap-2 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 			>
 				{/* The right padding keeps the title clear of the status control. */}
-				<span className="line-clamp-2 pr-32 text-sm font-medium text-app-text">
+				<span className="line-clamp-2 pr-16 text-sm font-medium text-app-text sm:pr-32">
 					{milestone.title}
 				</span>
 
@@ -111,7 +116,7 @@ export function MilestoneListItem({
 				</span>
 			</button>
 
-			<div className="absolute top-2.5 right-3">
+			<div className="absolute top-2 right-2">
 				<MilestoneStatusSelect
 					status={milestone.status}
 					onChange={onChangeStatus}

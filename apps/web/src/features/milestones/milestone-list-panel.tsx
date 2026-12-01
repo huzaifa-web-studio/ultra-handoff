@@ -94,16 +94,13 @@ export function MilestoneListPanel({
 	return (
 		<section
 			aria-label="Milestones"
-			className="flex h-full min-h-0 flex-col border border-app-border bg-app-panel"
+			className="flex h-full min-h-0 flex-col border border-app-border bg-app-panel-subtle"
 		>
 			<ScrollArea className="min-h-0 flex-1 overscroll-contain">
 				{isPending ? (
 					<div className="flex flex-col gap-2 p-3">
 						{["a", "b", "c", "d", "e"].map((row) => (
-							<div
-								key={row}
-								className="h-16 animate-pulse bg-app-panel-subtle"
-							/>
+							<div key={row} className="h-16 animate-pulse bg-app-panel" />
 						))}
 					</div>
 				) : isError ? (
@@ -159,7 +156,7 @@ export function MilestoneListPanel({
 									 * partially loaded group says "3 of 8" instead of
 									 * pretending the page is the whole group.
 									 */}
-									<div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-app-border bg-app-panel px-4 py-2">
+									<div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-app-border bg-app-panel-subtle px-4 py-2">
 										<h3
 											className={cn(
 												"flex min-w-0 items-center gap-2 text-xs font-semibold tracking-wider uppercase",
@@ -174,7 +171,7 @@ export function MilestoneListPanel({
 										</span>
 									</div>
 
-									<ul className="flex flex-col divide-y divide-app-border">
+									<ul className="flex flex-col gap-2 p-3">
 										{group.items.map((milestone) => (
 											<li key={milestone.id}>
 												<MilestoneListItem
