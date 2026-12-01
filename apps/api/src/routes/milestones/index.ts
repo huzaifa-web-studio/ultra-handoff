@@ -25,6 +25,7 @@ import {
 	createMilestone,
 	deleteMilestone,
 	getMilestone,
+	listMilestoneBoard,
 	listMilestones,
 	lockMilestone,
 	setMilestoneAssignees,
@@ -38,6 +39,7 @@ import {
 } from "../../services/milestone/scope";
 import { dispatchNotificationDeliveries } from "../../services/notification-dispatch.service";
 import {
+	parseMilestoneBoardQuery,
 	parseMilestoneQuery,
 	publishMilestoneCreated,
 	publishMilestoneDeleted,
@@ -49,6 +51,7 @@ import {
 	dateField,
 	descriptionField,
 	estimateField,
+	milestoneBoardQuery,
 	milestoneParams,
 	milestoneQuery,
 	noteField,
@@ -76,6 +79,30 @@ export const milestoneRoutes = new Elysia({ name: "milestones" })
 			}
 		},
 		{ tenant: true, params: projectParams, query: milestoneQuery },
+	)
+	/**
+	 * The board.
+	 *
+	 * Registered before the `:milestoneId` read so a literal `board` segment is
+	 * never parsed as a milestone id. It returns every status column, each
+	 * capped, plus the exact per column totals.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/milestones/board",
+		async ({ tenant, status, params, query }) => {
+			try {
+				return await listMilestoneBoard(
+					tenant,
+					params.projectId,
+					parseMilestoneBoardQuery(query),
+				);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not load the board."),
+				});
+			}
+		},
+		{ tenant: true, params: projectParams, query: milestoneBoardQuery },
 	)
 	/** Create a milestone. Owners, admins and members only. */
 	.post(

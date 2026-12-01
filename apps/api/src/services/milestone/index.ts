@@ -18,6 +18,7 @@ export {
 	requireMilestoneAccess,
 	requireProject,
 } from "./access";
+export { listMilestoneBoard } from "./board";
 export { toggleMilestoneChecklist } from "./checklist";
 export {
 	EMPTY_MILESTONE_COUNTS,
@@ -34,12 +35,17 @@ export type {
 	CommentRecord,
 	CreateMilestoneInput,
 	MilestoneAssigneeRow,
+	MilestoneBoardColumn,
+	MilestoneBoardQuery,
+	MilestoneBoardResult,
 	MilestoneCounts,
 	MilestoneDetail,
 	MilestoneDetailResult,
+	MilestoneDueFilter,
 	MilestoneListQuery,
 	MilestoneListResult,
 	MilestoneRecord,
+	MilestoneScopeFilters,
 	MilestoneSummary,
 	MilestoneTimelineComment,
 	MilestoneUpdateResult,

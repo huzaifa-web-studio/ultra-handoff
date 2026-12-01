@@ -93,6 +93,16 @@ describe("milestone selection memory", () => {
 		expect(resolveSelectedTab("acme", "website", "m-1", "scope")).toBe("scope");
 	});
 
+	it("lets an explicit Overview choice beat the remembered tab", () => {
+		// Regression: the URL used to drop `overview`, so clicking the Overview
+		// tab fell back to the remembered Comments tab and looked like a no-op.
+		rememberOpenMilestone("acme", "website", "m-1", "comments");
+
+		expect(resolveSelectedTab("acme", "website", "m-1", "overview")).toBe(
+			"overview",
+		);
+	});
+
 	it("falls back to the remembered tab when the link omits one", () => {
 		rememberOpenMilestone("acme", "website", "m-1", "comment:root-1");
 

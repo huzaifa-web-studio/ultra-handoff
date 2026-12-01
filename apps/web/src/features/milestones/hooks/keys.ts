@@ -9,7 +9,7 @@
  */
 
 import { ApiRequestError } from "#/lib/api";
-import type { MilestoneFilters } from "../schema";
+import type { MilestoneBoardFilters, MilestoneFilters } from "../schema";
 
 export function milestonesKey(orgSlug: string, projectId: string) {
 	return ["organization", orgSlug, "milestones", projectId] as const;
@@ -22,6 +22,15 @@ export function listKey(
 	filters: MilestoneFilters,
 ) {
 	return [...milestonesKey(orgSlug, projectId), "list", filters] as const;
+}
+
+/** One filtered board. Shares the list prefix, so one invalidation reaches it. */
+export function boardKey(
+	orgSlug: string,
+	projectId: string,
+	filters: MilestoneBoardFilters,
+) {
+	return [...milestonesKey(orgSlug, projectId), "board", filters] as const;
 }
 
 /** One milestone detail. Exported so other feature modules can patch it. */

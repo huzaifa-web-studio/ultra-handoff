@@ -50,6 +50,26 @@ export type MilestoneStatusFilter = "all" | "active" | MilestoneStatus;
 
 export type MilestoneSort = "dueDate" | "createdAt" | "title";
 
+/**
+ * The due date window the toolbar can ask for.
+ *
+ * `none` means "no due date yet", which is a real planning answer rather than
+ * an empty state, so it is a filter value of its own.
+ */
+export type MilestoneDueFilter =
+	| "any"
+	| "overdue"
+	| "today"
+	| "week"
+	| "month"
+	| "none";
+
+/** The lock state filter. `any` keeps locked and unlocked work together. */
+export type MilestoneLockedFilter = "any" | "locked" | "unlocked";
+
+/** The two ways to read the milestone section. */
+export type MilestoneView = "list" | "board";
+
 /** Longest accepted title. Mirrors the API. */
 export const MILESTONE_TITLE_MAX = 160;
 
@@ -78,6 +98,15 @@ export const MILESTONE_DATE_YEARS_FORWARD = 10;
 /** Rows per list page. */
 export const MILESTONE_PAGE_SIZE = 25;
 
+/**
+ * Cards per board column.
+ *
+ * The board is capped per column so a project with a long history never sends
+ * its whole history to the browser. A capped column says so and links to the
+ * filtered list instead of truncating silently.
+ */
+export const MILESTONE_BOARD_COLUMN_LIMIT = 50;
+
 /** Everything the list request accepts. */
 export type MilestoneFilters = {
 	search: string;
@@ -85,6 +114,31 @@ export type MilestoneFilters = {
 	sort: MilestoneSort;
 	direction: "asc" | "desc";
 	pageSize: number;
+	/** User ids, merged with `mine` on the server. */
+	assigneeUserIds: string[];
+	/** True when the caller asked for their own assigned work. */
+	mine: boolean;
+	due: MilestoneDueFilter;
+	locked: MilestoneLockedFilter;
+};
+
+/** The filters the board honours. Status is the columns, so it is absent. */
+export type MilestoneBoardFilters = Pick<
+	MilestoneFilters,
+	"search" | "assigneeUserIds" | "mine" | "due" | "locked"
+>;
+
+/** The neutral filter set, used by the memory and by Clear filters. */
+export const EMPTY_MILESTONE_FILTERS: MilestoneFilters = {
+	search: "",
+	status: "active",
+	sort: "dueDate",
+	direction: "asc",
+	pageSize: MILESTONE_PAGE_SIZE,
+	assigneeUserIds: [],
+	mine: false,
+	due: "any",
+	locked: "any",
 };
 
 /** True when a value is one of the five statuses. */

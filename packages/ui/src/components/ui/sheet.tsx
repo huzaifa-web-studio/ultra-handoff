@@ -69,11 +69,18 @@ function SheetOverlay({
  * `full` is used by the mobile milestone detail, where the sheet replaces the
  * whole screen.
  */
-export type SheetSize = "default" | "wide" | "full";
+export type SheetSize = "default" | "wide" | "detail" | "full";
 
 const SHEET_SIZE_CLASSES: Record<SheetSize, string> = {
 	default: "",
 	wide: "data-[side=left]:sm:max-w-lg! data-[side=right]:sm:max-w-lg!",
+	/*
+	 * A detail pane that needs to sit beside a board: wide enough for the
+	 * milestone tabs and the discussion, but never the whole screen, so the
+	 * board stays visible behind it on a desktop.
+	 */
+	detail:
+		"data-[side=left]:sm:max-w-[min(46rem,65vw)]! data-[side=right]:sm:max-w-[min(46rem,65vw)]!",
 	full: "data-[side=left]:w-full! data-[side=right]:w-full! data-[side=left]:sm:max-w-none! data-[side=right]:sm:max-w-none!",
 };
 

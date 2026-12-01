@@ -14,7 +14,11 @@ import {
 	readApiError,
 	readApiErrorStatus,
 } from "#/lib/api";
-import type { MilestoneFilters, MilestoneStatus } from "./schema";
+import type {
+	MilestoneBoardFilters,
+	MilestoneFilters,
+	MilestoneStatus,
+} from "./schema";
 
 /** Any subset of fields. This is what autosave sends. */
 export type MilestonePatch = {
@@ -29,6 +33,28 @@ export type MilestonePatch = {
 	assigneeUserIds?: string[];
 };
 
+/**
+ * Turn the toolbar filters into the query the API accepts.
+ *
+ * Why one helper: the list and the board share four filters, and a difference
+ * in how one serializes them would make the same toolbar show different work
+ * per view. Empty and neutral values are omitted so an ordinary request stays
+ * short.
+ */
+function filterQuery(filters: MilestoneBoardFilters) {
+	return {
+		...(filters.search ? { search: filters.search } : {}),
+		...(filters.assigneeUserIds.length > 0
+			? { assignee: filters.assigneeUserIds.join(",") }
+			: {}),
+		...(filters.mine ? { mine: "true" } : {}),
+		...(filters.due !== "any" ? { due: filters.due } : {}),
+		...(filters.locked !== "any"
+			? { locked: filters.locked === "locked" ? "true" : "false" }
+			: {}),
+	};
+}
+
 /** Read one page of milestones for a project. */
 export async function fetchMilestones(
 	orgSlug: string,
@@ -41,12 +67,12 @@ export async function fetchMilestones(
 		.projects({ projectId })
 		.milestones.get({
 			query: {
+				...filterQuery(filters),
 				status: filters.status,
 				sort: filters.sort,
 				direction: filters.direction,
 				page: String(page),
 				pageSize: String(filters.pageSize),
-				...(filters.search ? { search: filters.search } : {}),
 			},
 		});
 
@@ -64,11 +90,47 @@ export async function fetchMilestones(
 	return response.data;
 }
 
+/** Read the board: every status column, each capped by the API. */
+export async function fetchMilestoneBoard(
+	orgSlug: string,
+	projectId: string,
+	filters: MilestoneBoardFilters,
+	columnLimit: number,
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.milestones.board.get({
+			query: {
+				...filterQuery(filters),
+				limit: String(columnLimit),
+			},
+		});
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not load the board."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not load the board.", 0);
+	}
+
+	return response.data;
+}
+
 export type MilestonesResponse = Awaited<ReturnType<typeof fetchMilestones>>;
 export type MilestoneSummary = MilestonesResponse["milestones"][number];
 export type MilestoneCounts = MilestonesResponse["counts"];
 export type MilestoneViewer = MilestonesResponse["viewer"];
 export type MilestoneAssignee = MilestoneSummary["assignees"][number];
+
+export type MilestoneBoardResponse = Awaited<
+	ReturnType<typeof fetchMilestoneBoard>
+>;
+export type MilestoneBoardColumn = MilestoneBoardResponse["columns"][number];
 
 /** One milestone with the full editor document. */
 export async function fetchMilestone(

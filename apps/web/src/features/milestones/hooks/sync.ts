@@ -20,9 +20,12 @@ import type {
 	MilestoneViewer,
 } from "../api";
 import {
+	type MilestoneBoardData,
 	type MilestonePages,
 	patchMilestoneRow,
+	removeMilestoneFromBoard,
 	removeMilestoneRow,
+	upsertMilestoneInBoard,
 } from "../cache";
 import { normalizeDay } from "../schema";
 import { milestoneDetailKey, milestonesKey } from "./keys";
@@ -69,6 +72,14 @@ export function syncMilestone(
 		{ queryKey: [...milestonesKey(orgSlug, projectId), "list"] },
 		(data) => (data ? patchMilestoneRow(data, summary) : data),
 	);
+
+	// The board keeps the same rows in status columns. A save that changed the
+	// status has to move the card and adjust the column totals, not just replace
+	// it in place.
+	queryClient.setQueriesData<MilestoneBoardData>(
+		{ queryKey: [...milestonesKey(orgSlug, projectId), "board"] },
+		(data) => (data ? upsertMilestoneInBoard(data, summary) : data),
+	);
 }
 
 /** One realtime milestone change, as the client applies it. */
@@ -99,15 +110,24 @@ export function applyMilestoneEvent(
 	const listQuery = {
 		queryKey: [...milestonesKey(orgSlug, projectId), "list"],
 	};
+	const boardQuery = {
+		queryKey: [...milestonesKey(orgSlug, projectId), "board"],
+	};
 
 	if (event.kind === "created") {
+		// A new row has no known column position on the client, so both surfaces
+		// refetch rather than guess where it belongs.
 		void queryClient.invalidateQueries(listQuery);
+		void queryClient.invalidateQueries(boardQuery);
 		return;
 	}
 
 	if (event.kind === "deleted") {
 		queryClient.setQueriesData<MilestonePages>(listQuery, (data) =>
 			data ? removeMilestoneRow(data, event.milestoneId) : data,
+		);
+		queryClient.setQueriesData<MilestoneBoardData>(boardQuery, (data) =>
+			data ? removeMilestoneFromBoard(data, event.milestoneId) : data,
 		);
 
 		queryClient.removeQueries({
@@ -126,6 +146,12 @@ export function applyMilestoneEvent(
 
 	queryClient.setQueriesData<MilestonePages>(listQuery, (data) =>
 		data ? patchMilestoneRow(data, summary) : data,
+	);
+
+	// The board moves a card whose status changed and replaces it in place
+	// otherwise, so a remote edit never flickers the whole board.
+	queryClient.setQueriesData<MilestoneBoardData>(boardQuery, (data) =>
+		data ? upsertMilestoneInBoard(data, summary) : data,
 	);
 
 	// The broadcast carries the summary, not the body, so merging keeps the
@@ -160,7 +186,7 @@ export function useInvalidateMilestones(orgSlug: string, projectId: string) {
 		]);
 }
 
-/** Invalidate only the list pages, used after a status change. */
+/** Invalidate only the list and board, used after a status change. */
 export function useInvalidateMilestoneList(orgSlug: string, projectId: string) {
 	const queryClient = useQueryClient();
 
@@ -168,6 +194,9 @@ export function useInvalidateMilestoneList(orgSlug: string, projectId: string) {
 		Promise.all([
 			queryClient.invalidateQueries({
 				queryKey: [...milestonesKey(orgSlug, projectId), "list"],
+			}),
+			queryClient.invalidateQueries({
+				queryKey: [...milestonesKey(orgSlug, projectId), "board"],
 			}),
 			invalidateProjectOverview(queryClient, orgSlug, projectId),
 			invalidateWorkspaceOverview(queryClient, orgSlug),

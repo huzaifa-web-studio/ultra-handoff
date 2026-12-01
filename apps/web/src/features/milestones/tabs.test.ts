@@ -96,11 +96,11 @@ describe("resolveMilestoneTab", () => {
 });
 
 describe("the URL contract", () => {
-	it("accepts every known tab and drops overview", () => {
+	it("accepts every known tab, including overview", () => {
+		expect(parseMilestoneTabSearch("overview")).toBe("overview");
 		expect(parseMilestoneTabSearch("changes")).toBe("changes");
 		expect(parseMilestoneTabSearch("scope:abc")).toBe("scope:abc");
 		expect(parseMilestoneTabSearch("comment:abc")).toBe("comment:abc");
-		expect(parseMilestoneTabSearch("overview")).toBeNull();
 	});
 
 	it("drops anything malformed", () => {
@@ -109,8 +109,8 @@ describe("the URL contract", () => {
 		expect(parseMilestoneTabSearch(42)).toBeNull();
 	});
 
-	it("keeps the default tab out of the URL", () => {
-		expect(toMilestoneTabSearchValue("overview")).toBeNull();
+	it("writes overview explicitly, so it wins over the remembered tab", () => {
+		expect(toMilestoneTabSearchValue("overview")).toBe("overview");
 		expect(toMilestoneTabSearchValue("scope:abc")).toBe("scope:abc");
 	});
 

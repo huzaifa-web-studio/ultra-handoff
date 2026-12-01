@@ -5,12 +5,13 @@
  * changes, deep links work and the back button behaves correctly. A nav of
  * links is the accessible pattern for URL driven tabs.
  *
- * The bar also owns the details toggle. The toggle is the only control that
- * affects the layout above it, and keeping it on the tab row means the row never
- * moves when the header collapses.
+ * The right side carries the two project actions: pin (a personal sidebar
+ * preference) and New milestone. Both are icon buttons with a tooltip and a
+ * real accessible name, so the bar stays compact now that the identity block
+ * lives on the Overview tab.
  *
  * The bar is not sticky because the project workspace itself is a fixed height
- * column now, so the bar is already outside the scrolling area of each tab.
+ * column, so the bar is already outside the scrolling area of each tab.
  *
  * Used by: project-workspace.tsx.
  */
@@ -20,14 +21,17 @@ import { Tooltip, TooltipTrigger } from "@org/ui/components/tooltip";
 import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
-	ChevronsDownIcon,
-	ChevronsUpIcon,
 	LayoutDashboardIcon,
 	type LucideIcon,
 	MessageSquareIcon,
 	MilestoneIcon,
+	PinIcon,
+	PinOffIcon,
+	PlusIcon,
 	SettingsIcon,
 } from "lucide-react";
+
+import { useProjectActions } from "./project-actions";
 
 type ProjectTab = {
 	label: string;
@@ -85,40 +89,36 @@ function projectTabs(orgSlug: string, projectSlug: string): ProjectTab[] {
 export function ProjectTabs({
 	orgSlug,
 	projectSlug,
-	detailsCollapsed,
-	onToggleDetails,
+	pinned,
+	pinDisabled,
+	isPinning,
+	onTogglePin,
+	canCreateMilestone,
 	messageUnread,
 }: {
 	orgSlug: string;
 	projectSlug: string;
-	/** Whether the identity block above the tabs is currently hidden. */
-	detailsCollapsed: boolean;
-	onToggleDetails: () => void;
+	/** True when the caller pinned this project in their own sidebar. */
+	pinned: boolean;
+	/** True while a pin is saving, or when an archived project cannot be pinned. */
+	pinDisabled: boolean;
+	isPinning: boolean;
+	onTogglePin: () => void;
+	/** False for a client, an archived project or a missing capability. */
+	canCreateMilestone: boolean;
 	/** Unread messages in the project room, for the Messages dot. */
 	messageUnread: number;
 }) {
 	const { pathname } = useLocation();
+	const { openCreateMilestone } = useProjectActions();
 	const tabs = projectTabs(orgSlug, projectSlug);
 
 	// The label describes the action, not the state, so it always matches what
 	// pressing the button does.
-	const toggleLabel = detailsCollapsed
-		? "Expand project details"
-		: "Collapse project details";
+	const pinLabel = pinned ? "Unpin from sidebar" : "Pin to sidebar";
 
 	return (
-		/*
-		 * When the details are collapsed the shell's 32px top padding is the
-		 * only thing left above the row, so it reads as a dead band under the
-		 * app header. Pulling the row up by 16px halves that gap while the
-		 * transition keeps the change in step with the collapsing header.
-		 */
-		<div
-			className={cn(
-				"flex shrink-0 items-stretch gap-2 border-b border-app-border px-8 transition-[margin] duration-300 ease-out",
-				detailsCollapsed && "-mt-4",
-			)}
-		>
+		<div className="flex shrink-0 items-stretch gap-2 border-b border-app-border px-8">
 			<nav
 				aria-label="Project sections"
 				className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
@@ -171,25 +171,38 @@ export function ProjectTabs({
 				})}
 			</nav>
 
-			{/* Pinned to the right so it never scrolls away with the tabs. */}
-			<div className="flex shrink-0 items-center">
+			{/* Pinned to the right so the actions never scroll away with the tabs. */}
+			<div className="flex shrink-0 items-center gap-1">
 				<TooltipTrigger>
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						aria-label={toggleLabel}
-						aria-expanded={!detailsCollapsed}
-						aria-controls="project-details"
-						onPress={onToggleDetails}
+						aria-label={pinLabel}
+						isDisabled={pinDisabled || isPinning}
+						onPress={onTogglePin}
 					>
-						{detailsCollapsed ? (
-							<ChevronsDownIcon className="size-4" aria-hidden />
+						{pinned ? (
+							<PinOffIcon className="size-4" aria-hidden />
 						) : (
-							<ChevronsUpIcon className="size-4" aria-hidden />
+							<PinIcon className="size-4" aria-hidden />
 						)}
 					</Button>
-					<Tooltip placement="bottom">{toggleLabel}</Tooltip>
+					<Tooltip placement="bottom">{pinLabel}</Tooltip>
 				</TooltipTrigger>
+
+				{canCreateMilestone && (
+					<TooltipTrigger>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label="New milestone"
+							onPress={openCreateMilestone}
+						>
+							<PlusIcon className="size-4" aria-hidden />
+						</Button>
+						<Tooltip placement="bottom">New milestone</Tooltip>
+					</TooltipTrigger>
+				)}
 			</div>
 		</div>
 	);

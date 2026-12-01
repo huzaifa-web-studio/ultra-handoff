@@ -90,6 +90,14 @@ export const MILESTONE_ESTIMATE_MAX = 60_000;
 export const MILESTONE_ASSIGNEE_MAX = 25;
 
 /**
+ * Most assignees a read filter accepts at once.
+ *
+ * The filter is a small `IN` inside an `exists` subquery, so a cap keeps the
+ * statement bounded even when a hand edited URL carries a long list.
+ */
+export const MILESTONE_ASSIGNEE_FILTER_MAX = 10;
+
+/**
  * Longest free text note attached to a timeline event.
  *
  * Used for a blocked reason, a lock or unlock reason and a change request

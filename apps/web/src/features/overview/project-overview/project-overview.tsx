@@ -27,6 +27,7 @@ import { CardError } from "../card-error";
 import { useProjectOverview, useProjectOverviewRealtime } from "../hooks";
 import { PROJECT_OVERVIEW_SPAN } from "../spans";
 import { DetailsCard } from "./details-card";
+import { ProjectIdentityCard } from "./identity-card";
 import { ProjectMyWorkCard } from "./my-work-card";
 import { NextMilestonesCard } from "./next-milestones-card";
 import { ProgressCard } from "./progress-card";
@@ -60,6 +61,20 @@ export function ProjectOverview({
 
 	return (
 		<div className="flex flex-col gap-6">
+			{/*
+			 * Identity moved here from the workspace header. It is the first
+			 * thing a reader sees on the Overview tab and the only tab that
+			 * needs it.
+			 */}
+			<ProjectIdentityCard
+				orgSlug={orgSlug}
+				projectSlug={projectSlug}
+				project={project}
+				viewer={viewer}
+				members={members}
+				onManageMembers={() => setMembersOpen(true)}
+			/>
+
 			{/* A failed refresh keeps the last cards and says so. */}
 			{overviewQuery.isError && data && (
 				<output className="block border border-warning bg-warning-bg px-4 py-2 text-xs text-warning">

@@ -158,6 +158,10 @@ export const milestoneQuery = {
 	direction: "asc" as const,
 	page: 1,
 	pageSize: 50,
+	assigneeUserIds: [],
+	mine: false,
+	due: "any" as const,
+	locked: null,
 };
 
 /** One user row, enough for the service lookups. */

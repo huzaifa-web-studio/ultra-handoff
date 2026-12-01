@@ -13,14 +13,24 @@ import {
 	useInfiniteQuery,
 	useQuery,
 } from "@tanstack/react-query";
-import { fetchMilestone, fetchMilestones } from "../api";
-import type { MilestoneFilters } from "../schema";
-import { listKey, milestoneDetailKey, retryMilestoneQuery } from "./keys";
+import { fetchMilestone, fetchMilestoneBoard, fetchMilestones } from "../api";
+import {
+	MILESTONE_BOARD_COLUMN_LIMIT,
+	type MilestoneBoardFilters,
+	type MilestoneFilters,
+} from "../schema";
+import {
+	boardKey,
+	listKey,
+	milestoneDetailKey,
+	retryMilestoneQuery,
+} from "./keys";
 
 export function useMilestones(
 	orgSlug: string,
 	projectId: string,
 	filters: MilestoneFilters,
+	enabled = true,
 ) {
 	return useInfiniteQuery({
 		queryKey: listKey(orgSlug, projectId, filters),
@@ -29,8 +39,39 @@ export function useMilestones(
 		initialPageParam: 1,
 		getNextPageParam: (lastPage) =>
 			lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
-		enabled: Boolean(orgSlug) && Boolean(projectId),
+		enabled: enabled && Boolean(orgSlug) && Boolean(projectId),
 		// Keeps the current rows on screen while a filter or page change loads.
+		placeholderData: keepPreviousData,
+		staleTime: 15_000,
+		retry: retryMilestoneQuery,
+	});
+}
+
+/**
+ * The board read.
+ *
+ * Why a separate query: the board is one request for every status column,
+ * capped per column by the API. Sharing the infinite list would either page the
+ * wrong shape or force the browser to filter a page it does not hold.
+ */
+export function useMilestoneBoard(
+	orgSlug: string,
+	projectId: string,
+	filters: MilestoneBoardFilters,
+	enabled = true,
+) {
+	return useQuery({
+		queryKey: boardKey(orgSlug, projectId, filters),
+		queryFn: () =>
+			fetchMilestoneBoard(
+				orgSlug,
+				projectId,
+				filters,
+				MILESTONE_BOARD_COLUMN_LIMIT,
+			),
+		enabled: enabled && Boolean(orgSlug) && Boolean(projectId),
+		// Switching a filter keeps the previous board visible while it loads,
+		// so the columns never flash empty.
 		placeholderData: keepPreviousData,
 		staleTime: 15_000,
 		retry: retryMilestoneQuery,

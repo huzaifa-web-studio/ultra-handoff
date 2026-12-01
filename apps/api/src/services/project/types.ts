@@ -47,6 +47,14 @@ export type ProjectViewer = {
 	canSeeArchived: boolean;
 	/** True when the caller may change the archive visibility setting. */
 	canEditArchiveVisibility: boolean;
+	/**
+	 * True when the caller may create, edit and assign milestones.
+	 *
+	 * Deliberately separate from `canEdit`: a plain member writes milestones but
+	 * does not edit the project itself, and the shell needs the milestone answer
+	 * to decide whether to offer the New milestone action.
+	 */
+	canWriteMilestones: boolean;
 	/** True when the project is archived and therefore read-only. */
 	locked: boolean;
 	assignableRoles: ProjectRole[];

@@ -2,19 +2,29 @@
  * Project workspace shell.
  *
  * Why this is a feature component: the route file only resolves the two params.
- * Everything a project tab shares (data, breadcrumb label, pin action, identity
- * header and tab bar) lives here, and the tab itself renders through the
- * Outlet.
+ * Everything a project tab shares (data, breadcrumb label, pin action, tab bar
+ * and the New milestone dialog) lives here, and the tab itself renders through
+ * the Outlet.
+ *
+ * The identity block is deliberately gone from the top. Logo, name, slug,
+ * description and members are identity, and identity belongs to the Overview
+ * tab, so every other tab gets the full height from the tab bar down. The shell
+ * keeps only state that applies to the whole project: the archived banner, the
+ * pin toggle and the shared create action.
  *
  * Used by: routes/_app/$orgSlug.projects.$projectSlug.tsx.
  */
 
-import { Outlet, useLocation } from "@tanstack/react-router";
+import { Button } from "@org/ui/components/button";
+import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
+import { ArchiveRestoreIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { setDynamicBreadcrumbLabel } from "#/components/app-sidebar/dynamic-breadcrumb";
+import type { MilestoneDetail } from "#/features/milestones/api";
+import { MilestoneCreateDialog } from "#/features/milestones/milestone-create-dialog";
 import { RealtimeProvider } from "#/features/realtime/provider";
 import { ApiRequestError } from "#/lib/api";
 import {
@@ -24,36 +34,10 @@ import {
 } from "./hooks";
 import { useProjectConversationUnread } from "./messages/hooks";
 import { useProjectMessagesBadge } from "./messages/realtime";
+import { ProjectActionsProvider } from "./project-actions";
 import { ProjectErrorState } from "./project-error-state";
 import { ProjectTabs } from "./project-tabs";
-import { ProjectWorkspaceHeader } from "./project-workspace-header";
 import { ProjectWorkspaceSkeleton } from "./project-workspace-skeleton";
-
-/**
- * localStorage key for the collapsed details preference.
- *
- * The tab bar owns the toggle, but the header it hides lives in this layout, so
- * the preference is stored here and survives both tab navigation and a reload.
- */
-const DETAILS_COLLAPSED_KEY = "handoff:project-details-collapsed";
-
-/**
- * Read the stored preference.
- *
- * Storage throws when the browser blocks it (private mode, a strict cookie
- * policy), so a failure simply means the details start expanded.
- */
-function readDetailsCollapsed(): boolean {
-	// The app renders on the client, but the shell is prerendered at build time,
-	// so guard against a missing window instead of assuming one.
-	if (typeof window === "undefined") return false;
-
-	try {
-		return window.localStorage.getItem(DETAILS_COLLAPSED_KEY) === "true";
-	} catch {
-		return false;
-	}
-}
 
 export function ProjectWorkspace({
 	orgSlug,
@@ -68,8 +52,8 @@ export function ProjectWorkspace({
 	const { mutate: unarchive, isPending: isRestoring } =
 		useUnarchiveProject(orgSlug);
 	const { pathname } = useLocation();
-	const [detailsCollapsed, setDetailsCollapsed] =
-		useState(readDetailsCollapsed);
+	const navigate = useNavigate();
+	const [createOpen, setCreateOpen] = useState(false);
 
 	const project = query.data?.project;
 
@@ -82,23 +66,6 @@ export function ProjectWorkspace({
 		projectId: project?.id ?? null,
 		conversationId: unread.data?.conversationId ?? null,
 	});
-
-	// Persist the preference. Writing is best effort for the same reason reading
-	// is: the toggle must keep working even when storage is unavailable.
-	useEffect(() => {
-		try {
-			window.localStorage.setItem(
-				DETAILS_COLLAPSED_KEY,
-				String(detailsCollapsed),
-			);
-		} catch {
-			// The preference is a convenience, not state the page depends on.
-		}
-	}, [detailsCollapsed]);
-
-	function handleToggleDetails() {
-		setDetailsCollapsed((collapsed) => !collapsed);
-	}
 
 	/*
 	 * The milestones tab and the messages tab are surfaces that fill the
@@ -143,7 +110,7 @@ export function ProjectWorkspace({
 
 	if (!query.data || !project) return null;
 
-	const { members } = query.data;
+	const { members, viewer, organizationId } = query.data;
 	const archived = project.status === "archived";
 
 	function handleTogglePin() {
@@ -187,75 +154,95 @@ export function ProjectWorkspace({
 		});
 	}
 
+	/*
+	 * A new milestone opens in the detail pane, so the create action works from
+	 * any tab. Navigating here rather than only switching a local state means
+	 * the URL, the back button and a refresh all agree about what is open.
+	 */
+	function handleCreated(milestone: MilestoneDetail) {
+		setCreateOpen(false);
+
+		void navigate({
+			to: "/$orgSlug/projects/$projectSlug/milestones",
+			params: { orgSlug, projectSlug },
+			search: { milestone: milestone.id },
+		});
+	}
+
 	return (
-		/*
-		 * Full height column.
-		 *
-		 * The shell content area already carries the page gutter (`p-8`), so
-		 * `h-full` resolves to the visible content box and the column fits it
-		 * exactly. The old `h-[calc(100%+4rem)]` plus `-mt-8` overshot by the
-		 * parent's bottom padding, which made the whole page scrollable by 32px
-		 * even when nothing was hidden below the fold.
-		 *
-		 * `-mx-8` spreads an auto width block to the full width without needing
-		 * a second calc, and gives the milestone split its full bleed.
-		 */
-		<div className="-mx-8 flex h-full min-h-0 flex-col">
+		<ProjectActionsProvider openCreateMilestone={() => setCreateOpen(true)}>
 			{/*
-			 * Collapsible identity block.
+			 * Full height column.
 			 *
-			 * `grid-template-rows: 1fr -> 0fr` animates from the header's real
-			 * height, so a long description or the archived banner collapses
-			 * smoothly and the tab content below gains the space on the same
-			 * frame. `inert` keeps the hidden pin and restore controls out of the
-			 * tab order while the row is closed.
+			 * The shell content area already carries the page gutter (`p-8`), so
+			 * `h-full` resolves to the visible content box and the column fits it
+			 * exactly. `-mx-8` spreads an auto width block to the full width
+			 * without needing a second calc, and gives the milestone split its
+			 * full bleed.
 			 */}
-			<div
-				id="project-details"
-				className={cn(
-					"grid shrink-0 transition-[grid-template-rows] duration-300 ease-out",
-					detailsCollapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
-				)}
-			>
-				<div className="min-h-0 overflow-hidden" inert={detailsCollapsed}>
-					<div className="px-8 pb-6">
-						<ProjectWorkspaceHeader
-							orgSlug={orgSlug}
-							project={project}
-							members={members}
-							archived={archived}
-							isPinning={isPinning}
-							onTogglePin={handleTogglePin}
-							canRestore={query.data.viewer.canEdit}
-							isRestoring={isRestoring}
-							onRestore={handleRestore}
-						/>
+			<div className="-mx-8 flex h-full min-h-0 min-w-0 flex-col">
+				<ProjectTabs
+					orgSlug={orgSlug}
+					projectSlug={projectSlug}
+					pinned={project.pinned}
+					pinDisabled={archived && !project.pinned}
+					isPinning={isPinning}
+					onTogglePin={handleTogglePin}
+					canCreateMilestone={!archived && viewer.canWriteMilestones}
+					messageUnread={unread.data?.unread ?? 0}
+				/>
+
+				{/* Archived is state, not identity, so it stays on every tab. */}
+				{archived && (
+					<div className="mx-8 mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 border border-warning bg-warning-bg p-3">
+						<p className="text-sm text-app-text">
+							This project is archived and read-only. Restore it to make
+							changes, manage members or edit its settings.
+						</p>
+						{viewer.canEdit && (
+							<Button
+								variant="outline"
+								isDisabled={isRestoring}
+								onPress={handleRestore}
+							>
+								<ArchiveRestoreIcon aria-hidden />
+								Restore project
+							</Button>
+						)}
 					</div>
+				)}
+
+				<div
+					className={cn(
+						"flex min-h-0 min-w-0 flex-1 flex-col",
+						isMessagesTab ? "p-0" : "px-8 pt-6 pb-8",
+						!fillsViewport && "overflow-y-auto",
+					)}
+				>
+					{/*
+					 * The stream is project scoped, and every tab that needs it
+					 * renders inside this Outlet. Mounting here keeps the
+					 * connection tied to the project view instead of the whole app
+					 * shell.
+					 */}
+					<RealtimeProvider orgSlug={orgSlug} projectId={project.id}>
+						<Outlet />
+					</RealtimeProvider>
 				</div>
 			</div>
-			<ProjectTabs
-				orgSlug={orgSlug}
-				projectSlug={projectSlug}
-				detailsCollapsed={detailsCollapsed}
-				onToggleDetails={handleToggleDetails}
-				messageUnread={unread.data?.unread ?? 0}
-			/>
-			<div
-				className={cn(
-					"flex min-h-0 flex-1 flex-col",
-					isMessagesTab ? "p-0" : "px-8 pt-6 pb-8",
-					!fillsViewport && "overflow-y-auto",
-				)}
-			>
-				{/*
-				 * The stream is project scoped, and every tab that needs it renders
-				 * inside this Outlet. Mounting here keeps the connection tied to the
-				 * project view instead of the whole app shell.
-				 */}
-				<RealtimeProvider orgSlug={orgSlug} projectId={project.id}>
-					<Outlet />
-				</RealtimeProvider>
-			</div>
-		</div>
+
+			{/* Mounted only while open, so every open starts with a clean form. */}
+			{createOpen && (
+				<MilestoneCreateDialog
+					orgSlug={orgSlug}
+					organizationId={organizationId}
+					projectId={project.id}
+					members={members}
+					isOpen={createOpen}
+					onOpenChange={setCreateOpen}
+					onCreated={handleCreated}
+				/>
+			)}
+		</ProjectActionsProvider>
 	);
 }

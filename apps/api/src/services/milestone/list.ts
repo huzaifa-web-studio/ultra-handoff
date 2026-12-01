@@ -12,18 +12,19 @@
  * Used by: `routes/milestones.ts`.
  */
 
-import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ACTIVE_MILESTONE_STATUSES } from "../../auth/milestone-permissions";
 import { milestone } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
-import { escapeLike } from "../../lib/query";
 import type { TenantContext } from "../../middleware/tenant";
+import { resolveOverviewToday } from "../overview/today";
 import { requireProject, toViewer } from "./access";
 import {
 	EMPTY_MILESTONE_COUNTS,
 	milestoneCountsSelect,
 	STATUS_COUNT_KEYS,
 } from "./counts";
+import { milestoneFilterConditions } from "./filters";
 import { loadDetail, toSummaries } from "./payload";
 import type {
 	MilestoneCounts,
@@ -36,32 +37,34 @@ import type {
  * The milestone list for one project.
  *
  * The status filter is applied to the rows and the total, while the counts are
- * computed over the search scope only. That keeps the chip numbers honest while
- * one status is selected, exactly like the projects page.
+ * computed over the search and toolbar scope only. That keeps the chip numbers
+ * honest while one status is selected, exactly like the projects page.
  */
 export async function listMilestones(
 	tenant: TenantContext,
 	projectId: string,
 	query: MilestoneListQuery,
 ): Promise<MilestoneListResult> {
+	/*
+	 * The local day is only needed by a due window. Resolving it before the
+	 * transaction keeps the timezone lookup out of the read, and keeps an
+	 * ordinary list request free of the extra query.
+	 */
+	const today =
+		query.due === "any" ? null : await resolveOverviewToday(tenant.userId);
+
 	return withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
 		async (tx) => {
 			const access = await requireProject(tx, tenant, projectId);
-			const scope = [
-				eq(milestone.organizationId, tenant.organizationId),
-				eq(milestone.projectId, projectId),
-			];
 
-			const search = query.search.trim();
-
-			if (search.length > 0) {
-				// Title only. Descriptions are long, project scoped and not
-				// worth a trigram index for a list search, so they are not
-				// matched here.
-				const pattern = `%${escapeLike(search)}%`;
-				scope.push(ilike(milestone.title, pattern));
-			}
+			const scope = milestoneFilterConditions(
+				tx,
+				tenant,
+				projectId,
+				query,
+				today,
+			);
 
 			const [countsRow] = await tx
 				.select(milestoneCountsSelect())

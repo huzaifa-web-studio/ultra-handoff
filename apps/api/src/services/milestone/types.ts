@@ -173,14 +173,71 @@ export type MilestoneUpdateResult = MilestoneDetailResult & {
 	notifications: NotificationDelivery[];
 };
 
-/** Normalised list filters, parsed and clamped by the route. */
-export type MilestoneListQuery = {
+/**
+ * The due date window a filtered read may ask for.
+ *
+ * `any` is the unfiltered state. `none` means "no due date yet", which is a
+ * real answer for planning work that has not been scheduled.
+ */
+export type MilestoneDueFilter =
+	| "any"
+	| "overdue"
+	| "today"
+	| "week"
+	| "month"
+	| "none";
+
+/**
+ * The filters shared by the list and the board.
+ *
+ * Why one shape: both reads honour the same toolbar, so a filter that narrows
+ * the list must narrow the board identically. The route parses the raw query
+ * once and both services read these fields.
+ */
+export type MilestoneScopeFilters = {
 	search: string;
+	/** User ids to match. `mine` is resolved and merged in by the service. */
+	assigneeUserIds: string[];
+	/** True when the caller asked for their own assigned work. */
+	mine: boolean;
+	due: MilestoneDueFilter;
+	/** Null means "either"; true and false filter on the lock state. */
+	locked: boolean | null;
+};
+
+/** Normalised list filters, parsed and clamped by the route. */
+export type MilestoneListQuery = MilestoneScopeFilters & {
 	status: MilestoneStatus | "all" | "active";
 	sort: "dueDate" | "createdAt" | "title";
 	direction: "asc" | "desc";
 	page: number;
 	pageSize: number;
+};
+
+/** Normalised board filters. The board always reads every status. */
+export type MilestoneBoardQuery = MilestoneScopeFilters & {
+	/** Cards returned per column before the column reports `hasMore`. */
+	columnLimit: number;
+};
+
+/** One status column on the board. */
+export type MilestoneBoardColumn = {
+	status: MilestoneStatus;
+	/** Every milestone in this column under the filters, not just the page. */
+	total: number;
+	/** True when the column is capped and more rows exist. */
+	hasMore: boolean;
+	items: MilestoneSummary[];
+};
+
+/** Everything the board needs in one request. */
+export type MilestoneBoardResult = {
+	organizationId: string;
+	projectId: string;
+	viewer: MilestoneViewer;
+	counts: MilestoneCounts;
+	columns: MilestoneBoardColumn[];
+	columnLimit: number;
 };
 
 /** Public create input. */

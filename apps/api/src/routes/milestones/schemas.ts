@@ -42,6 +42,23 @@ export const milestoneQuery = t.Object({
 	direction: t.Optional(t.String()),
 	page: t.Optional(t.String()),
 	pageSize: t.Optional(t.String()),
+	/** Comma separated user ids. Clamped to ten by the parser. */
+	assignee: t.Optional(t.String({ maxLength: 700 })),
+	/** `true` narrows to the caller's own assignments. */
+	mine: t.Optional(t.String({ maxLength: 5 })),
+	due: t.Optional(t.String({ maxLength: 10 })),
+	locked: t.Optional(t.String({ maxLength: 5 })),
+});
+
+/** The board accepts the shared filters plus a per column cap. */
+export const milestoneBoardQuery = t.Object({
+	search: t.Optional(t.String({ maxLength: 100 })),
+	assignee: t.Optional(t.String({ maxLength: 700 })),
+	mine: t.Optional(t.String({ maxLength: 5 })),
+	due: t.Optional(t.String({ maxLength: 10 })),
+	locked: t.Optional(t.String({ maxLength: 5 })),
+	/** Cards per column, before the column reports that more exist. */
+	limit: t.Optional(t.String({ maxLength: 3 })),
 });
 
 /**
@@ -101,4 +118,12 @@ export const MILESTONE_FILTERS = [
 	...MILESTONE_STATUSES,
 ] as const;
 
-/** Clamp the query strings instead of trusting the browser. */
+/** The due windows the toolbar can ask for. */
+export const MILESTONE_DUE_FILTERS = [
+	"any",
+	"overdue",
+	"today",
+	"week",
+	"month",
+	"none",
+] as const;

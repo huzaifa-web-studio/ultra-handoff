@@ -45,9 +45,12 @@ export type MilestoneTabKey =
 /**
  * The tab values the URL contract accepts.
  *
- * `overview` is the default, so it is never written to the URL.
+ * `overview` is the default tab, but it is still a valid URL value. Writing it
+ * explicitly is what lets a click on the Overview tab win over the remembered
+ * tab of that milestone. Dropping the value instead would make the click fall
+ * back to the memory and appear to do nothing.
  */
-export type MilestoneTabSearch = Exclude<MilestoneTabKey, "overview">;
+export type MilestoneTabSearch = MilestoneTabKey;
 
 /** Build the tab key for one scope section. */
 export function scopeTabKey(id: string): `scope:${string}` {
@@ -144,22 +147,25 @@ export function resolveMilestoneTab(
  * Read the `milestoneTab` search value.
  *
  * A hand edited or stale link can carry anything, so an unknown value is
- * dropped rather than passed to the detail pane.
+ * dropped rather than passed to the detail pane. A known value, including
+ * `overview`, is kept: an explicit Overview click must not fall back to the
+ * milestone's remembered tab.
  */
 export function parseMilestoneTabSearch(
 	value: unknown,
 ): MilestoneTabSearch | null {
-	if (!isMilestoneTabKey(value)) return null;
-	if (value === "overview") return null;
-
-	return value;
+	return isMilestoneTabKey(value) ? value : null;
 }
 
-/** Map a tab key to the value stored in the URL. */
+/**
+ * Map a tab key to the value stored in the URL.
+ *
+ * `overview` is written explicitly for the reason above. The cost is a longer
+ * link; the benefit is that choosing Overview is a real, resumable choice.
+ */
 export function toMilestoneTabSearchValue(
 	tab: MilestoneTabKey,
 ): MilestoneTabSearch | null {
-	if (tab === "overview") return null;
 	if (!isMilestoneTabKey(tab)) return null;
 
 	return tab;

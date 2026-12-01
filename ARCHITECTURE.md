@@ -447,6 +447,62 @@ visit starts on the full width list, while opening that milestone again resumes
 its tab. A 404 for a remembered milestone closes the pane instead of leaving a
 dead card.
 
+## Milestone Views, Filters and Board
+
+The project identity block (logo, name, slug, description, status, role and
+members) lives on the Overview tab, not above the tab bar. The shell keeps only
+project wide state: the tab bar, the pin toggle, the New milestone action and
+the archived banner. Every tab therefore starts at the tab bar and gets the full
+height.
+
+The milestone section has two views over the same work:
+
+- List: the existing resizable split, rows on the left and the detail on the
+  right, with the detail becoming a full screen sheet below `lg`.
+- Board: one column per status in lifecycle order. Selecting a card opens the
+  same detail in a right sheet (a `detail` size preset), so the board keeps its
+  width.
+
+Both views share one toolbar, rendered above the content: search, view switch,
+status (list only, because the board columns are the statuses), assignee, the
+"Assigned to me" toggle, a due date window, a lock filter, sort and direction
+(list only), and Clear filters. Filters and the view are remembered per project
+in local storage. The search text is not stored, so a page never returns
+pre-filtered by a word typed days earlier.
+
+Filtering is server side on both reads. The list query accepts `assignee` (a
+comma separated list of user ids, capped at ten), `mine`, `due` and `locked`.
+`mine` is resolved to the caller's user id on the server, never trusted from the
+request. The assignee filter is a correlated `exists` over `milestone_assignee`
+joined to `project_member`, so a milestone with several assignees is never
+duplicated and the outer select still returns plain milestone rows. Existing
+indexes cover it, so no new index is required. Counts are always computed over
+the same filtered scope as the rows, which keeps the status chip numbers honest.
+
+The board is one request, `GET /orgs/:orgSlug/projects/:projectId/milestones/board`,
+served by two queries: the same per status counts and one ranked read using
+`row_number() over (partition by status order by due_date nulls last, id)`
+filtered to the first `columnLimit` rows of each partition. A project with
+thousands of milestones costs the same as a small one. Each column reports its
+exact `total` and a `hasMore` flag. A capped column shows "View all N", which
+switches to the list filtered by that status, so nothing is truncated silently.
+
+Dragging uses dnd-kit. Plate's editor drag and drop keeps react-dnd, and the two
+libraries coexist because each owns its own provider and surface. A drag only
+changes status; manual ordering inside a column is not persisted, so the column
+is the drop target and the card re-sorts by the active sort after it lands. The
+move is optimistic with a rollback and a toast on failure. Blocked and Cancelled
+open the reason dialog first and write nothing until it is confirmed. A locked
+milestone can still change status, matching the API rule that the lock freezes
+the document but not the status. Every card also has a "Move to" menu, which is
+the single pointer and keyboard alternative to dragging required by WCAG 2.2.
+
+Board query keys sit under the milestone prefix, so one invalidation reaches the
+list, the board and the detail. A realtime update patches a card in place, or
+moves it when its status changed. A successful drag does not invalidate the
+board: the card already sits in its column with the counts adjusted, so
+refetching every column after every drop would only cause flicker.
+
 ## Authentication Flow (Planned)
 
 When authentication is added:

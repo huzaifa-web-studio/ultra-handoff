@@ -11,6 +11,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+	invalidateProjectOverview,
+	invalidateWorkspaceOverview,
+} from "#/features/overview/keys";
+import {
 	createMilestone,
 	deleteMilestone,
 	lockMilestone,
@@ -20,7 +24,12 @@ import {
 	unlockMilestone,
 	updateMilestone,
 } from "../api";
-import { type MilestonePages, setMilestoneStatusInPages } from "../cache";
+import {
+	type MilestoneBoardData,
+	type MilestonePages,
+	moveMilestoneInBoard,
+	setMilestoneStatusInPages,
+} from "../cache";
 import type { MilestoneStatus } from "../schema";
 import { milestoneDetailKey, milestonesKey } from "./keys";
 import {
@@ -85,17 +94,25 @@ export function useUpdateMilestone(orgSlug: string, projectId: string) {
 }
 
 /**
- * Change one milestone's status from the list.
+ * Change one milestone's status.
  *
- * Why optimistic: the badge is the control, so waiting for the round trip would
- * make the click look ignored. The row is patched at once and restored if the
- * request fails. The list is invalidated afterwards because a status change
- * moves the row between filters and changes the counts.
+ * Why optimistic on both surfaces: the list badge and a board drag are both
+ * direct manipulation, so waiting for the round trip would make the action look
+ * ignored. The list row and the board card are patched at once and restored if
+ * the request fails.
+ *
+ * The board is not invalidated after a successful move. The card already sits
+ * in its column with the counts adjusted, and refetching the whole board would
+ * flicker every column after every drag. The list is invalidated because a
+ * status change moves the row between filters and changes the chip counts.
  */
 export function useSetMilestoneStatus(orgSlug: string, projectId: string) {
 	const queryClient = useQueryClient();
 	const listQuery = {
 		queryKey: [...milestonesKey(orgSlug, projectId), "list"],
+	};
+	const boardQuery = {
+		queryKey: [...milestonesKey(orgSlug, projectId), "board"],
 	};
 
 	return useMutation({
@@ -107,18 +124,38 @@ export function useSetMilestoneStatus(orgSlug: string, projectId: string) {
 			status: MilestoneStatus;
 		}) => updateMilestone(orgSlug, projectId, milestoneId, { status }),
 		onMutate: async ({ milestoneId, status }) => {
-			await queryClient.cancelQueries(listQuery);
+			await Promise.all([
+				queryClient.cancelQueries(listQuery),
+				queryClient.cancelQueries(boardQuery),
+			]);
 
-			const previous = queryClient.getQueriesData<MilestonePages>(listQuery);
+			const previousList =
+				queryClient.getQueriesData<MilestonePages>(listQuery);
+			const previousBoard =
+				queryClient.getQueriesData<MilestoneBoardData>(boardQuery);
 
 			queryClient.setQueriesData<MilestonePages>(listQuery, (data) =>
 				data ? setMilestoneStatusInPages(data, milestoneId, status) : data,
 			);
 
-			return { previous };
+			queryClient.setQueriesData<MilestoneBoardData>(boardQuery, (data) => {
+				if (!data) return data;
+
+				const summary = data.columns
+					.flatMap((column) => column.items)
+					.find((item) => item.id === milestoneId);
+
+				return summary ? moveMilestoneInBoard(data, summary, status) : data;
+			});
+
+			return { previousList, previousBoard };
 		},
 		onError: (error, _variables, context) => {
-			for (const [key, data] of context?.previous ?? []) {
+			for (const [key, data] of context?.previousList ?? []) {
+				queryClient.setQueryData(key, data);
+			}
+
+			for (const [key, data] of context?.previousBoard ?? []) {
 				queryClient.setQueryData(key, data);
 			}
 
@@ -135,6 +172,8 @@ export function useSetMilestoneStatus(orgSlug: string, projectId: string) {
 				data.viewer,
 			);
 			void queryClient.invalidateQueries(listQuery);
+			void invalidateProjectOverview(queryClient, orgSlug, projectId);
+			void invalidateWorkspaceOverview(queryClient, orgSlug);
 		},
 	});
 }

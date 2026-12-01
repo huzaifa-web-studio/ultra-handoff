@@ -1,10 +1,10 @@
 /**
- * Project facts that the workspace header does not already show.
+ * Project facts that the identity card does not already show.
  *
- * Why a card at all: created, last updated and archive visibility are useful on
- * the Overview tab, but they are not identity. Keeping them out of the header
- * means the header stays about the project, and this card stays about its
- * state.
+ * Why a card at all: created, last updated, the member count and archive
+ * visibility are useful on the Overview tab, but they are not identity. Status
+ * and role live in the identity card now, so this card stays about project
+ * state and never repeats what the identity card already states.
  *
  * Used by: `project-overview.tsx`.
  */
@@ -13,8 +13,6 @@ import { InfoIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { ProjectRow, ProjectViewer } from "#/features/projects/api";
-import { ProjectRoleChip } from "#/features/projects/project-role-chip";
-import { ProjectStatusBadge } from "#/features/projects/project-status-badge";
 import { formatDate, formatDateTime } from "#/lib/date";
 import { BentoCard } from "../bento";
 
@@ -50,12 +48,6 @@ export function DetailsCard({
 	return (
 		<BentoCard title="Project details" icon={InfoIcon} className={className}>
 			<dl className="flex h-full flex-col justify-between gap-1.5">
-				<DetailRow label="Status">
-					<ProjectStatusBadge status={project.status} />
-				</DetailRow>
-				<DetailRow label="Your role">
-					<ProjectRoleChip role={viewer.projectRole} />
-				</DetailRow>
 				<DetailRow label="Created">{formatDate(project.createdAt)}</DetailRow>
 				<DetailRow label="Updated">
 					<span title={formatDateTime(project.updatedAt)}>

@@ -5,7 +5,7 @@
  * not the full list. Up to three avatars overlap and the rest collapse into a
  * +N badge.
  *
- * Used by: project-workspace-header.tsx.
+ * Used by: features/overview/project-overview/identity-card.tsx.
  */
 
 import { MemberAvatar } from "#/components/member-hover-card";

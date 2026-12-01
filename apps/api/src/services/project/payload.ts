@@ -9,6 +9,7 @@
  */
 
 import { APIError } from "better-auth/api";
+import { canWriteMilestones } from "../../auth/milestone-permissions";
 import {
 	assignableProjectRoles,
 	canDeleteProject,
@@ -112,6 +113,7 @@ export function toProjectViewer(
 		canSeeArchived:
 			!archived || canViewArchivedProject(role, row.archiveVisibleToClient),
 		canEditArchiveVisibility: canEditProject(tenant.role, role),
+		canWriteMilestones: !archived && canWriteMilestones(tenant.role, role),
 		locked: archived,
 		assignableRoles: assignableProjectRoles(role),
 	};

@@ -7,6 +7,7 @@
  * Used by: `routes/milestones/index.ts`.
  */
 
+import { MILESTONE_ASSIGNEE_FILTER_MAX } from "../../auth/milestone-permissions";
 import { publishRealtimeEvent } from "../../realtime";
 import {
 	type CommentRealtimePayload,
@@ -18,20 +19,71 @@ import {
 	toRealtimeMilestone,
 } from "../../realtime/events";
 import type {
+	MilestoneBoardQuery,
+	MilestoneDueFilter,
 	MilestoneListQuery,
+	MilestoneScopeFilters,
 	MilestoneSummary,
 	MilestoneTimelineComment,
 } from "../../services/milestone";
-import { MILESTONE_FILTERS, MILESTONE_SORTS } from "./schemas";
+import {
+	MILESTONE_DUE_FILTERS,
+	MILESTONE_FILTERS,
+	MILESTONE_SORTS,
+} from "./schemas";
 
-export function parseMilestoneQuery(query: {
+/** The raw query fields the shared toolbar can send. */
+type MilestoneFilterQuery = {
 	search?: string;
-	status?: string;
-	sort?: string;
-	direction?: string;
-	page?: string;
-	pageSize?: string;
-}): MilestoneListQuery {
+	assignee?: string;
+	mine?: string;
+	due?: string;
+	locked?: string;
+};
+
+/**
+ * Parse the filters the list and the board share.
+ *
+ * Every value is clamped here instead of trusted, so a hand edited URL can
+ * never widen a read or send an unbounded assignee list into SQL.
+ */
+function parseScopeFilters(query: MilestoneFilterQuery): MilestoneScopeFilters {
+	const due = (MILESTONE_DUE_FILTERS as readonly string[]).includes(
+		query.due ?? "",
+	)
+		? (query.due as MilestoneDueFilter)
+		: "any";
+
+	const assigneeUserIds = [
+		...new Set(
+			(query.assignee ?? "")
+				.split(",")
+				.map((id) => id.trim())
+				.filter((id) => id.length > 0 && id.length <= 64),
+		),
+	].slice(0, MILESTONE_ASSIGNEE_FILTER_MAX);
+
+	const locked =
+		query.locked === "true" ? true : query.locked === "false" ? false : null;
+
+	return {
+		search: (query.search ?? "").slice(0, 100),
+		assigneeUserIds,
+		mine: query.mine === "true",
+		due,
+		locked,
+	};
+}
+
+export function parseMilestoneQuery(
+	query: MilestoneFilterQuery & {
+		status?: string;
+		sort?: string;
+		direction?: string;
+		page?: string;
+		pageSize?: string;
+	},
+): MilestoneListQuery {
 	const status = (MILESTONE_FILTERS as readonly string[]).includes(
 		query.status ?? "",
 	)
@@ -49,12 +101,33 @@ export function parseMilestoneQuery(query: {
 	);
 
 	return {
-		search: query.search ?? "",
+		...parseScopeFilters(query),
 		status,
 		sort,
 		direction: query.direction === "desc" ? "desc" : "asc",
 		page,
 		pageSize,
+	};
+}
+
+/**
+ * Parse the board query.
+ *
+ * The board always reads every status, so the status filter is absent on
+ * purpose: the columns are the statuses. The column cap is clamped so a single
+ * request can never pull an unbounded project history.
+ */
+export function parseMilestoneBoardQuery(
+	query: MilestoneFilterQuery & { limit?: string },
+): MilestoneBoardQuery {
+	const columnLimit = Math.min(
+		100,
+		Math.max(10, Number.parseInt(query.limit ?? "50", 10) || 50),
+	);
+
+	return {
+		...parseScopeFilters(query),
+		columnLimit,
 	};
 }
 

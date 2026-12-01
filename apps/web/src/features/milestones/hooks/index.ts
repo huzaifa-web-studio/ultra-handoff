@@ -21,7 +21,11 @@ export {
 	useToggleMilestoneChecklist,
 	useUpdateMilestone,
 } from "./mutations";
-export { useMilestoneDetail, useMilestones } from "./reads";
+export {
+	useMilestoneBoard,
+	useMilestoneDetail,
+	useMilestones,
+} from "./reads";
 export {
 	milestoneScopeEntryKey,
 	useMilestoneScopeEntry,

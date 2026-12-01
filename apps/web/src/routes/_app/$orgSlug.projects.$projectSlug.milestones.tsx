@@ -40,9 +40,10 @@ import { useMediaQuery } from "#/hooks/use-media-query";
 type MilestoneSearch = {
 	milestone?: string;
 	/**
-	 * The detail tab. Only the non default value is stored, so an ordinary
-	 * milestone link stays short. A focused tab uses the `scope:` or `comment:`
-	 * id prefix, and the shared parser is the allowlist.
+	 * The detail tab. It is always written when a tab is chosen, including
+	 * Overview, so an explicit Overview click wins over the milestone's
+	 * remembered tab. A focused tab uses the `scope:` or `comment:` id prefix,
+	 * and the shared parser is the allowlist.
 	 */
 	milestoneTab?: MilestoneTabSearch;
 };
@@ -186,6 +187,7 @@ function MilestonesRoute() {
 
 	return (
 		<MilestonePage
+			key={`${orgSlug}/${projectSlug}`}
 			orgSlug={orgSlug}
 			projectSlug={projectSlug}
 			selectedId={milestone ?? null}
