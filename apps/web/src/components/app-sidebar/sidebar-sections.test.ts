@@ -12,6 +12,8 @@ import {
 	HIDDEN_IN_ICON_RAIL,
 	mergeSidebarSections,
 	parseSidebarSections,
+	SIDEBAR_SECTIONS_KEY,
+	setSidebarSection,
 } from "./sidebar-sections";
 
 describe("parseSidebarSections", () => {
@@ -66,5 +68,50 @@ describe("mergeSidebarSections", () => {
 describe("HIDDEN_IN_ICON_RAIL", () => {
 	it("is scoped to the collapsed rail", () => {
 		expect(HIDDEN_IN_ICON_RAIL).toBe("group-data-[collapsible=icon]:hidden");
+	});
+});
+
+describe("setSidebarSection", () => {
+	it("patches one key without dropping the others", () => {
+		/*
+		 * Regression guard for the shared-store bug: two sections toggled in a
+		 * row must both survive. A per-component copy wrote the other key back
+		 * with its old value, so the second toggle silently reverted the first.
+		 */
+		const store = new Map<string, string>();
+		const fakeWindow = {
+			localStorage: {
+				getItem: (key: string) => store.get(key) ?? null,
+				setItem: (key: string, value: string) => {
+					store.set(key, value);
+				},
+			},
+		};
+
+		const hadWindow = "window" in globalThis;
+		const previousWindow = (globalThis as { window?: unknown }).window;
+
+		Object.defineProperty(globalThis, "window", {
+			value: fakeWindow,
+			configurable: true,
+		});
+
+		try {
+			setSidebarSection("projects", true);
+			setSidebarSection("channels", true);
+
+			expect(
+				parseSidebarSections(store.get(SIDEBAR_SECTIONS_KEY) ?? null),
+			).toEqual({ projects: true, channels: true });
+		} finally {
+			if (hadWindow) {
+				Object.defineProperty(globalThis, "window", {
+					value: previousWindow,
+					configurable: true,
+				});
+			} else {
+				delete (globalThis as { window?: unknown }).window;
+			}
+		}
 	});
 });

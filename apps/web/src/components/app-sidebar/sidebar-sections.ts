@@ -10,14 +10,18 @@
  * the shape keeps that saved state working and means every section on the rail
  * speaks the same language.
  *
- * Why writes merge: several components read the record on mount and write their
- * own slice later. A write therefore merges into a fresh read, so toggling
- * Channels can never drop the saved Projects or Settings state.
+ * Why one shared snapshot: every hook in the tab reads and writes the same
+ * module level record. Per component copies let a toggle on one section write
+ * another section's stale value back, which silently reverted it.
+ *
+ * Why writes merge: a write is a single key patch, merged into a fresh storage
+ * read, so it can never drop the saved Projects, Channels, Archived or Settings
+ * state.
  *
  * Used by: components/app-sidebar/sidebar-section.tsx and nav-main.tsx.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 /** Storage key shared by every collapsible section in the sidebar. */
 export const SIDEBAR_SECTIONS_KEY = "handoff:sidebar:expanded";
@@ -99,25 +103,94 @@ export function writeSidebarSections(patch: SidebarSections): void {
 }
 
 /**
- * Section state for the current browser.
+ * One shared snapshot for every section hook in this tab.
+ *
+ * Why not `useState` per component: each hook used to read the whole record on
+ * mount and write the whole record back on change. Two sections mounted at the
+ * same time therefore held separate copies, and toggling one wrote the other's
+ * old value back, silently undoing it. A single module level snapshot is the
+ * only copy, so every toggle is applied to the current state.
+ */
+const SERVER_SECTIONS: SidebarSections = {};
+
+let cachedSections: SidebarSections | null = null;
+const listeners = new Set<() => void>();
+
+/** Current record, read from storage once and then kept in memory. */
+function getSectionsSnapshot(): SidebarSections {
+	if (cachedSections === null) {
+		cachedSections = readSidebarSections();
+	}
+
+	return cachedSections;
+}
+
+/** The server has no storage, so it always renders every section closed. */
+function getServerSectionsSnapshot(): SidebarSections {
+	return SERVER_SECTIONS;
+}
+
+function subscribe(listener: () => void): () => void {
+	listeners.add(listener);
+
+	return () => {
+		listeners.delete(listener);
+	};
+}
+
+/**
+ * Write one section and notify every mounted hook.
+ *
+ * Only the changed key is persisted. `writeSidebarSections` merges it into a
+ * fresh read, so another section's newer value can never be overwritten by a
+ * stale copy.
+ */
+export function setSidebarSection(key: string, open: boolean): void {
+	const current = getSectionsSnapshot();
+
+	if (current[key] === open) return;
+
+	cachedSections = { ...current, [key]: open };
+	writeSidebarSections({ [key]: open });
+
+	for (const listener of listeners) {
+		listener();
+	}
+}
+
+/*
+ * Another tab changing the same key should update this one. The browser fires
+ * `storage` only for other documents, so this listener never reacts to our own
+ * writes. Storage being unavailable leaves the in-memory snapshot working.
+ */
+if (typeof window !== "undefined") {
+	window.addEventListener("storage", (event) => {
+		if (event.key !== SIDEBAR_SECTIONS_KEY) return;
+
+		cachedSections = null;
+
+		for (const listener of listeners) {
+			listener();
+		}
+	});
+}
+
+/**
+ * Section state for the current browser, shared by every caller in the tab.
  *
  * Returns the whole record plus a setter, so a component that owns several
  * sections (Settings) and a component that owns one (Projects) use the same
- * mechanism. The setter is a no-op when the value already matches, which keeps
- * a duplicated click from writing storage twice.
+ * mechanism.
  */
 export function useSidebarSections() {
-	const [sections, setSections] =
-		useState<SidebarSections>(readSidebarSections);
-
-	useEffect(() => {
-		writeSidebarSections(sections);
-	}, [sections]);
+	const sections = useSyncExternalStore(
+		subscribe,
+		getSectionsSnapshot,
+		getServerSectionsSnapshot,
+	);
 
 	const setSection = useCallback((key: string, open: boolean) => {
-		setSections((previous) =>
-			previous[key] === open ? previous : { ...previous, [key]: open },
-		);
+		setSidebarSection(key, open);
 	}, []);
 
 	return { sections, setSection };
