@@ -22,6 +22,7 @@ import {
 	conversationChannel,
 	useTypingUsers,
 } from "#/lib/realtime/typing-store";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 /** Human copy for the typing line. */
 function typingLabel(count: number): string {
@@ -50,11 +51,30 @@ export function NavChannelRow({
 	const archived = channel.archivedAt !== null;
 	const unread = channel.unread > 0 && !archived;
 
+	/*
+	 * Icon mode removes the visible text, so the link has to carry the name,
+	 * its state and the unread count itself. A hash glyph is `aria-hidden`, so
+	 * without this the row is an unlabeled link in the collapsed rail.
+	 */
+	const accessibleName = [
+		name,
+		"channel",
+		channel.visibility === "private" ? "private" : null,
+		archived ? "archived" : null,
+		channel.muted ? "muted" : null,
+		unread
+			? `${channel.unread} unread ${channel.unread === 1 ? "message" : "messages"}`
+			: null,
+	]
+		.filter(Boolean)
+		.join(", ");
+
 	return (
 		<SidebarMenuItem>
 			<SidebarMenuButton
 				href={href}
 				isActive={active}
+				aria-label={accessibleName}
 				tooltip={`#${name}`}
 				onClick={(event: React.MouseEvent) => {
 					event.preventDefault();
@@ -66,7 +86,14 @@ export function NavChannelRow({
 					unread && "text-sidebar-foreground",
 				)}
 			>
-				<span className="relative mt-0.5 flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-sidebar-foreground/70">
+				<span
+					className={cn(
+						"relative mt-0.5 flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-sidebar-foreground/70",
+						// The icon rail aligns channels with the 24px avatars next
+						// to them, so the framed tile drops to the same footprint.
+						"group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:border-0",
+					)}
+				>
 					<HashIcon aria-hidden className="size-3.5" />
 					{unread && (
 						<span
@@ -76,7 +103,12 @@ export function NavChannelRow({
 					)}
 				</span>
 
-				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+				<span
+					className={cn(
+						"flex min-w-0 flex-1 flex-col gap-0.5",
+						HIDDEN_IN_ICON_RAIL,
+					)}
+				>
 					<span className="flex items-baseline gap-2">
 						<span
 							className={cn(
@@ -136,7 +168,12 @@ export function NavChannelRow({
 				</span>
 
 				{unread && (
-					<span className="ml-1 shrink-0 self-center bg-app-attention px-1.5 py-0.5 text-[0.6rem] font-semibold tabular-nums text-app-attention-text">
+					<span
+						className={cn(
+							"ml-1 shrink-0 self-center bg-app-attention px-1.5 py-0.5 text-[0.6rem] font-semibold tabular-nums text-app-attention-text",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						{channel.unread > 99 ? "99+" : channel.unread}
 						<span className="sr-only"> unread</span>
 					</span>

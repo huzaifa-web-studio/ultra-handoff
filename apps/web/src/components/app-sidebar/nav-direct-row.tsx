@@ -21,6 +21,7 @@ import {
 	conversationChannel,
 	useTypingUser,
 } from "#/lib/realtime/typing-store";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 /** Initials for an avatar fallback. */
 function initials(name: string): string {
@@ -50,11 +51,23 @@ export function NavDirectRow({
 		: "New conversation";
 	const unread = conversation.unread > 0;
 
+	/*
+	 * The DM avatar image is decorative (`alt=""`), so icon mode needs an
+	 * explicit name. It carries the unread count too, because the numeric chip
+	 * is removed in the rail.
+	 */
+	const accessibleName = unread
+		? `${name}, ${conversation.unread} unread ${
+				conversation.unread === 1 ? "message" : "messages"
+			}`
+		: name;
+
 	return (
 		<SidebarMenuItem>
 			<SidebarMenuButton
 				href={href}
 				isActive={active}
+				aria-label={accessibleName}
 				tooltip={name}
 				onClick={(event: React.MouseEvent) => {
 					event.preventDefault();
@@ -66,7 +79,7 @@ export function NavDirectRow({
 					unread && "text-sidebar-foreground",
 				)}
 			>
-				<span className="relative mt-0.5 shrink-0">
+				<span className="relative mt-0.5 shrink-0 group-data-[collapsible=icon]:self-center">
 					<Avatar size="sm">
 						{conversation.counterpart?.image && (
 							<AvatarImage src={conversation.counterpart.image} alt="" />
@@ -81,7 +94,12 @@ export function NavDirectRow({
 					)}
 				</span>
 
-				<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+				<span
+					className={cn(
+						"flex min-w-0 flex-1 flex-col gap-0.5",
+						HIDDEN_IN_ICON_RAIL,
+					)}
+				>
 					<span className="flex items-baseline gap-2">
 						<span
 							className={cn(
@@ -123,7 +141,12 @@ export function NavDirectRow({
 				</span>
 
 				{unread && (
-					<span className="ml-1 shrink-0 self-center bg-app-attention px-1.5 py-0.5 text-[0.6rem] font-semibold tabular-nums text-app-attention-text">
+					<span
+						className={cn(
+							"ml-1 shrink-0 self-center bg-app-attention px-1.5 py-0.5 text-[0.6rem] font-semibold tabular-nums text-app-attention-text",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						{conversation.unread > 99 ? "99+" : conversation.unread}
 						<span className="sr-only"> unread</span>
 					</span>
