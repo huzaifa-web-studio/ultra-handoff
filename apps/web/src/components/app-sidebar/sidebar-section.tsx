@@ -135,7 +135,13 @@ export function SidebarSection({
 					/>
 					{icon}
 					<span className="truncate">{title}</span>
-					{badge}
+					{/*
+					 * The space is for the accessible name. Without it the badge
+					 * text joins the title as "Channels1 unread". A whitespace
+					 * only node is not rendered as a flex item, so the visual
+					 * layout is unchanged.
+					 */}
+					{badge ? <> {badge}</> : null}
 				</button>
 			</SidebarGroupLabel>
 
