@@ -40,6 +40,26 @@ export const MILESTONE_STATUS_TEXT_CLASSES: Record<MilestoneStatus, string> = {
 	cancelled: "text-milestone-cancelled",
 };
 
+/**
+ * A very light status tint for a whole surface, such as a board column or a
+ * list card.
+ *
+ * Why not the badge token: the badge uses a solid pastel so a small label is
+ * readable. A whole column or card needs the status ink at low opacity, which
+ * tints the surface without competing with the title, the rows or the border.
+ */
+export const MILESTONE_STATUS_SURFACE_CLASSES: Record<MilestoneStatus, string> =
+	{
+		todo: "bg-milestone-todo/10",
+		in_development: "bg-milestone-in-development/10",
+		in_testing: "bg-milestone-in-testing/10",
+		ready: "bg-milestone-ready/10",
+		in_review: "bg-milestone-in-review/10",
+		blocked: "bg-milestone-blocked/10",
+		done: "bg-milestone-done/10",
+		cancelled: "bg-milestone-cancelled/10",
+	};
+
 /** Text plus the matching tinted background, for the badge. */
 export const MILESTONE_STATUS_BADGE_CLASSES: Record<MilestoneStatus, string> = {
 	todo: "bg-milestone-todo-bg text-milestone-todo",

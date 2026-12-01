@@ -21,6 +21,7 @@ import { cn } from "cn";
 import type { MilestoneBoardColumn, MilestoneSummary } from "../api";
 import {
 	MILESTONE_STATUS_ICONS,
+	MILESTONE_STATUS_SURFACE_CLASSES,
 	MILESTONE_STATUS_TEXT_CLASSES,
 } from "../milestone-status-style";
 import type { MilestoneStatus } from "../schema";
@@ -55,9 +56,17 @@ export function BoardColumnView({
 	return (
 		<section
 			aria-label={`${label} column`}
-			className="flex h-full w-72 shrink-0 flex-col border border-app-border bg-app-panel-subtle"
+			className={cn(
+				"flex h-full w-72 shrink-0 flex-col border border-app-border",
+				MILESTONE_STATUS_SURFACE_CLASSES[column.status],
+			)}
 		>
-			<header className="flex shrink-0 items-center justify-between gap-2 border-b border-app-border px-3 py-2">
+			<header
+				className={cn(
+					"flex shrink-0 items-center justify-between gap-2 border-b border-app-border px-3 py-2",
+					MILESTONE_STATUS_SURFACE_CLASSES[column.status],
+				)}
+			>
 				<h3
 					className={cn(
 						"flex min-w-0 items-center gap-2 text-sm font-semibold",

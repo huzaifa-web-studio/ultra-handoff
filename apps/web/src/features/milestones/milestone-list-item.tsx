@@ -26,6 +26,7 @@ import type * as React from "react";
 import type { MilestoneSummary } from "./api";
 import { MilestoneAssigneeStack } from "./milestone-assignee-stack";
 import { MilestoneStatusSelect } from "./milestone-status-select";
+import { MILESTONE_STATUS_SURFACE_CLASSES } from "./milestone-status-style";
 import {
 	describeDueDate,
 	formatEstimate,
@@ -61,7 +62,10 @@ export function MilestoneListItem({
 				"relative border transition-colors",
 				selected
 					? "border-app-focus bg-app-selected"
-					: "border-app-border bg-app-panel hover:border-app-border-strong",
+					: cn(
+							"border-app-border hover:border-app-border-strong",
+							MILESTONE_STATUS_SURFACE_CLASSES[milestone.status],
+						),
 			)}
 		>
 			<button
