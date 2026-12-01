@@ -159,7 +159,7 @@ export function MilestoneToolbar({
 				onPress={() => onFiltersChange({ mine: !filters.mine })}
 			>
 				<UserRoundIcon aria-hidden />
-				Assigned to me
+				Me
 			</Button>
 
 			<Select

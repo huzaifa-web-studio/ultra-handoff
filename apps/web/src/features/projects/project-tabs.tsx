@@ -193,7 +193,7 @@ export function ProjectTabs({
 				{canCreateMilestone && (
 					<TooltipTrigger>
 						<Button
-							variant="ghost"
+							variant="default"
 							size="icon-sm"
 							aria-label="New milestone"
 							onPress={openCreateMilestone}

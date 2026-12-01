@@ -27,8 +27,9 @@ export const DASHBOARD_SPAN = {
  *
  * The project overview no longer uses the dashboard's fixed two row spans. Its
  * data cards are often empty, and a fixed two row span turned "Next up" into a
- * large empty panel. Each card now takes one grid row (progress, my work and
- * comments) or spans the wide column, and the height comes from its content.
+ * large empty panel. Each card now takes one grid cell, the row height comes
+ * from its content, and every card in the row stretches to that line so the row
+ * ends together.
  */
 export const PROJECT_OVERVIEW_SPAN = {
 	next: "md:col-span-2 xl:col-span-8",

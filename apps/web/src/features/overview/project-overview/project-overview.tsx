@@ -7,10 +7,9 @@
  * layout query, which is already cached, so the Team and details cards render
  * immediately while the overview extras load.
  *
- * The bento is content sized. Cards take the height of their own content, so
- * an empty "Next up" does not reserve two fixed rows. The long list bodies are
- * capped and scroll internally, which keeps a full list from stretching the
- * page.
+ * The bento is content sized. Each row takes the height of its tallest card and
+ * every card in the row stretches to that line, so rows end together without a
+ * fixed two row panel. The long list bodies are capped and scroll internally.
  *
  * Used by: routes/_app/$orgSlug.projects.$projectSlug.index.tsx.
  */

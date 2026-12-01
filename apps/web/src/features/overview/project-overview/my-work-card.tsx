@@ -12,7 +12,6 @@
  */
 
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { ListTodoIcon } from "lucide-react";
 
 import type { ProjectOverviewResponse } from "../api";
@@ -49,7 +48,7 @@ export function ProjectMyWorkCard({
 					Milestones
 				</Link>
 			}
-			className={cn(className, items.length === 0 && "self-start")}
+			className={className}
 			padded={false}
 			bodyClassName="max-h-64"
 			footer={

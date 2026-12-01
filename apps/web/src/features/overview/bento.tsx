@@ -40,11 +40,10 @@ export function BentoGrid({
 	/**
 	 * `fixed` keeps the dashboard's aligned 18rem rhythm.
 	 *
-	 * `content` lets each project overview card size to its own content. Cards
-	 * in the same row stretch to the tallest filled card, so a populated row
-	 * still lines up. An empty card opts out with `self-start`, which keeps it
-	 * compact instead of reserving a full fixed row. This removes the dead
-	 * space without leaving a filled card short.
+	 * `content` lets the project overview rows size to their content instead of
+	 * a fixed two row span. Cards in the same row still stretch to the tallest
+	 * one, so every row ends on a shared line. The row itself is only as tall as
+	 * its content, which keeps an empty project from reserving a huge panel.
 	 */
 	rows?: "fixed" | "content";
 }) {
