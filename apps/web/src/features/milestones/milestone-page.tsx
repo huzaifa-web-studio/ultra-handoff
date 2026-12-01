@@ -124,7 +124,14 @@ export function MilestonePage({
 	const [assigneeUserIds, setAssigneeUserIds] = useState<string[]>(
 		memory.filters.assigneeUserIds ?? [],
 	);
-	const [mine, setMine] = useState(memory.filters.mine ?? false);
+	/*
+	 * Assignee filter. The first visit to a project starts on the viewer's own
+	 * work, which is the answer most people want when they open Milestones.
+	 * Turning it off is remembered like every other filter. `readMilestoneFilters`
+	 * returns `mine: true` for entries written before this default existed, so an
+	 * old `false` does not silently opt the reader out again.
+	 */
+	const [mine, setMine] = useState(memory.filters.mine ?? true);
 	const [due, setDue] = useState<MilestoneDueFilter>(
 		memory.filters.due ?? EMPTY_MILESTONE_FILTERS.due,
 	);

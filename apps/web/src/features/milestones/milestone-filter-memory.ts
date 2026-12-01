@@ -28,6 +28,16 @@ import type {
 
 const STORAGE_KEY = "handoff:milestone-filters";
 
+/**
+ * Bumped when a stored default changes in a way an old entry cannot express.
+ *
+ * Version 2 introduced "Assigned to me" as the first-visit default. An old
+ * entry always stored `mine: false`, which is indistinguishable from a reader
+ * who deliberately turned it off. Reading legacy entries as `mine: true` applies
+ * the new default once; the next write stamps the current version.
+ */
+const MEMORY_VERSION = 2;
+
 /** How many project entries the memory keeps before the oldest is dropped. */
 const MAX_ENTRIES = 40;
 
@@ -36,6 +46,7 @@ type StoredFilters = Omit<MilestoneFilters, "search" | "pageSize">;
 type StoredEntry = StoredFilters & {
 	/** The view is remembered with the filters so a board reader returns to it. */
 	view: MilestoneView;
+	version?: number;
 	updatedAt: number;
 };
 
@@ -172,13 +183,17 @@ export function readMilestoneFilters(
 
 	if (!entry) return { filters: {}, view: "list" };
 
+	// See MEMORY_VERSION: a legacy entry has no version and cannot tell a
+	// deliberate "mine off" from the old default, so it adopts the new default.
+	const current = entry.version === MEMORY_VERSION;
+
 	return {
 		filters: {
 			status: readStatus(entry.status),
 			sort: readSort(entry.sort),
 			direction: entry.direction === "desc" ? "desc" : "asc",
 			assigneeUserIds: readAssignees(entry.assigneeUserIds),
-			mine: entry.mine === true,
+			mine: current ? entry.mine === true : true,
 			due: readDue(entry.due),
 			locked: readLocked(entry.locked),
 		},
@@ -204,6 +219,7 @@ export function writeMilestoneFilters(
 		due: filters.due,
 		locked: filters.locked,
 		view,
+		version: MEMORY_VERSION,
 		updatedAt: Date.now(),
 	};
 
