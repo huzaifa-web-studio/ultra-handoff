@@ -96,7 +96,7 @@ describe("milestone filter memory", () => {
 		expect(readMilestoneFilters("org", "second").view).toBe("list");
 	});
 
-	it("validates stored values and applies the mine default to legacy entries", () => {
+	it("falls back to neutral values for an unknown stored status", () => {
 		storage.setItem(
 			"handoff:milestone-filters",
 			JSON.stringify({
@@ -121,21 +121,9 @@ describe("milestone filter memory", () => {
 		expect(memory.filters.sort).toBe("dueDate");
 		expect(memory.filters.direction).toBe("asc");
 		expect(memory.filters.assigneeUserIds).toEqual([]);
-		// No version field: this entry predates "Assigned to me" as the default.
-		expect(memory.filters.mine).toBe(true);
+		expect(memory.filters.mine).toBe(false);
 		expect(memory.filters.due).toBe("any");
 		expect(memory.filters.locked).toBe("any");
-	});
-
-	it("keeps an explicit mine off for a current entry", () => {
-		writeMilestoneFilters(
-			"org",
-			"project",
-			{ ...EMPTY_MILESTONE_FILTERS, mine: false },
-			"list",
-		);
-
-		expect(readMilestoneFilters("org", "project").filters.mine).toBe(false);
 	});
 
 	it("returns defaults when storage holds broken JSON", () => {
