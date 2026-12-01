@@ -62,7 +62,7 @@ export function ProjectOverview({
 	const dataError = overviewQuery.isError && !data;
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-3">
 			{/*
 			 * Identity moved here from the workspace header. It is the first
 			 * thing a reader sees on the Overview tab and the only tab that

@@ -92,19 +92,21 @@ export function ProjectWorkspace({
 			query.error instanceof ApiRequestError ? query.error.status : 0;
 
 		return (
-			<ProjectErrorState
-				message={
-					status === 403 || status === 404
-						? "You do not have access to this project."
-						: query.error instanceof Error
-							? query.error.message
-							: "Could not load the project."
-				}
-				onRetry={() => {
-					void query.refetch();
-				}}
-				orgSlug={orgSlug}
-			/>
+			<div className="p-8">
+				<ProjectErrorState
+					message={
+						status === 403 || status === 404
+							? "You do not have access to this project."
+							: query.error instanceof Error
+								? query.error.message
+								: "Could not load the project."
+					}
+					onRetry={() => {
+						void query.refetch();
+					}}
+					orgSlug={orgSlug}
+				/>
+			</div>
 		);
 	}
 
@@ -174,13 +176,13 @@ export function ProjectWorkspace({
 			{/*
 			 * Full height column.
 			 *
-			 * The shell content area already carries the page gutter (`p-8`), so
-			 * `h-full` resolves to the visible content box and the column fits it
-			 * exactly. `-mx-8` spreads an auto width block to the full width
-			 * without needing a second calc, and gives the milestone split its
-			 * full bleed.
+			 * Project routes opt out of the shell gutter in `_app.tsx`, so this
+			 * column already owns the full width. `h-full` resolves against the
+			 * content box below the header, which puts the project tab bar
+			 * directly under the header and gives the milestone split its full
+			 * bleed. The inner body restores the horizontal gutter.
 			 */}
-			<div className="-mx-8 flex h-full min-h-0 min-w-0 flex-col">
+			<div className="flex h-full min-h-0 min-w-0 flex-col">
 				<ProjectTabs
 					orgSlug={orgSlug}
 					projectSlug={projectSlug}
@@ -215,7 +217,7 @@ export function ProjectWorkspace({
 				<div
 					className={cn(
 						"flex min-h-0 min-w-0 flex-1 flex-col",
-						isMessagesTab ? "p-0" : "px-8 pt-6 pb-8",
+						isMessagesTab ? "p-0" : "px-8 pt-4 pb-8",
 						!fillsViewport && "overflow-y-auto",
 					)}
 				>

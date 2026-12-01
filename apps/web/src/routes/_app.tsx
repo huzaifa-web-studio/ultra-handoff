@@ -6,6 +6,7 @@ import {
 	useMatches,
 	useNavigate,
 } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useEffect, useRef } from "react";
 import { AppHeader } from "#/components/app-sidebar/app-header";
 import { AppSidebar } from "#/components/app-sidebar/app-sidebar";
@@ -56,6 +57,14 @@ function AppLayout() {
 	// screen under `_app` still needs an active organization, so the guard is
 	// relaxed for this one path only.
 	const needsOrganization = pathname !== "/account";
+
+	/*
+	 * A project workspace owns its own gutter and puts the tab bar directly
+	 * under the app header. Adding the shell's 32px padding here left a dead
+	 * band above the project tabs, so project routes opt out of the shell pad
+	 * and the workspace applies the horizontal gutter itself.
+	 */
+	const isProjectWorkspace = /^\/[^/]+\/projects\/[^/]+/.test(pathname);
 
 	// A session that exists without a confirmed address may not render any
 	// workspace screen. The verify page is the only place with a resend action,
@@ -221,7 +230,12 @@ function AppLayout() {
 					 * scrollable content area is a plain div. It is also the scroll
 					 * container for every app page, which keeps the header fixed.
 					 */}
-					<div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-8">
+					<div
+						className={cn(
+							"min-h-0 min-w-0 flex-1 overflow-y-auto",
+							isProjectWorkspace ? "p-0" : "p-8",
+						)}
+					>
 						<Outlet />
 					</div>
 				</SidebarInset>
