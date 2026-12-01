@@ -15,9 +15,11 @@ import {
 	useSidebar,
 } from "@org/ui/components/sidebar";
 import { useNavigate } from "@tanstack/react-router";
+import { cn } from "cn";
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react";
 
 import { UserAvatar } from "#/components/user-avatar";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function NavUser({
 	user,
@@ -38,14 +40,23 @@ export function NavUser({
 				<DropdownMenuTrigger>
 					<SidebarMenuButton
 						size="lg"
+						aria-label={user.name}
 						className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
 					>
 						<UserAvatar src={user.avatar} name={user.name} />
-						<div className="grid flex-1 text-left text-sm leading-tight">
+						<div
+							className={cn(
+								"grid flex-1 text-left text-sm leading-tight",
+								HIDDEN_IN_ICON_RAIL,
+							)}
+						>
 							<span className="truncate font-medium">{user.name}</span>
 							<span className="truncate text-xs">{user.email}</span>
 						</div>
-						<ChevronsUpDownIcon className="ml-auto size-4" />
+						<ChevronsUpDownIcon
+							aria-hidden
+							className={cn("ml-auto size-4", HIDDEN_IN_ICON_RAIL)}
+						/>
 					</SidebarMenuButton>
 					<DropdownMenu
 						className="w-fit"

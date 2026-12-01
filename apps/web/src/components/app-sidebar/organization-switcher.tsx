@@ -13,6 +13,7 @@ import {
 	SidebarMenuItem,
 	useSidebar,
 } from "@org/ui/components/sidebar";
+import { cn } from "cn";
 import { ChevronsUpDownIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,6 +22,7 @@ import { authClient } from "#/features/auth/client";
 import { OrganizationDialog } from "#/features/organization/organization-dialog";
 import { openOrganizationDialog } from "#/features/organization/store";
 import { useSwitchOrganization } from "#/features/organization/switch";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function OrganizationSwitcher() {
 	const { isMobile } = useSidebar();
@@ -43,6 +45,7 @@ export function OrganizationSwitcher() {
 					<DropdownMenuTrigger>
 						<SidebarMenuButton
 							size="lg"
+							aria-label={activeOrganization.name}
 							className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
 						>
 							<UserAvatar
@@ -51,7 +54,12 @@ export function OrganizationSwitcher() {
 								size="default"
 								shape="square"
 							/>
-							<div className="grid flex-1 text-left text-sm leading-tight">
+							<div
+								className={cn(
+									"grid flex-1 text-left text-sm leading-tight",
+									HIDDEN_IN_ICON_RAIL,
+								)}
+							>
 								<span className="truncate font-medium">
 									{activeOrganization.name}
 								</span>
@@ -59,7 +67,10 @@ export function OrganizationSwitcher() {
 									{activeOrganization.slug}
 								</span>
 							</div>
-							<ChevronsUpDownIcon className="ml-auto" />
+							<ChevronsUpDownIcon
+								aria-hidden
+								className={cn("ml-auto", HIDDEN_IN_ICON_RAIL)}
+							/>
 						</SidebarMenuButton>
 						<DropdownMenu
 							className="w-fit !bg-popover"

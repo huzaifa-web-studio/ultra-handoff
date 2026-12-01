@@ -389,7 +389,14 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
 			data-slot="sidebar-content"
 			data-sidebar="content"
 			className={cn(
-				"no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto [--radius:0] group-data-[collapsible=icon]:overflow-hidden",
+				/*
+				 * The icon rail still scrolls. It used to switch to
+				 * `overflow-hidden`, which silently cut off every icon below the
+				 * fold in a workspace with many projects, channels or chats.
+				 * Only the horizontal axis is hidden, so a wide row can never
+				 * widen the 3rem rail.
+				 */
+				"no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto [--radius:0] group-data-[collapsible=icon]:overflow-x-hidden",
 				className,
 			)}
 			{...props}
@@ -418,7 +425,15 @@ function SidebarGroupLabel({
 			data-slot="sidebar-group-label"
 			data-sidebar="group-label"
 			className={cn(
-				"flex h-8 shrink-0 items-center rounded-none px-3 text-xs font-semibold tracking-wider text-sidebar-foreground/70 uppercase ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0",
+				/*
+				 * In icon mode the label is removed instead of shifted by its own
+				 * height and faded to zero opacity. The old `-mt-8 opacity-0`
+				 * pair left an invisible, still focusable element behind, which
+				 * became a real bug once section headers turned into toggles.
+				 * `hidden` gives the same zero height and keeps the label out of
+				 * the tab order.
+				 */
+				"flex h-8 shrink-0 items-center rounded-none px-3 text-xs font-semibold tracking-wider text-sidebar-foreground/70 uppercase ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden focus-visible:ring-2 [&>svg]:size-3.5 [&>svg]:shrink-0",
 				className,
 			)}
 			{...props}
@@ -480,7 +495,13 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-	"peer/menu-button group/menu-button flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-none px-3 py-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-expanded:hover:bg-sidebar-accent! data-open:hover:bg-sidebar-accent! data-active:bg-transparent data-active:font-bold data-active:text-sidebar-primary data-active:hover:bg-sidebar-accent! [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+	/*
+	 * Icon mode is a 32px cell with no padding and centred content. The previous
+	 * `p-2!` left a 16px content box, so a 24px avatar or a 28px channel badge
+	 * was clipped by `overflow-hidden`. A 16px icon still lands centred, so the
+	 * Platform rows look exactly as before.
+	 */
+	"peer/menu-button group/menu-button flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-none px-3 py-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-accent! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-expanded:hover:bg-sidebar-accent! data-open:hover:bg-sidebar-accent! data-active:bg-transparent data-active:font-bold data-active:text-sidebar-primary data-active:hover:bg-sidebar-accent! [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
 	{
 		variants: {
 			variant: {
