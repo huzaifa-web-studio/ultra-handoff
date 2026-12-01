@@ -2,20 +2,20 @@
 
 **Date:** 1 December 2026
 **Branch:** `feature/chips-message`
-**Product commit tested:** `231f3c5 feat: add hover previews for project and milestone mentions`, plus the two QA fixes in this pass
+**Product commit tested:** `231f3c5 feat: add hover previews for project and milestone mentions`, plus the three QA fixes in this pass
 **Environment:** local dev stack, `apps/web` on `localhost:3000`, `apps/api` on `localhost:3001`, Postgres 18.6, Redis, QA workspace `qa-rooms-1795772794`
 **Browser:** Chrome via the DevTools protocol, 1280x800 desktop and 390x844 touch emulation, light and dark themes
-**Code changes made:** two low severity fixes (D1, D2). No schema or migration changes.
+**Code changes made:** three low severity fixes (D1, D2, D3). No schema or migration changes.
 
 ---
 
 ## 1. Verdict
 
-**Ready to merge after the two QA fixes below.**
+**Ready to merge after the three QA fixes below.**
 
 The project and milestone chips now open hover cards that match the existing person card: delayed hover, keyboard focus, touch long press, Escape, Tab into the card, loading skeleton, cached preview read, and a graceful unavailable state. The composer keeps plain chips. A covered or inert timeline renders the chips without a preview trigger.
 
-Two low severity defects were found and fixed during the pass: the milestone due date tooltip rendered "Unknown date", and both error cards claimed a permission problem when the target had actually been deleted.
+Two low severity defects were found and fixed during the pass: the milestone due date tooltip rendered "Unknown date", and both error cards claimed a permission problem when the target had actually been deleted. A third low severity defect, the client side date revival that caused the tooltip failure, was fixed at the API client boundary.
 
 No high or medium severity defects remain.
 
@@ -86,6 +86,7 @@ The integration run logs Redis connection warnings because the test environment 
 | HC-22 | Preview request only on hover | Network panel | PASS |
 | HC-23 | Project card with a description, clamped to two lines | Channel message | PASS |
 | HC-24 | Due date tooltip shows the absolute day beside the relative label | Channel message | PASS after fix |
+| HC-25 | Date surfaces after the client parse change: milestone list due labels, detail edited label, person card member since, milestone card tooltip | Milestones, DM, project room | PASS |
 
 ### 3.4 Evidence highlights
 
@@ -118,17 +119,26 @@ The integration run logs Redis connection warnings because the test environment 
 
 **Verified:** Deleted a temporary project and a temporary milestone after posting mentions to them. Both cards showed the new copy with zero links.
 
+### D3 (Low, fixed): the API client revived date strings into `Date` objects
+
+**Impact:** Every date shaped string in an API response arrived as a `Date`, even though the generated response type says `string`. This latent mismatch caused D1 and can break any future code that treats a date field as text.
+
+**Root cause:** Eden Treaty revives ISO looking values during `JSON.parse` unless `parseDate` is disabled.
+
+**Fix:** The shared treaty client in `apps/web/src/lib/api.ts` now sets `parseDate: false`, so the runtime matches the declared types. The shared date helpers already accept both forms, and the milestone card still normalizes the day defensively.
+
+**Verified:** Reloaded the app and checked the milestone list due labels (`9 Dec 2026`, `Due tomorrow`, `Overdue by 4 days`), the detail `Edited yesterday`, the person card `Member since 27 Nov 2026`, and the milestone card tooltip `2 Dec 2026`. The web build and typecheck pass afterwards.
+
 ---
 
 ## 5. Observations and warnings
 
-- **W1: Eden revives dates globally.** `MilestoneSummary.dueDate` is typed `string | null` but is a `Date` at runtime. Every existing milestone surface normalizes with `normalizeDay`, which is why this only surfaced in the new tooltip. A future change that treats a date field as a string can hit the same trap. A follow-up could make the revival explicit at the API client boundary, but that is a global behavior change and out of scope for this pass.
-- **W2: Rename snapshots remain by design.** A chip keeps the name and slug captured when the mention was written. The card now shows the current name and its link uses the current slug, so the stale label no longer hides the current state.
-- **W3: Placement near the bottom edge.** When a chip sits close to the composer, the popover opens over the composer rather than the transcript. It stays inside the viewport and closes on pointer leave. This is consistent with the person card and not a defect.
-- **W4: The milestone card shows the relative due label only.** The absolute day is in the `title`, following the rule that a relative label is a companion. The visible label keeps the product's existing list behavior.
-- **W5: Test data uses the app's soft delete.** The temporary messages and the temporary comment were deleted through the app, so the QA channel shows "This message was deleted" rows. This is the app's delete semantics, not a leftover published message.
-- **W6: The archived project named "Room QA Archive" is active.** Its name is historical. The archived state was verified with `Room QA PreArchived`, which is genuinely archived.
-- **W7: The milestone locked line was not exercised in the browser.** It is a simple conditional on `lockedAt`; the surrounding card and the locked state are covered by existing milestone tests.
+- **W1: Rename snapshots remain by design.** A chip keeps the name and slug captured when the mention was written. The card now shows the current name and its link uses the current slug, so the stale label no longer hides the current state.
+- **W2: Placement near the bottom edge.** When a chip sits close to the composer, the popover opens over the composer rather than the transcript. It stays inside the viewport and closes on pointer leave. This is consistent with the person card and not a defect.
+- **W3: The milestone card shows the relative due label only.** The absolute day is in the `title`, following the rule that a relative label is a companion. The visible label keeps the product's existing list behavior.
+- **W4: Test data uses the app's soft delete.** The temporary messages and the temporary comment were deleted through the app, so the QA channel shows "This message was deleted" rows. This is the app's delete semantics, not a leftover published message.
+- **W5: The archived project named "Room QA Archive" is active.** Its name is historical. The archived state was verified with `Room QA PreArchived`, which is genuinely archived.
+- **W6: The milestone locked line was not exercised in the browser.** It is a simple conditional on `lockedAt`; the surrounding card and the locked state are covered by existing milestone tests.
 
 ---
 
@@ -159,6 +169,7 @@ The integration run logs Redis connection warnings because the test environment 
 - `apps/web/src/features/projects/api.ts`, `hooks.ts`
 - `apps/web/src/features/milestones/api.ts`, `hooks/keys.ts`, `hooks/reads.ts`, `hooks/sync.ts`, `hooks/index.ts`
 - `apps/web/src/features/milestones/milestone-page.tsx`, `comments/comment-tab.tsx` (imports only)
+- `apps/web/src/lib/api.ts` (the shared treaty client)
 
 **Docs**
 
@@ -177,4 +188,4 @@ The integration run logs Redis connection warnings because the test environment 
 
 ## 9. Recommendation
 
-Merge after the two QA fixes. The feature is complete for the surfaces that render mention chips. The one follow-up worth scheduling is making the Eden date revival explicit, so the next date field that reaches a tooltip or a string operation does not repeat D1.
+Merge. The feature is complete for the surfaces that render mention chips, and the date type mismatch is now fixed at the shared API client. The remaining observations are intentional product behavior, QA fixture naming or test coverage notes, not defects.
