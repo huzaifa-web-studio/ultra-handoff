@@ -23,8 +23,6 @@
  */
 
 import {
-	SidebarGroup,
-	SidebarGroupLabel,
 	SidebarMenu,
 	SidebarMenuAction,
 	SidebarMenuButton,
@@ -32,6 +30,7 @@ import {
 	SidebarMenuSkeleton,
 } from "@org/ui/components/sidebar";
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
 	ChevronDownIcon,
 	LayoutListIcon,
@@ -49,6 +48,8 @@ import {
 	useSidebarProjects,
 } from "#/features/projects/hooks";
 import { SIDEBAR_PROJECT_PIN_MAX } from "#/lib/limits";
+import { SidebarSection } from "./sidebar-section";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function NavProjects({ orgSlug }: { orgSlug: string }) {
 	const navigate = useNavigate();
@@ -148,43 +149,52 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 		);
 	}
 
+	const projectsBase = `/${orgSlug}/projects`;
+	const activeInProjects =
+		pathname === projectsBase || pathname.startsWith(`${projectsBase}/`);
+
 	return (
-		<SidebarGroup>
-			<SidebarGroupLabel>Projects</SidebarGroupLabel>
+		<SidebarSection
+			id="projects"
+			title="Projects"
+			active={activeInProjects}
+			persistent={
+				/*
+				 * The full list stays visible even when the section is collapsed.
+				 * It is the shortcut to search, create, archive and bulk actions,
+				 * so hiding it with the list would remove the only way out.
+				 */
+				<SidebarMenu>
+					<SidebarMenuItem>
+						<SidebarMenuButton
+							href={projectsBase}
+							isActive={pathname === projectsBase}
+							aria-current={pathname === projectsBase ? "page" : undefined}
+							aria-label="All projects"
+							tooltip="All projects"
+							onClick={(event: React.MouseEvent) => {
+								if (
+									event.metaKey ||
+									event.ctrlKey ||
+									event.shiftKey ||
+									event.altKey ||
+									event.button !== 0
+								) {
+									return;
+								}
+
+								event.preventDefault();
+								navigate({ to: "/$orgSlug/projects", params: { orgSlug } });
+							}}
+						>
+							<LayoutListIcon aria-hidden />
+							<span className={HIDDEN_IN_ICON_RAIL}>All projects</span>
+						</SidebarMenuButton>
+					</SidebarMenuItem>
+				</SidebarMenu>
+			}
+		>
 			<SidebarMenu>
-				{/*
-				 * The full list is the first row, above the projects, so it keeps
-				 * a fixed position as the section grows and is always one click
-				 * away.
-				 */}
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						href={`/${orgSlug}/projects`}
-						isActive={pathname === `/${orgSlug}/projects`}
-						aria-current={
-							pathname === `/${orgSlug}/projects` ? "page" : undefined
-						}
-						tooltip="All projects"
-						onClick={(event: React.MouseEvent) => {
-							if (
-								event.metaKey ||
-								event.ctrlKey ||
-								event.shiftKey ||
-								event.altKey ||
-								event.button !== 0
-							) {
-								return;
-							}
-
-							event.preventDefault();
-							navigate({ to: "/$orgSlug/projects", params: { orgSlug } });
-						}}
-					>
-						<LayoutListIcon aria-hidden />
-						<span>All projects</span>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
-
 				{pinned.map((project) => (
 					<ProjectRowItem
 						key={project.id}
@@ -198,15 +208,16 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 					/>
 				))}
 
+				{/* A loading rail shows icon rows only, so the text skeletons go. */}
 				{isPending && (
 					<>
-						<SidebarMenuItem>
+						<SidebarMenuItem className={HIDDEN_IN_ICON_RAIL}>
 							<SidebarMenuSkeleton showIcon />
 						</SidebarMenuItem>
-						<SidebarMenuItem>
+						<SidebarMenuItem className={HIDDEN_IN_ICON_RAIL}>
 							<SidebarMenuSkeleton showIcon />
 						</SidebarMenuItem>
-						<SidebarMenuItem>
+						<SidebarMenuItem className={HIDDEN_IN_ICON_RAIL}>
 							<SidebarMenuSkeleton showIcon />
 						</SidebarMenuItem>
 					</>
@@ -230,12 +241,15 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 					<SidebarMenuItem>
 						<SidebarMenuButton
 							tooltip="Retry loading projects"
+							aria-label="Retry loading projects"
 							onPress={() => {
 								void allQuery.refetch();
 							}}
 						>
 							<RefreshCwIcon aria-hidden />
-							<span>Could not load projects</span>
+							<span className={HIDDEN_IN_ICON_RAIL}>
+								Could not load projects
+							</span>
 						</SidebarMenuButton>
 					</SidebarMenuItem>
 				)}
@@ -244,7 +258,7 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 					!allQuery.isError &&
 					allProjects.length === 0 &&
 					pinned.length === 0 && (
-						<SidebarMenuItem>
+						<SidebarMenuItem className={HIDDEN_IN_ICON_RAIL}>
 							<div className="px-3 py-2 text-xs text-sidebar-foreground/60">
 								No projects yet
 							</div>
@@ -262,6 +276,13 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 											? "Retry loading projects"
 											: "Load more projects"
 								}
+								aria-label={
+									allQuery.isFetchingNextPage
+										? "Loading more projects"
+										: loadMoreFailed
+											? "Retry loading projects"
+											: "Load more projects"
+								}
 								isDisabled={allQuery.isFetchingNextPage}
 								onPress={() => {
 									void allQuery.fetchNextPage();
@@ -272,7 +293,7 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 								) : (
 									<ChevronDownIcon aria-hidden />
 								)}
-								<span>
+								<span className={HIDDEN_IN_ICON_RAIL}>
 									{allQuery.isFetchingNextPage
 										? "Loading..."
 										: loadMoreFailed
@@ -284,7 +305,7 @@ export function NavProjects({ orgSlug }: { orgSlug: string }) {
 					</SidebarMenuItem>
 				)}
 			</SidebarMenu>
-		</SidebarGroup>
+		</SidebarSection>
 	);
 }
 
@@ -319,6 +340,7 @@ function ProjectRowItem({
 				href={url}
 				isActive={active}
 				aria-current={active ? "page" : undefined}
+				aria-label={archived ? `${project.name}, archived` : project.name}
 				tooltip={project.name}
 				className={archived ? "text-sidebar-foreground/60" : undefined}
 				onClick={(event: React.MouseEvent) => onNavigate(event, project.slug)}
@@ -329,8 +351,9 @@ function ProjectRowItem({
 					name={project.name}
 					src={project.logo}
 				/>
-				<span className="truncate">{project.name}</span>
-				{archived && <span className="sr-only"> (archived)</span>}
+				<span className={cn("truncate", HIDDEN_IN_ICON_RAIL)}>
+					{project.name}
+				</span>
 			</SidebarMenuButton>
 
 			<SidebarMenuAction

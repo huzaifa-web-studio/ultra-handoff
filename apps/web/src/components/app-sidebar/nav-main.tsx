@@ -1,5 +1,20 @@
 "use client";
 
+/**
+ * Primary navigation rows for the sidebar.
+ *
+ * Why the icon rail gets a different row for a file with children: in icon mode
+ * the group label and the submenu are both hidden by CSS, so the disclosure
+ * would toggle something the reader cannot see. The row becomes a plain link to
+ * its landing page instead, which is what the icon promises.
+ *
+ * Collapse state is shared with the other sidebar sections through
+ * `useSidebarSections`, so Settings and Projects cannot overwrite each other's
+ * saved layout.
+ *
+ * Used by: components/app-sidebar/app-sidebar.tsx.
+ */
+
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -17,9 +32,8 @@ import {
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
-import { useEffect, useState } from "react";
-
-const SIDEBAR_EXPANDED_KEY = "handoff:sidebar:expanded";
+import { useRailCollapsed } from "./sidebar-section";
+import { HIDDEN_IN_ICON_RAIL, useSidebarSections } from "./sidebar-sections";
 
 export function NavMain({
 	items,
@@ -43,82 +57,99 @@ export function NavMain({
 }) {
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
+	const { sections, setSection } = useSidebarSections();
+	const railCollapsed = useRailCollapsed();
 
-	// Persist which collapsible groups are open so a reload keeps the sidebar
-	// exactly as the user left it.
-	const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
-		if (typeof window === "undefined") return {};
-		try {
-			const raw = window.localStorage.getItem(SIDEBAR_EXPANDED_KEY);
-			return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-		} catch {
-			return {};
-		}
-	});
-
-	useEffect(() => {
-		try {
-			window.localStorage.setItem(
-				SIDEBAR_EXPANDED_KEY,
-				JSON.stringify(expanded),
-			);
-		} catch {
-			// Storage may be unavailable (private mode); ignore.
-		}
-	}, [expanded]);
+	/** True when the current page is this row or a page nested under it. */
+	function isItemActive(url: string): boolean {
+		return pathname === url || pathname.startsWith(`${url}/`);
+	}
 
 	return (
 		<SidebarGroup>
 			<SidebarGroupLabel>Platform</SidebarGroupLabel>
 			<SidebarMenu>
-				{items.map((item) =>
-					item.items && item.items.length > 0 ? (
-						<Collapsible
-							key={item.title}
-							isExpanded={expanded[item.title] ?? item.isActive ?? false}
-							onExpandedChange={(open) =>
-								setExpanded((prev) => ({ ...prev, [item.title]: open }))
-							}
-							className="group/collapsible"
-							render={(props) => <SidebarMenuItem {...props} />}
-						>
-							<SidebarMenuButton
-								slot="trigger"
-								tooltip={item.title}
-								isActive={
-									pathname === item.url || pathname.startsWith(`${item.url}/`)
-								}
+				{items.map((item) => {
+					const active = isItemActive(item.url);
+					const hasChildren = Boolean(item.items?.length);
+
+					if (hasChildren && railCollapsed) {
+						return (
+							<SidebarMenuItem key={item.title}>
+								<SidebarMenuButton
+									href={item.url}
+									isActive={active}
+									aria-current={pathname === item.url ? "page" : undefined}
+									aria-label={item.title}
+									tooltip={item.title}
+									onClick={(event: React.MouseEvent) => {
+										event.preventDefault();
+										navigate({ to: item.url });
+									}}
+								>
+									{item.icon}
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+						);
+					}
+
+					if (hasChildren) {
+						return (
+							<Collapsible
+								key={item.title}
+								isExpanded={sections[item.title] ?? item.isActive ?? false}
+								onExpandedChange={(open) => setSection(item.title, open)}
+								className="group/collapsible"
+								render={(props) => <SidebarMenuItem {...props} />}
 							>
-								{item.icon}
-								<span>{item.title}</span>
-								<ChevronRightIcon className="ml-auto transition-transform duration-200 group-data-expanded/collapsible:rotate-90" />
-							</SidebarMenuButton>
-							<CollapsibleContent>
-								<SidebarMenuSub>
-									{item.items.map((subItem) => (
-										<SidebarMenuSubItem key={subItem.title}>
-											<SidebarMenuSubButton
-												href={subItem.url}
-												isActive={pathname === subItem.url}
-												onClick={(e: React.MouseEvent) => {
-													e.preventDefault();
-													navigate({ to: subItem.url });
-												}}
-											>
-												<span>{subItem.title}</span>
-											</SidebarMenuSubButton>
-										</SidebarMenuSubItem>
-									))}
-								</SidebarMenuSub>
-							</CollapsibleContent>
-						</Collapsible>
-					) : (
+								<SidebarMenuButton
+									slot="trigger"
+									tooltip={item.title}
+									isActive={active}
+								>
+									{item.icon}
+									<span>{item.title}</span>
+									<ChevronRightIcon
+										aria-hidden
+										className="ml-auto transition-transform duration-200 group-data-expanded/collapsible:rotate-90"
+									/>
+								</SidebarMenuButton>
+								<CollapsibleContent>
+									<SidebarMenuSub>
+										{item.items?.map((subItem) => (
+											<SidebarMenuSubItem key={subItem.title}>
+												<SidebarMenuSubButton
+													href={subItem.url}
+													isActive={pathname === subItem.url}
+													aria-current={
+														pathname === subItem.url ? "page" : undefined
+													}
+													onClick={(e: React.MouseEvent) => {
+														e.preventDefault();
+														navigate({ to: subItem.url });
+													}}
+												>
+													<span>{subItem.title}</span>
+												</SidebarMenuSubButton>
+											</SidebarMenuSubItem>
+										))}
+									</SidebarMenuSub>
+								</CollapsibleContent>
+							</Collapsible>
+						);
+					}
+
+					return (
 						<SidebarMenuItem key={item.title}>
 							<SidebarMenuButton
 								href={item.url}
 								isActive={pathname === item.url}
 								// Announce the current page, matching NavProjects.
 								aria-current={pathname === item.url ? "page" : undefined}
+								// Icon mode hides the text, so the row names itself.
+								// Expanded rows keep their content name, which also
+								// carries the unread count from the badge.
+								aria-label={railCollapsed ? item.title : undefined}
 								onClick={(e: React.MouseEvent) => {
 									e.preventDefault();
 									navigate({ to: item.url });
@@ -126,12 +157,12 @@ export function NavMain({
 								tooltip={item.title}
 							>
 								{item.icon}
-								<span className="truncate">{item.title}</span>
+								<span className={HIDDEN_IN_ICON_RAIL}>{item.title}</span>
 								{item.badge}
 							</SidebarMenuButton>
 						</SidebarMenuItem>
-					),
-				)}
+					);
+				})}
 			</SidebarMenu>
 		</SidebarGroup>
 	);

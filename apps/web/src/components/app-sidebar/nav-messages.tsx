@@ -16,16 +16,16 @@
  */
 
 import {
-	SidebarGroup,
 	SidebarGroupAction,
-	SidebarGroupLabel,
 	SidebarMenu,
 	SidebarMenuButton,
 	SidebarMenuItem,
 } from "@org/ui/components/sidebar";
 import { useLocation } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
 	ArchiveIcon,
+	ChevronUpIcon,
 	HashIcon,
 	MessageSquarePlusIcon,
 	PlusIcon,
@@ -42,6 +42,8 @@ import {
 import { NewConversationDialog } from "#/features/messages/new-conversation-dialog";
 import { NavChannelRow } from "./nav-channel-row";
 import { NavDirectRow } from "./nav-direct-row";
+import { SidebarSection } from "./sidebar-section";
+import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 /** Read the conversation id out of a messages path, or null. */
 function activeConversationId(pathname: string): string | null {
@@ -111,25 +113,21 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 
 	return (
 		<>
-			<SidebarGroup>
-				{/*
-				 * The group action is absolutely positioned at the right edge.
-				 * Reserve room for it so the unread badge can never sit under
-				 * the plus icon.
-				 */}
-				<SidebarGroupLabel className="pr-10">
-					Channels
-					<SectionBadge count={channelUnread} />
-				</SidebarGroupLabel>
-
-				<SidebarGroupAction
-					aria-label="Create or browse channels"
-					title="Create or browse channels"
-					onClick={() => setChannelDialogOpen(true)}
-				>
-					<PlusIcon aria-hidden />
-				</SidebarGroupAction>
-
+			<SidebarSection
+				id="channels"
+				title="Channels"
+				active={channelRows.some((channel) => isActive(channel.id))}
+				badge={<SectionBadge count={channelUnread} />}
+				action={
+					<SidebarGroupAction
+						aria-label="Create or browse channels"
+						title="Create or browse channels"
+						onClick={() => setChannelDialogOpen(true)}
+					>
+						<PlusIcon aria-hidden />
+					</SidebarGroupAction>
+				}
+			>
 				{channelRows.length > 0 && (
 					<SidebarMenu>
 						{channelRows.map((channel) => (
@@ -144,11 +142,21 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 				)}
 
 				{channels.isPending ? (
-					<p className="px-3 py-2 text-xs text-sidebar-foreground/60">
+					<p
+						className={cn(
+							"px-3 py-2 text-xs text-sidebar-foreground/60",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						Loading channels...
 					</p>
 				) : channelRows.length === 0 ? (
-					<div className="flex flex-col items-start gap-1 px-3 py-2">
+					<div
+						className={cn(
+							"flex flex-col items-start gap-1 px-3 py-2",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						<p className="text-xs text-sidebar-foreground/60">
 							No channels yet.
 						</p>
@@ -164,19 +172,25 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 				) : null}
 
 				{channels.data?.truncated && (
-					<p className="px-3 py-1 text-[0.65rem] text-sidebar-foreground/50">
+					<p
+						className={cn(
+							"px-3 py-1 text-[0.65rem] text-sidebar-foreground/50",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						Showing the first {channelRows.length} channels.
 					</p>
 				)}
-			</SidebarGroup>
+			</SidebarSection>
 
 			{archivedRows.length > 0 && (
-				<SidebarGroup>
-					<SidebarGroupLabel>
-						<ArchiveIcon aria-hidden className="size-3" />
-						Archived
-					</SidebarGroupLabel>
-
+				<SidebarSection
+					id="archived"
+					title="Archived"
+					defaultExpanded={false}
+					active={archivedRows.some((channel) => isActive(channel.id))}
+					icon={<ArchiveIcon aria-hidden className="size-3.5 shrink-0" />}
+				>
 					<SidebarMenu>
 						{archivedRows.map((channel) => (
 							<NavChannelRow
@@ -189,32 +203,40 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 					</SidebarMenu>
 
 					{archived.data?.truncated && (
-						<p className="px-3 py-1 text-[0.65rem] text-sidebar-foreground/50">
+						<p
+							className={cn(
+								"px-3 py-1 text-[0.65rem] text-sidebar-foreground/50",
+								HIDDEN_IN_ICON_RAIL,
+							)}
+						>
 							Showing the first {archivedRows.length} archived channels.
 						</p>
 					)}
-				</SidebarGroup>
+				</SidebarSection>
 			)}
 
-			<SidebarGroup>
-				<SidebarGroupLabel className="pr-10">
-					Direct messages
-					<SectionBadge count={dmUnread} />
-				</SidebarGroupLabel>
-
-				{/*
-				 * The compose action sits in the section header, which is where a
-				 * chat rail normally puts it. It stays reachable when the list
-				 * grows long.
-				 */}
-				<SidebarGroupAction
-					aria-label="New message"
-					title="New message"
-					onClick={() => setDialogOpen(true)}
-				>
-					<MessageSquarePlusIcon aria-hidden />
-				</SidebarGroupAction>
-
+			<SidebarSection
+				id="direct-messages"
+				title="Direct messages"
+				active={[...rows, ...(draftRow ? [draftRow] : [])].some((row) =>
+					isActive(row.id),
+				)}
+				badge={<SectionBadge count={dmUnread} />}
+				action={
+					/*
+					 * The compose action sits in the section header, which is where
+					 * a chat rail normally puts it. It stays reachable when the
+					 * list grows long.
+					 */
+					<SidebarGroupAction
+						aria-label="New message"
+						title="New message"
+						onClick={() => setDialogOpen(true)}
+					>
+						<MessageSquarePlusIcon aria-hidden />
+					</SidebarGroupAction>
+				}
+			>
 				{(rows.length > 0 || draftRow) && (
 					<SidebarMenu>
 						{draftRow && (
@@ -237,11 +259,21 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 				)}
 
 				{conversations.isPending ? (
-					<p className="px-3 py-2 text-xs text-sidebar-foreground/60">
+					<p
+						className={cn(
+							"px-3 py-2 text-xs text-sidebar-foreground/60",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						Loading conversations...
 					</p>
 				) : rows.length === 0 && !draftRow ? (
-					<div className="flex flex-col items-start gap-1 px-3 py-2">
+					<div
+						className={cn(
+							"flex flex-col items-start gap-1 px-3 py-2",
+							HIDDEN_IN_ICON_RAIL,
+						)}
+					>
 						<p className="text-xs text-sidebar-foreground/60">
 							No conversations yet.
 						</p>
@@ -261,15 +293,19 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 							<SidebarMenuButton
 								size="sm"
 								tooltip="Load older conversations"
+								aria-label="Load older conversations"
 								isDisabled={conversations.isFetchingNextPage}
 								onClick={() => void conversations.fetchNextPage()}
 							>
-								<span>Load older conversations</span>
+								<ChevronUpIcon aria-hidden />
+								<span className={HIDDEN_IN_ICON_RAIL}>
+									Load older conversations
+								</span>
 							</SidebarMenuButton>
 						</SidebarMenuItem>
 					</SidebarMenu>
 				)}
-			</SidebarGroup>
+			</SidebarSection>
 
 			<ChannelDialog
 				orgSlug={orgSlug}
