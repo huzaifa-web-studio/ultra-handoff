@@ -503,6 +503,38 @@ moves it when its status changed. A successful drag does not invalidate the
 board: the card already sits in its column with the counts adjusted, so
 refetching every column after every drop would only cause flicker.
 
+## Mention Chips and Previews
+
+A mention chip stores a snapshot: the display name, the project slug, the
+project id on a project or milestone chip, and the avatar or logo at write time.
+The server rewrites those fields after the mention access check, so a crafted
+body cannot store an arbitrary image or id. A chip renders without a request, and
+a rename leaves the stored label alone.
+
+A click re-checks access through `GET /orgs/:orgSlug/projects/:projectId/access`,
+which answers 404 for a project the reader cannot see. That read also returns the
+preview fields (name, logo, description, lifecycle status, member count and
+timestamps), so the card and the click share one cache entry. The member rows are
+deliberately left out.
+
+A posted project or milestone chip opens a hover card through React Aria's
+`PreviewTrigger`: 400 ms open, 150 ms close, keyboard focus and long press
+included, Escape to close. It is disabled inside a covered or inert pane through
+`HoverCardSuppressor`, and it never appears in the composer, where it would
+compete with the mention picker.
+
+The milestone card reads
+`GET .../milestones/:milestoneId/preview`, which returns the list summary plus
+the parent project identity. The full detail read carries the editor document,
+scope entries and phase, none of which a card renders. A milestone chip with no
+stored `projectId` (an older mention) has no card, because there is nothing to
+query.
+
+Both previews are cached under their feature prefixes, so a project edit, a
+milestone save or a realtime event refreshes an open card. The card's own link
+uses the current slug returned by the preview, so a renamed project still opens
+correctly even though the chip text keeps the old label.
+
 ## Authentication Flow (Planned)
 
 When authentication is added:

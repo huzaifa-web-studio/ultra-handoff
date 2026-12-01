@@ -163,6 +163,43 @@ export type MilestoneDetailResponse = Awaited<
 >;
 export type MilestoneDetail = MilestoneDetailResponse["milestone"];
 
+/**
+ * The light preview a milestone mention shows in its hover card.
+ *
+ * Why not the detail read: a card renders the summary and the parent project,
+ * not the editor document, scope entries or phase. The response shares the
+ * milestone cache prefix, so a save or a realtime event refreshes it.
+ */
+export async function fetchMilestonePreview(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.milestones({ milestoneId })
+		.preview.get();
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not load the milestone."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not load the milestone.", 0);
+	}
+
+	return response.data;
+}
+
+export type MilestonePreviewResponse = Awaited<
+	ReturnType<typeof fetchMilestonePreview>
+>;
+export type MilestonePreview = MilestonePreviewResponse["milestone"];
+
 /** One named addition under the initial scope, without its body. */
 export type MilestoneScopeEntrySummary =
 	MilestoneDetail["scopeEntries"][number];

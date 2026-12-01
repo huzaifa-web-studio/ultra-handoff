@@ -16,6 +16,7 @@ import {
 import type {
 	MilestoneDetail,
 	MilestoneDetailResponse,
+	MilestonePreviewResponse,
 	MilestoneSummary,
 	MilestoneViewer,
 } from "../api";
@@ -28,7 +29,7 @@ import {
 	upsertMilestoneInBoard,
 } from "../cache";
 import { normalizeDay } from "../schema";
-import { milestoneDetailKey, milestonesKey } from "./keys";
+import { milestoneDetailKey, milestonePreviewKey, milestonesKey } from "./keys";
 
 export function syncMilestone(
 	queryClient: QueryClient,
@@ -67,6 +68,19 @@ export function syncMilestone(
 	);
 
 	const summary: MilestoneSummary = { ...normalized };
+
+	/*
+	 * A mention hover card can be open while the writer saves. The preview is a
+	 * summary plus the parent project, so the summary fields merge in place and
+	 * the project identity stays untouched.
+	 */
+	queryClient.setQueryData<MilestonePreviewResponse>(
+		milestonePreviewKey(orgSlug, projectId, milestoneId),
+		(current) =>
+			current
+				? { ...current, milestone: { ...current.milestone, ...summary } }
+				: current,
+	);
 
 	queryClient.setQueriesData<MilestonePages>(
 		{ queryKey: [...milestonesKey(orgSlug, projectId), "list"] },
@@ -133,6 +147,9 @@ export function applyMilestoneEvent(
 		queryClient.removeQueries({
 			queryKey: milestoneDetailKey(orgSlug, projectId, event.milestoneId),
 		});
+		queryClient.removeQueries({
+			queryKey: milestonePreviewKey(orgSlug, projectId, event.milestoneId),
+		});
 
 		void queryClient.invalidateQueries(listQuery);
 		return;
@@ -158,6 +175,15 @@ export function applyMilestoneEvent(
 	// description the detail cache already holds.
 	queryClient.setQueryData<MilestoneDetailResponse>(
 		milestoneDetailKey(orgSlug, projectId, summary.id),
+		(current) =>
+			current
+				? { ...current, milestone: { ...current.milestone, ...summary } }
+				: current,
+	);
+
+	// Same merge for an open mention card. The parent project is unchanged.
+	queryClient.setQueryData<MilestonePreviewResponse>(
+		milestonePreviewKey(orgSlug, projectId, summary.id),
 		(current) =>
 			current
 				? { ...current, milestone: { ...current.milestone, ...summary } }

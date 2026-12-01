@@ -123,10 +123,12 @@ export const projectRoutes = new Elysia({ name: "projects" })
 		{ tenant: true, params: projectSlugParams },
 	)
 	/**
-	 * A small access check for a mention chip.
+	 * The mention chip answer: access plus a light preview.
 	 *
-	 * Returns the current slug only. The project detail endpoint also returns
-	 * every member, which is too much for a single click.
+	 * A click needs the current slug and the hover card needs the identity,
+	 * lifecycle state and scale. Both read the same row, so one read answers
+	 * both and they can never disagree about whether a project is reachable.
+	 * The member rows are deliberately left out.
 	 */
 	.get(
 		"/orgs/:orgSlug/projects/:projectId/access",

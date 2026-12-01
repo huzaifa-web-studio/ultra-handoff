@@ -1,9 +1,9 @@
 /**
  * Milestone read hooks.
  *
- * Why this file: the list and the detail are the only reads, and they share the
- * retry rule and the cache prefix. Keeping them together means the list and the
- * pane cannot page or retry differently.
+ * Why this file: the list, the detail and the mention preview are the only
+ * reads, and they share the retry rule and the cache prefix. Keeping them
+ * together means the surfaces cannot page or retry differently.
  *
  * Used by: the milestone list and detail components.
  */
@@ -13,7 +13,12 @@ import {
 	useInfiniteQuery,
 	useQuery,
 } from "@tanstack/react-query";
-import { fetchMilestone, fetchMilestoneBoard, fetchMilestones } from "../api";
+import {
+	fetchMilestone,
+	fetchMilestoneBoard,
+	fetchMilestonePreview,
+	fetchMilestones,
+} from "../api";
 import {
 	MILESTONE_BOARD_COLUMN_LIMIT,
 	type MilestoneBoardFilters,
@@ -23,6 +28,7 @@ import {
 	boardKey,
 	listKey,
 	milestoneDetailKey,
+	milestonePreviewKey,
 	retryMilestoneQuery,
 } from "./keys";
 
@@ -89,6 +95,28 @@ export function useMilestoneDetail(
 		queryFn: () => fetchMilestone(orgSlug, projectId, milestoneId ?? ""),
 		enabled: Boolean(orgSlug) && Boolean(projectId) && Boolean(milestoneId),
 		staleTime: 10_000,
+		retry: retryMilestoneQuery,
+	});
+}
+
+/**
+ * The light preview a milestone mention shows in its hover card.
+ *
+ * Mounted only while the card is open, so a chip nobody hovers costs no
+ * request. The card gets the summary plus the parent project, not the editor
+ * document.
+ */
+export function useMilestonePreview(
+	orgSlug: string,
+	projectId: string | null,
+	milestoneId: string | null,
+) {
+	return useQuery({
+		queryKey: milestonePreviewKey(orgSlug, projectId ?? "", milestoneId ?? ""),
+		queryFn: () =>
+			fetchMilestonePreview(orgSlug, projectId ?? "", milestoneId ?? ""),
+		enabled: Boolean(orgSlug) && Boolean(projectId) && Boolean(milestoneId),
+		staleTime: 30_000,
 		retry: retryMilestoneQuery,
 	});
 }

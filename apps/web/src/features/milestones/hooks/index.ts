@@ -10,6 +10,7 @@
 
 export {
 	milestoneDetailKey,
+	milestonePreviewKey,
 	milestonesKey,
 } from "./keys";
 export {
@@ -24,6 +25,7 @@ export {
 export {
 	useMilestoneBoard,
 	useMilestoneDetail,
+	useMilestonePreview,
 	useMilestones,
 } from "./reads";
 export {

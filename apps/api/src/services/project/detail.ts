@@ -21,7 +21,7 @@ import { listOrganizationOwners } from "../organization.service";
 import { loadUserMap } from "../user.service";
 import { loadProjectAccess, projectVisibility } from "./access";
 import { toProjectRow, toProjectViewer } from "./payload";
-import type { ProjectDetail, ProjectMemberRow } from "./types";
+import type { ProjectDetail, ProjectMemberRow, ProjectPreview } from "./types";
 
 /** One Better Auth user row, in the shape the mention picker needs. */
 export type UserProfile = {
@@ -179,16 +179,18 @@ export async function getProjectDetail(
 }
 
 /**
- * Answer whether the caller may open one project, without loading its members.
+ * Answer whether the caller may open one project, with a light preview.
  *
- * Why: a mention chip only needs to know that the project is reachable and what
- * its current slug is. Reusing the detail endpoint would carry every member row
- * on every mention click.
+ * Why: a mention chip uses this for two jobs. A click needs the current slug,
+ * and the hover card needs the identity, lifecycle state and scale. Both read
+ * the same row, so one answer serves both and the two never disagree about
+ * whether the project is reachable. The member rows are deliberately left out;
+ * a card does not need them.
  */
 export async function getProjectAccessSummary(
 	tenant: TenantContext,
 	projectId: string,
-): Promise<{ slug: string }> {
+): Promise<ProjectPreview> {
 	const access = await withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
 		(tx) => loadProjectAccess(tx, tenant, projectId),
@@ -200,7 +202,19 @@ export async function getProjectAccessSummary(
 		});
 	}
 
-	return { slug: access.row.slug };
+	const { row } = access;
+
+	return {
+		id: row.id,
+		slug: row.slug,
+		name: row.name,
+		logo: row.logo,
+		description: row.description,
+		status: row.archivedAt ? "archived" : "active",
+		memberCount: Number(row.memberCount ?? 0),
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	};
 }
 
 /**

@@ -39,7 +39,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { HoverCardSuppressor } from "#/components/member-hover-card";
+import { HoverCardSuppressor } from "#/components/hover-card-suppression";
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
 import { useProjectActions } from "#/features/projects/project-actions";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";

@@ -20,6 +20,7 @@ import {
 	addProjectMember,
 	createProject,
 	deleteProject,
+	getProjectAccessSummary,
 	getProjectDetail,
 	getProjectDetailBySlug,
 	listProjects,
@@ -130,6 +131,29 @@ suite("tenant boundary projects", () => {
 			await expect(
 				getProjectDetailBySlug(tenantMemberA(), slug("hidden-a")),
 			).rejects.toThrow(/no longer exists/);
+		});
+
+		test("the access preview answers for a project the caller can see", async () => {
+			const preview = await getProjectAccessSummary(
+				tenantMemberA(),
+				ids.pVisibleA,
+			);
+
+			expect(preview.id).toBe(ids.pVisibleA);
+			expect(preview.name).toBe("Visible A");
+			expect(preview.slug).toBe(slug("visible-a"));
+			expect(preview.status).toBe("active");
+			expect(preview.memberCount).toBe(4);
+		});
+
+		test("the access preview hides a project the caller cannot see", async () => {
+			await expect(
+				getProjectAccessSummary(tenantMemberA(), ids.pHiddenA),
+			).rejects.toThrow(/do not have access/);
+
+			await expect(
+				getProjectAccessSummary(tenantOwnerB(), ids.pVisibleA),
+			).rejects.toThrow(/do not have access/);
 		});
 
 		test("the list only contains projects the caller can see", async () => {

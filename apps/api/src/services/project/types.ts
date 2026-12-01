@@ -60,6 +60,26 @@ export type ProjectViewer = {
 	assignableRoles: ProjectRole[];
 };
 
+/**
+ * The light project preview a mention hover card renders.
+ *
+ * Why not `ProjectRow`: a card needs identity, lifecycle state and scale, not
+ * the caller's capabilities or pin state. The access read already loads every
+ * field below, so the preview rides along with the access answer instead of
+ * costing a second query.
+ */
+export type ProjectPreview = {
+	id: string;
+	slug: string;
+	name: string;
+	logo: string | null;
+	description: string | null;
+	status: ProjectStatus;
+	memberCount: number;
+	createdAt: string;
+	updatedAt: string;
+};
+
 /** One project member, with the person attached. */
 export type ProjectMemberRow = {
 	userId: string;

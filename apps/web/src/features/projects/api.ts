@@ -85,10 +85,11 @@ export type ProjectMemberRow = ProjectDetailResponse["members"][number];
 export type ProjectViewer = ProjectDetailResponse["viewer"];
 
 /**
- * Confirm the caller can open one project, without loading its members.
+ * Confirm the caller can open one project and read its light preview.
  *
- * A mention chip only needs the current slug. The full detail endpoint carries
- * every member row, which is too much for one click.
+ * Why not the detail read: the hover card and the mention click need the
+ * identity, status and scale of a project, not every member row. The response
+ * also warms the cache the project page and the access check share.
  */
 export async function fetchProjectAccess(orgSlug: string, projectId: string) {
 	const response = await api
@@ -109,6 +110,9 @@ export async function fetchProjectAccess(orgSlug: string, projectId: string) {
 
 	return response.data;
 }
+
+/** The light project preview a mention hover card renders. */
+export type ProjectPreview = Awaited<ReturnType<typeof fetchProjectAccess>>;
 
 /**
  * Load a project by its readable slug for the project page.

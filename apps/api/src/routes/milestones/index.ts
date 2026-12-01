@@ -25,6 +25,7 @@ import {
 	createMilestone,
 	deleteMilestone,
 	getMilestone,
+	getMilestonePreview,
 	listMilestoneBoard,
 	listMilestones,
 	lockMilestone,
@@ -139,6 +140,30 @@ export const milestoneRoutes = new Elysia({ name: "milestones" })
 				assigneeUserIds: assigneeField,
 			}),
 		},
+	)
+	/**
+	 * The light preview a milestone mention shows in its hover card.
+	 *
+	 * The extra `preview` segment keeps this read distinct from the detail
+	 * path. It returns the list summary plus the parent project identity, not
+	 * the editor document.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/milestones/:milestoneId/preview",
+		async ({ tenant, status, params }) => {
+			try {
+				return await getMilestonePreview(
+					tenant,
+					params.projectId,
+					params.milestoneId,
+				);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not load the milestone."),
+				});
+			}
+		},
+		{ tenant: true, params: milestoneParams },
 	)
 	/** One milestone with the full editor document. */
 	.get(

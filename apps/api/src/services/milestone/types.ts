@@ -19,6 +19,7 @@ import type { MilestoneChangedField } from "../../realtime/events";
 import type { MilestoneScopeEntrySummary } from "../milestone/scope";
 import type { MilestonePhaseSummary } from "../milestone-phase.service";
 import type { NotificationDelivery } from "../notification.service";
+import type { ProjectSummary } from "../project";
 
 /** One person assigned to a milestone. */
 export type MilestoneAssigneeRow = {
@@ -128,6 +129,20 @@ export type MilestoneDetailResult = {
 	projectId: string;
 	milestone: MilestoneDetail;
 	viewer: MilestoneViewer;
+};
+
+/**
+ * The light milestone preview a mention hover card renders.
+ *
+ * Why the parent project is included: a stored milestone chip knows the
+ * milestone title and the parent project slug only. The card shows the project
+ * name as context and builds its link from the current slug, so both come from
+ * the server rather than a stale snapshot.
+ */
+export type MilestonePreviewResult = {
+	projectId: string;
+	milestone: MilestoneSummary;
+	project: ProjectSummary;
 };
 
 /** A write that also produced notifications, stripped by the route. */

@@ -22,6 +22,7 @@ import { invalidateWorkspaceOverview } from "#/features/overview/keys";
 import { ApiRequestError } from "#/lib/api";
 import { SIDEBAR_PROJECTS_PAGE_SIZE } from "#/lib/limits";
 import {
+	projectAccessCacheKey,
 	projectBySlugCacheKey,
 	projectDetailCacheKey,
 	projectsCachePrefix,
@@ -36,6 +37,7 @@ import {
 	createProject,
 	deleteProject,
 	fetchProject,
+	fetchProjectAccess,
 	fetchProjectBySlug,
 	fetchProjects,
 	fetchSidebarProjects,
@@ -110,6 +112,29 @@ export function useProjectDetailBySlug(orgSlug: string, projectSlug: string) {
 		queryFn: () => fetchProjectBySlug(orgSlug, projectSlug),
 		enabled: Boolean(orgSlug) && Boolean(projectSlug),
 		staleTime: 10_000,
+		retry: retryProjectQuery,
+	});
+}
+
+/**
+ * The light project preview a mention hover card renders.
+ *
+ * Why the access key: a chip click checks access through the same read, so
+ * hovering after a click (or the reverse) reuses one cache entry. A 403 or 404
+ * is the card's "cannot open" state, not a transient failure, so it is not
+ * retried. The card mounts only while it is open, so a chip nobody hovers costs
+ * no request.
+ */
+export function useProjectPreview(
+	orgSlug: string,
+	projectId: string | null,
+	enabled = true,
+) {
+	return useQuery({
+		queryKey: projectAccessCacheKey(orgSlug, projectId ?? ""),
+		queryFn: () => fetchProjectAccess(orgSlug, projectId ?? ""),
+		enabled: enabled && Boolean(orgSlug) && Boolean(projectId),
+		staleTime: 30_000,
 		retry: retryProjectQuery,
 	});
 }

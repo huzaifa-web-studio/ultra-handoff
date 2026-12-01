@@ -12,13 +12,15 @@
  * Used by: `routes/milestones.ts`.
  */
 
+import { APIError } from "better-auth/api";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ACTIVE_MILESTONE_STATUSES } from "../../auth/milestone-permissions";
 import { milestone } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
 import { resolveOverviewToday } from "../overview/today";
-import { requireProject, toViewer } from "./access";
+import { toProjectSummary } from "../project";
+import { requireMilestoneRecord, requireProject, toViewer } from "./access";
 import {
 	EMPTY_MILESTONE_COUNTS,
 	milestoneCountsSelect,
@@ -31,6 +33,7 @@ import type {
 	MilestoneDetailResult,
 	MilestoneListQuery,
 	MilestoneListResult,
+	MilestonePreviewResult,
 } from "./types";
 
 /**
@@ -153,6 +156,50 @@ export async function getMilestone(
 			const access = await requireProject(tx, tenant, projectId);
 
 			return loadDetail(tx, tenant, projectId, milestoneId, access);
+		},
+	);
+}
+
+/**
+ * The light preview a milestone mention shows in its hover card.
+ *
+ * Why a separate read: the detail read carries the full editor document, the
+ * scope entries and the phase, none of which a card renders. This runs the same
+ * project and milestone visibility checks as every other milestone read and
+ * returns the list summary plus the parent project identity, so the card can
+ * show context and a current link without guessing from a stale chip.
+ */
+export async function getMilestonePreview(
+	tenant: TenantContext,
+	projectId: string,
+	milestoneId: string,
+): Promise<MilestonePreviewResult> {
+	return withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProject(tx, tenant, projectId);
+			const record = await requireMilestoneRecord(
+				tx,
+				tenant,
+				projectId,
+				milestoneId,
+			);
+			const [summary] = await toSummaries(tx, tenant, [record]);
+
+			// The record was just read inside this transaction, so a missing
+			// summary can only be a mapping bug. Answer like a missing row so a
+			// caller never receives a half built preview.
+			if (!summary) {
+				throw new APIError("NOT_FOUND", {
+					message: "That milestone no longer exists.",
+				});
+			}
+
+			return {
+				projectId,
+				milestone: summary,
+				project: toProjectSummary(access.row),
+			};
 		},
 	);
 }

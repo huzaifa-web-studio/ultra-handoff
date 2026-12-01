@@ -31,7 +31,7 @@ import { ScrollArea } from "@org/ui/components/scroll-area";
 import { cn } from "cn";
 import { ArrowDownIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
-import { HoverCardSuppressor } from "#/components/member-hover-card";
+import { HoverCardSuppressor } from "#/components/hover-card-suppression";
 import { MentionProvider } from "#/components/rich-text/mentions/mention-context";
 import { useClockTick } from "#/hooks/use-clock-tick";
 import { useElementWidth } from "#/hooks/use-element-width";

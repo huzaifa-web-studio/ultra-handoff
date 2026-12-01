@@ -13,6 +13,7 @@ import {
 	createMilestone,
 	deleteMilestone,
 	getMilestone,
+	getMilestonePreview,
 	listMilestones,
 	lockMilestone,
 	setMilestoneAssignees,
@@ -29,6 +30,7 @@ import {
 	milestoneQuery,
 	paragraph,
 	seedTenantBoundaryFixture,
+	slug,
 	suite,
 	tenantAdminA,
 	tenantClientA,
@@ -79,6 +81,31 @@ suite("tenant boundary milestones", () => {
 
 			await expect(
 				deleteMilestone(tenantOwnerA(), ids.pHiddenA, ids.mVisible),
+			).rejects.toThrow(/no longer exists/);
+		});
+
+		test("a milestone preview obeys the same visibility rule as the detail read", async () => {
+			const preview = await getMilestonePreview(
+				tenantMemberA(),
+				ids.pVisibleA,
+				ids.mVisible,
+			);
+
+			expect(preview.milestone.id).toBe(ids.mVisible);
+			expect(preview.milestone.title).toBe("Visible milestone");
+			expect(preview.project.id).toBe(ids.pVisibleA);
+			expect(preview.project.slug).toBe(slug("visible-a"));
+
+			await expect(
+				getMilestonePreview(tenantMemberA(), ids.pHiddenA, ids.mVisible),
+			).rejects.toThrow(/no longer exists/);
+
+			await expect(
+				getMilestonePreview(tenantMemberA(), ids.pVisibleA, ids.mHidden),
+			).rejects.toThrow(/no longer exists/);
+
+			await expect(
+				getMilestonePreview(tenantOwnerB(), ids.pVisibleA, ids.mVisible),
 			).rejects.toThrow(/no longer exists/);
 		});
 

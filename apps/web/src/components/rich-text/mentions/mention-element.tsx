@@ -16,6 +16,10 @@
  * the project. A plain click therefore checks access first and shows a short
  * "you do not have access" toast instead of navigating to an error page.
  *
+ * A posted project or milestone chip also opens a preview card. The composer
+ * keeps plain chips, because a card there would compete with the mention
+ * picker, exactly like a person mention.
+ *
  * Used by: comment-kit.tsx.
  */
 
@@ -49,6 +53,8 @@ import {
 	mentionPrefix,
 	parseMentionKey,
 } from "./mention-key";
+import { MilestoneMentionHover } from "./milestone-mention-hover-card";
+import { ProjectMentionHover } from "./project-mention-hover-card";
 
 /** The shared chip presentation. */
 const chipClass =
@@ -333,9 +339,37 @@ export function MentionElement(props: PlateElementProps) {
 
 	if (mentionTarget.type === "project") {
 		return (
+			<ProjectMentionHover
+				orgSlug={orgSlug}
+				projectId={accessProjectId}
+				name={value}
+				image={image}
+			>
+				<Link
+					to="/$orgSlug/projects/$projectSlug"
+					params={{ orgSlug, projectSlug: mentionSlug }}
+					className={linkClassName}
+					aria-busy={checking}
+					onClick={handleProjectClick}
+					onAuxClick={handleProjectAuxClick}
+				>
+					{chip}
+				</Link>
+			</ProjectMentionHover>
+		);
+	}
+
+	return (
+		<MilestoneMentionHover
+			orgSlug={orgSlug}
+			projectId={projectId}
+			milestoneId={mentionTarget.id}
+			title={value}
+		>
 			<Link
-				to="/$orgSlug/projects/$projectSlug"
+				to="/$orgSlug/projects/$projectSlug/milestones"
 				params={{ orgSlug, projectSlug: mentionSlug }}
+				search={{ milestone: mentionTarget.id }}
 				className={linkClassName}
 				aria-busy={checking}
 				onClick={handleProjectClick}
@@ -343,20 +377,6 @@ export function MentionElement(props: PlateElementProps) {
 			>
 				{chip}
 			</Link>
-		);
-	}
-
-	return (
-		<Link
-			to="/$orgSlug/projects/$projectSlug/milestones"
-			params={{ orgSlug, projectSlug: mentionSlug }}
-			search={{ milestone: mentionTarget.id }}
-			className={linkClassName}
-			aria-busy={checking}
-			onClick={handleProjectClick}
-			onAuxClick={handleProjectAuxClick}
-		>
-			{chip}
-		</Link>
+		</MilestoneMentionHover>
 	);
 }

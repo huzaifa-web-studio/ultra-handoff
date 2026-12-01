@@ -43,6 +43,24 @@ export function milestoneDetailKey(
 }
 
 /**
+ * One milestone preview for a mention hover card.
+ *
+ * Kept under the milestone prefix so a save, a realtime event or a whole
+ * project invalidation reaches the card without its own wiring.
+ */
+export function milestonePreviewKey(
+	orgSlug: string,
+	projectId: string,
+	milestoneId: string,
+) {
+	return [
+		...milestonesKey(orgSlug, projectId),
+		"preview",
+		milestoneId,
+	] as const;
+}
+
+/**
  * A 403 or 404 is a permission or existence answer, not a transient failure.
  * Retrying only delays the access card, so those stop after the first answer.
  */

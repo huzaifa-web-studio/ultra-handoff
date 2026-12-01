@@ -26,7 +26,7 @@ export {
 } from "./counts";
 export { createMilestone, insertMilestone } from "./create";
 export { deleteMilestone } from "./delete";
-export { getMilestone, listMilestones } from "./list";
+export { getMilestone, getMilestonePreview, listMilestones } from "./list";
 export { lockMilestone, unlockMilestone } from "./lock";
 export { toSummaries } from "./payload";
 export { setMilestoneAssignees } from "./set-assignees";
@@ -44,6 +44,7 @@ export type {
 	MilestoneDueFilter,
 	MilestoneListQuery,
 	MilestoneListResult,
+	MilestonePreviewResult,
 	MilestoneRecord,
 	MilestoneScopeFilters,
 	MilestoneSummary,

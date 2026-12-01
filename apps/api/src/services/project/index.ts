@@ -55,6 +55,7 @@ export {
 	updateProjectMemberRole,
 } from "./members";
 export { syncOrganizationOwnerToProjects } from "./owners";
+export { toProjectSummary } from "./payload";
 export type {
 	CreateProjectInput,
 	ProjectAccess,
@@ -62,6 +63,7 @@ export type {
 	ProjectListQuery,
 	ProjectListResult,
 	ProjectMemberRow,
+	ProjectPreview,
 	ProjectRow,
 	ProjectSort,
 	ProjectStatus,
