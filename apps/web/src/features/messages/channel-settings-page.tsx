@@ -189,26 +189,53 @@ function ChannelSettingsContent({
 			await action();
 			return true;
 		} catch (actionError) {
-			setError(message(actionError, fallback));
+			const text = message(actionError, fallback);
+			setError(text);
+			// The banner sits at the top of the scroll container. An action in the
+			// members or danger card can fail while that banner is off screen, so a
+			// toast makes the failure visible wherever the person is.
+			toast.error(text);
 			return false;
 		}
 	}
 
 	async function saveDetails() {
-		const saved = await run(
-			() =>
-				update.mutateAsync({
-					title: title.trim(),
-					description: description.trim() || null,
-					visibility,
-					image: identity.image,
-					avatarKind: identity.kind,
-					avatarIcon: identity.icon,
-					avatarEmoji: identity.emoji,
-					avatarColor: identity.color,
+		const saved = await run(async () => {
+			const trimmedTitle = title.trim();
+
+			if (trimmedTitle.length === 0) {
+				// The route schema would otherwise return a raw validation message
+				// such as "Expected string length greater or equal to 1".
+				throw new Error("Enter a channel name.");
+			}
+
+			const result = await update.mutateAsync({
+				title: trimmedTitle,
+				description: description.trim() || null,
+				visibility,
+				image: identity.image,
+				avatarKind: identity.kind,
+				avatarIcon: identity.icon,
+				avatarEmoji: identity.emoji,
+				avatarColor: identity.color,
+			});
+			const channel = result.conversation;
+
+			// The server normalises the name and the topic. Adopt the stored
+			// values so the fields show what was saved instead of the raw text.
+			setTitle(channel.title ?? "");
+			setDescription(channel.description ?? "");
+			setVisibility(channel.visibility);
+			setIdentity(
+				toEntityIdentity({
+					kind: channel.avatarKind,
+					image: channel.image,
+					icon: channel.avatarIcon,
+					emoji: channel.avatarEmoji,
+					color: channel.avatarColor,
 				}),
-			"Could not save the channel.",
-		);
+			);
+		}, "Could not save the channel.");
 
 		if (saved) toast.success("Channel settings saved.");
 	}
@@ -248,7 +275,12 @@ function ChannelSettingsContent({
 			await leave.mutateAsync(conversation.id);
 		}, "Could not leave the channel.");
 
-		if (!left) return;
+		if (!left) {
+			// The server refuses when this is the last owner. Reset the two step
+			// button so a later attempt starts from a clear state.
+			setPending(null);
+			return;
+		}
 
 		toast.success("You left the channel.");
 		void navigate({ to: "/$orgSlug/messages", params: { orgSlug } });
@@ -619,7 +651,11 @@ function MembersCard({
 	return (
 		<SettingsSection
 			title={`Members (${conversation.memberCount})`}
-			description="Add people, promote an owner, or remove a member."
+			description={
+				canManage
+					? "Add people, promote an owner, or remove a member."
+					: "People who can read and post in this channel."
+			}
 		>
 			{canManage && (
 				<div className="flex items-end gap-2">
@@ -759,9 +795,11 @@ function DangerCard({
 		<SettingsSection
 			title="Danger zone"
 			description={
-				archived
-					? "Restore the channel for everyone, or leave it yourself."
-					: "Archive the channel for everyone, or leave it yourself."
+				!canManage
+					? "Leave this channel when you no longer want it in your sidebar."
+					: archived
+						? "Restore the channel for everyone, or leave it yourself."
+						: "Archive the channel for everyone, or leave it yourself."
 			}
 			danger
 		>

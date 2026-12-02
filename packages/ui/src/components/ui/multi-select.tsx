@@ -91,16 +91,23 @@ export function MultiSelect({
 			<Button
 				variant="outline"
 				isDisabled={disabled}
-				aria-label={
-					selectedOptions.length === 0
-						? label
-						: `${label}, ${selectedOptions.length} selected`
-				}
 				className={cn(
 					"h-auto min-h-10 w-full justify-between gap-2 px-3 py-2 text-left font-normal tracking-normal normal-case",
 					className,
 				)}
 			>
+				{/*
+				 * The accessible name is built from the label and the visible
+				 * content instead of an aria-label. An aria-label replaces the
+				 * visible text, which makes the name disagree with what sighted
+				 * users read: the empty trigger says "Add people" while the name
+				 * said only "Add members".
+				 */}
+				<span className="sr-only">
+					{selectedOptions.length === 0
+						? `${label}: `
+						: `${label}, ${selectedOptions.length} selected: `}
+				</span>
 				<span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
 					{selectedOptions.length === 0 ? (
 						<span className="text-sm text-muted-foreground">{placeholder}</span>

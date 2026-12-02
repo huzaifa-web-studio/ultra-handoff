@@ -26,7 +26,12 @@ import {
 import { withTenant } from "../../../db/tenant";
 import type { TenantContext } from "../../../middleware/tenant";
 import { listNotifications } from "../../notification-query/list";
-import { setChannelArchived, updateChannel } from "./index";
+import {
+	leaveChannel,
+	setChannelArchived,
+	setChannelMemberRole,
+	updateChannel,
+} from "./index";
 
 const enabled =
 	process.env.TEST_DATABASE === "1" &&
@@ -48,6 +53,9 @@ const ids = {
 	empty: `qa-channel-empty-${suffix}`,
 	notify: `qa-channel-notify-${suffix}`,
 	appearance: `qa-channel-appearance-${suffix}`,
+	permissions: `qa-channel-permissions-${suffix}`,
+	solo: `qa-channel-solo-${suffix}`,
+	soloOwner: `qa-channel-solo-owner-${suffix}`,
 };
 
 const users = [
@@ -55,6 +63,7 @@ const users = [
 	{ id: ids.member, role: "member" },
 	{ id: ids.outsider, role: "member" },
 	{ id: ids.leaver, role: "member" },
+	{ id: ids.soloOwner, role: "member" },
 ];
 
 function tenant(userId: string): TenantContext {
@@ -168,6 +177,21 @@ suite("channel maintenance", () => {
 			title: "appearance-room",
 			visibility: "public",
 			participants: [{ userId: ids.owner, role: "owner" }],
+		});
+		await seedConversation({
+			id: ids.permissions,
+			title: "permissions-room",
+			visibility: "public",
+			participants: [
+				{ userId: ids.owner, role: "owner" },
+				{ userId: ids.member, role: "member" },
+			],
+		});
+		await seedConversation({
+			id: ids.solo,
+			title: "solo-room",
+			visibility: "public",
+			participants: [{ userId: ids.soloOwner, role: "owner" }],
 		});
 
 		await adminDb.insert(notification).values({
@@ -327,5 +351,38 @@ suite("channel maintenance", () => {
 				}),
 			),
 		).rejects.toThrow();
+	});
+
+	it("refuses a settings update from a channel member", async () => {
+		await expect(
+			updateChannel(tenant(ids.member), ids.permissions, {
+				title: "member-was-here",
+			}),
+		).rejects.toThrow();
+	});
+
+	it("refuses a settings update while the channel is archived", async () => {
+		await expect(
+			updateChannel(tenant(ids.owner), ids.archived, {
+				title: "archived-edit",
+			}),
+		).rejects.toThrow("Restore the channel");
+	});
+
+	it("refuses to let the last owner leave", async () => {
+		await expect(leaveChannel(tenant(ids.soloOwner), ids.solo)).rejects.toThrow(
+			"last owner",
+		);
+	});
+
+	it("refuses to demote the last owner", async () => {
+		await expect(
+			setChannelMemberRole(
+				tenant(ids.soloOwner),
+				ids.solo,
+				ids.soloOwner,
+				"member",
+			),
+		).rejects.toThrow("at least one owner");
 	});
 });
