@@ -14,7 +14,7 @@
  * is the result of an async action that must not be lost if the popover closes.
  *
  * Used by: `features/projects/project-general-form.tsx`,
- * `features/messages/channel-settings.tsx` and `channel-dialog.tsx`.
+ * `features/messages/channel-settings-page.tsx` and `channel-dialog.tsx`.
  */
 
 import { Button } from "@org/ui/components/button";

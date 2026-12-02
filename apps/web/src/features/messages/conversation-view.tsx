@@ -42,7 +42,6 @@ import {
 } from "#/lib/realtime/typing-store";
 import type { ConversationMessage, Message } from "./api";
 import { archivedConversationNotice } from "./archived";
-import { ChannelSettingsDialog } from "./channel-settings";
 import { ConversationIdentity } from "./conversation-identity";
 import {
 	ConversationSearch,
@@ -131,7 +130,6 @@ export function ConversationView({
 	const [highlightId, setHighlightId] = useState<string | null>(null);
 	const [jumped, setJumped] = useState(false);
 	const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
-	const [settingsOpen, setSettingsOpen] = useState(false);
 	/** A reply search hit to jump to inside the panel. */
 	const [threadJumpId, setThreadJumpId] = useState<string | null>(null);
 	/** Whether opening the panel should focus its composer. */
@@ -377,7 +375,12 @@ export function ConversationView({
 						variant="ghost"
 						size="icon-sm"
 						aria-label="Channel settings"
-						onPress={() => setSettingsOpen(true)}
+						onPress={() =>
+							void navigate({
+								to: "/$orgSlug/messages/$conversationId/settings",
+								params: { orgSlug, conversationId },
+							})
+						}
 					>
 						<Settings2Icon aria-hidden />
 					</Button>
@@ -505,18 +508,6 @@ export function ConversationView({
 						<div className="absolute inset-0 z-20 md:hidden">{threadPanel}</div>
 					)}
 				</>
-			)}
-
-			{scope === "group" && conversation && (
-				<ChannelSettingsDialog
-					key={conversation.id}
-					orgSlug={orgSlug}
-					organizationId={organizationId}
-					conversation={conversation}
-					viewerId={viewerId}
-					isOpen={settingsOpen}
-					onOpenChange={setSettingsOpen}
-				/>
 			)}
 		</div>
 	);

@@ -32,6 +32,7 @@ import { Route as AppOrgSlugSettingsIndexRouteImport } from './routes/_app/$orgS
 import { Route as AppOrgSlugSettingsInvitationsRouteImport } from './routes/_app/$orgSlug.settings.invitations'
 import { Route as AppOrgSlugSettingsMembersRouteImport } from './routes/_app/$orgSlug.settings.members'
 import { Route as AppOrgSlugMessagesConversationIdIndexRouteImport } from './routes/_app/$orgSlug.messages.$conversationId.index'
+import { Route as AppOrgSlugMessagesConversationIdSettingsRouteImport } from './routes/_app/$orgSlug.messages.$conversationId.settings'
 import { Route as AppOrgSlugProjectsProjectSlugIndexRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.index'
 import { Route as AppOrgSlugProjectsProjectSlugMessagesRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.messages'
 import { Route as AppOrgSlugProjectsProjectSlugMilestonesRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.milestones'
@@ -159,6 +160,12 @@ const AppOrgSlugMessagesConversationIdIndexRoute =
     path: '/',
     getParentRoute: () => AppOrgSlugMessagesConversationIdRoute,
   } as any)
+const AppOrgSlugMessagesConversationIdSettingsRoute =
+  AppOrgSlugMessagesConversationIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AppOrgSlugMessagesConversationIdRoute,
+  } as any)
 const AppOrgSlugProjectsProjectSlugIndexRoute =
   AppOrgSlugProjectsProjectSlugIndexRouteImport.update({
     id: '/',
@@ -224,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/$orgSlug/messages/': typeof AppOrgSlugMessagesIndexRoute
   '/$orgSlug/projects/': typeof AppOrgSlugProjectsIndexRoute
   '/$orgSlug/settings/': typeof AppOrgSlugSettingsIndexRoute
+  '/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
   '/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/$orgSlug/projects/$projectSlug/settings': typeof AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren
@@ -249,6 +257,7 @@ export interface FileRoutesByTo {
   '/$orgSlug/messages': typeof AppOrgSlugMessagesIndexRoute
   '/$orgSlug/projects': typeof AppOrgSlugProjectsIndexRoute
   '/$orgSlug/settings': typeof AppOrgSlugSettingsIndexRoute
+  '/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
   '/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/$orgSlug/messages/$conversationId': typeof AppOrgSlugMessagesConversationIdIndexRoute
@@ -281,6 +290,7 @@ export interface FileRoutesById {
   '/_app/$orgSlug/messages/': typeof AppOrgSlugMessagesIndexRoute
   '/_app/$orgSlug/projects/': typeof AppOrgSlugProjectsIndexRoute
   '/_app/$orgSlug/settings/': typeof AppOrgSlugSettingsIndexRoute
+  '/_app/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
   '/_app/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/_app/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/_app/$orgSlug/projects/$projectSlug/settings': typeof AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren
@@ -314,6 +324,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/messages/'
     | '/$orgSlug/projects/'
     | '/$orgSlug/settings/'
+    | '/$orgSlug/messages/$conversationId/settings'
     | '/$orgSlug/projects/$projectSlug/messages'
     | '/$orgSlug/projects/$projectSlug/milestones'
     | '/$orgSlug/projects/$projectSlug/settings'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/messages'
     | '/$orgSlug/projects'
     | '/$orgSlug/settings'
+    | '/$orgSlug/messages/$conversationId/settings'
     | '/$orgSlug/projects/$projectSlug/messages'
     | '/$orgSlug/projects/$projectSlug/milestones'
     | '/$orgSlug/messages/$conversationId'
@@ -370,6 +382,7 @@ export interface FileRouteTypes {
     | '/_app/$orgSlug/messages/'
     | '/_app/$orgSlug/projects/'
     | '/_app/$orgSlug/settings/'
+    | '/_app/$orgSlug/messages/$conversationId/settings'
     | '/_app/$orgSlug/projects/$projectSlug/messages'
     | '/_app/$orgSlug/projects/$projectSlug/milestones'
     | '/_app/$orgSlug/projects/$projectSlug/settings'
@@ -553,6 +566,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOrgSlugMessagesConversationIdIndexRouteImport
       parentRoute: typeof AppOrgSlugMessagesConversationIdRoute
     }
+    '/_app/$orgSlug/messages/$conversationId/settings': {
+      id: '/_app/$orgSlug/messages/$conversationId/settings'
+      path: '/settings'
+      fullPath: '/$orgSlug/messages/$conversationId/settings'
+      preLoaderRoute: typeof AppOrgSlugMessagesConversationIdSettingsRouteImport
+      parentRoute: typeof AppOrgSlugMessagesConversationIdRoute
+    }
     '/_app/$orgSlug/projects/$projectSlug/': {
       id: '/_app/$orgSlug/projects/$projectSlug/'
       path: '/'
@@ -606,12 +626,15 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppOrgSlugMessagesConversationIdRouteChildren {
+  AppOrgSlugMessagesConversationIdSettingsRoute: typeof AppOrgSlugMessagesConversationIdSettingsRoute
   AppOrgSlugMessagesConversationIdIndexRoute: typeof AppOrgSlugMessagesConversationIdIndexRoute
   AppOrgSlugMessagesConversationIdThreadsRootIdRoute: typeof AppOrgSlugMessagesConversationIdThreadsRootIdRoute
 }
 
 const AppOrgSlugMessagesConversationIdRouteChildren: AppOrgSlugMessagesConversationIdRouteChildren =
   {
+    AppOrgSlugMessagesConversationIdSettingsRoute:
+      AppOrgSlugMessagesConversationIdSettingsRoute,
     AppOrgSlugMessagesConversationIdIndexRoute:
       AppOrgSlugMessagesConversationIdIndexRoute,
     AppOrgSlugMessagesConversationIdThreadsRootIdRoute:
