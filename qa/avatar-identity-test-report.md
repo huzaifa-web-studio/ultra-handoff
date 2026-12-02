@@ -41,7 +41,7 @@ All findings were fixed on `feature/icon-emoji-avatar` in commit `83bbc97`. This
 |---|---|---|
 | F-01 | Fixed | Typed `#ff0000` applies live, survives Enter, and persists as `#ff0000`. Focusing and blurring the hex field with no colour stored leaves `avatar_color` null. |
 | F-02 | Fixed | Ink is chosen by comparing both brand inks. Sage now renders graphite at 6.01:1; mid-light custom tones are 4.99:1 or better. Added a unit test over every curated swatch. |
-| F-03 | Fixed | Mention media is refreshed on read for messages, comments, change requests, milestone scope and milestone descriptions. The old chip now shows the live palette identity while its stored body still says rocket. Cached chips are patched on an appearance save too. |
+| F-03 | Fixed | Mention media and labels are refreshed on read for messages, comments, change requests, milestone scope and milestone descriptions. The old chip now shows the live palette identity while its stored body still says rocket, and the label follows a rename. Cached chips are patched on an appearance save too. |
 | F-04 | Fixed | Closing channel settings without Save resets the draft; reopening shows the saved name and avatar. Database unchanged. |
 | F-05 | Fixed | The avatar popover always opens below the trigger with a viewport cap. Rechecked on desktop and 500x844 in project settings, channel create and channel settings; it no longer covers the dialog title or tabs. |
 | F-06 | Fixed | Search matches the key, label and aliases. `rocket` and `camera` both find their icons. The clear option is hidden while searching and the empty state sits inside the bordered grid. |

@@ -59,7 +59,7 @@ describe("applyMentionMedia", () => {
 		expect("image" in firstMention(result)).toBe(false);
 	});
 
-	it("adds the project logo, slug and id", () => {
+	it("adds the project logo, slug, id and current name", () => {
 		const result = applyMentionMedia(
 			body({ type: "mention", key: "project:project-1", value: "Website" }),
 			index({
@@ -67,6 +67,7 @@ describe("applyMentionMedia", () => {
 					[
 						"project-1",
 						{
+							name: "Website Studio",
 							slug: "website",
 							logo: "/files/p.png",
 							avatarKind: "image",
@@ -83,6 +84,7 @@ describe("applyMentionMedia", () => {
 			image: "/files/p.png",
 			projectId: "project-1",
 			slug: "website",
+			value: "Website Studio",
 		});
 	});
 
@@ -389,7 +391,7 @@ describe("sameMentionBody", () => {
 		expect(sameMentionBody(first, second)).toBe(false);
 	});
 
-	it("detects a changed mention label", () => {
+	it("ignores a derived mention label change", () => {
 		const first = body({
 			type: "mention",
 			key: "project:project-1",
@@ -401,6 +403,8 @@ describe("sameMentionBody", () => {
 			value: "New Website",
 		});
 
-		expect(sameMentionBody(first, second)).toBe(false);
+		// The label comes from the project name, so a refreshed label is not a
+		// text edit and must not add a timeline row on an unrelated update.
+		expect(sameMentionBody(first, second)).toBe(true);
 	});
 });

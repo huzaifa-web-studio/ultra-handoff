@@ -42,11 +42,18 @@ export type MentionIdentity = {
 };
 
 export type MentionMediaIndex = {
-	users: Map<string, { image: string | null }>;
-	projects: Map<string, { slug: string } & MentionIdentity>;
+	users: Map<string, { image: string | null; name?: string | null }>;
+	projects: Map<
+		string,
+		{ slug: string; name?: string | null } & MentionIdentity
+	>;
 	milestones: Map<
 		string,
-		{ projectId: string; projectSlug: string } & MentionIdentity
+		{
+			projectId: string;
+			projectSlug: string;
+			title?: string | null;
+		} & MentionIdentity
 	>;
 };
 
@@ -81,7 +88,12 @@ export function applyMentionMedia(
 		let projectId: string | undefined;
 
 		if (parsed.type === "user") {
-			image = index.users.get(parsed.id)?.image ?? undefined;
+			const person = index.users.get(parsed.id);
+
+			image = person?.image ?? undefined;
+			// The name is derived from the person. Keep it current so a rename
+			// does not leave an old label on an old chip.
+			if (person?.name) next.value = person.name;
 			delete next.slug;
 			delete next.avatarKind;
 			delete next.avatarIcon;
@@ -94,6 +106,7 @@ export function applyMentionMedia(
 				image = record.logo ?? undefined;
 				projectId = parsed.id;
 				next.slug = record.slug;
+				if (record.name) next.value = record.name;
 				next.avatarKind = readAvatarKind(record.avatarKind);
 				next.avatarIcon = record.avatarIcon ?? undefined;
 				next.avatarEmoji = record.avatarEmoji ?? undefined;
@@ -106,6 +119,7 @@ export function applyMentionMedia(
 				image = record.logo ?? undefined;
 				projectId = record.projectId;
 				next.slug = record.projectSlug;
+				if (record.title) next.value = record.title;
 				next.avatarKind = readAvatarKind(record.avatarKind);
 				next.avatarIcon = record.avatarIcon ?? undefined;
 				next.avatarEmoji = record.avatarEmoji ?? undefined;
@@ -178,6 +192,9 @@ function stripMentionMetadata(body: unknown[]): unknown[] {
 			delete next.avatarIcon;
 			delete next.avatarEmoji;
 			delete next.avatarColor;
+			// The label is derived from the live entity, so a refreshed name must
+			// not look like a text edit and add a spurious timeline row.
+			delete next.value;
 			return next;
 		}
 
@@ -239,6 +256,7 @@ async function buildMentionMediaIndex(
 			? await tx
 					.select({
 						id: project.id,
+						name: project.name,
 						slug: project.slug,
 						logo: project.logo,
 						avatarKind: project.avatarKind,
@@ -261,6 +279,7 @@ async function buildMentionMediaIndex(
 			? await tx
 					.select({
 						id: milestone.id,
+						title: milestone.title,
 						projectId: project.id,
 						projectSlug: project.slug,
 						logo: project.logo,
@@ -282,12 +301,16 @@ async function buildMentionMediaIndex(
 
 	return {
 		users: new Map(
-			[...people].map(([id, person]) => [id, { image: person.image }]),
+			[...people].map(([id, person]) => [
+				id,
+				{ image: person.image, name: person.name || person.email || null },
+			]),
 		),
 		projects: new Map(
 			projects.map((row) => [
 				row.id,
 				{
+					name: row.name,
 					slug: row.slug,
 					logo: row.logo,
 					avatarKind: row.avatarKind,
@@ -301,6 +324,7 @@ async function buildMentionMediaIndex(
 			milestones.map((row) => [
 				row.id,
 				{
+					title: row.title,
 					projectId: row.projectId,
 					projectSlug: row.projectSlug,
 					logo: row.logo,
