@@ -39,13 +39,15 @@ import {
 import { Focusable } from "react-aria-components";
 
 import { useHoverCardSuppressed } from "#/components/hover-card-suppression";
-import { PresenceStatus } from "#/components/presence-dot";
+import { PresenceStatus, presenceAriaLabel } from "#/components/presence-dot";
 import { RoleChip } from "#/components/role-chip";
 import { UserAvatar } from "#/components/user-avatar";
 import { authClient } from "#/features/auth/client";
 import { useMemberProfile } from "#/features/people/hooks";
+import { usePresence } from "#/features/presence/hooks";
 import { ApiRequestError } from "#/lib/api";
 import { formatDate } from "#/lib/date";
+import { initialsFor } from "#/lib/initials";
 
 type MemberAvatarProps = {
 	/** Better Auth user id. Without it the avatar stays a plain avatar. */
@@ -79,6 +81,12 @@ export function MemberAvatar({
 }: MemberAvatarProps) {
 	const { data: activeOrg } = authClient.useActiveOrganization();
 	const orgSlug = activeOrg?.slug ?? "";
+	const personPresence = usePresence(userId);
+
+	// A missing id or workspace (sign-in transitions) must not produce a link
+	// to nowhere, and with no link there is no accessible name to extend, so the
+	// avatar keeps its own hidden "Online".
+	const linked = Boolean(userId && orgSlug);
 
 	const avatar = (
 		<UserAvatar
@@ -89,13 +97,28 @@ export function MemberAvatar({
 			className={className}
 			userId={userId}
 			presence={presence}
+			presenceLabel={!linked}
 			presenceRingClassName={presenceRingClassName}
 		/>
 	);
 
-	// A missing id or workspace (sign-in transitions) must not produce a link
-	// to nowhere.
 	if (!userId || !orgSlug) return avatar;
+
+	/*
+	 * The avatar is hidden from assistive tech and the link owns the name.
+	 * A hidden "Online" inside a labelled link is never announced, so the state
+	 * moves into the label itself.
+	 *
+	 * The initials are named too, in words: when no picture is set the avatar
+	 * renders those letters as visible text, and an accessible name that does
+	 * not contain them fails the content-to-name match. A parenthesised form is
+	 * not enough, because the audit ignores bracketed text. They are omitted
+	 * when a picture is set, because then they are not rendered.
+	 */
+	const initials = src ? "" : `, avatar ${initialsFor(name)}`;
+	const ariaLabel = `View profile for ${name}${initials}${
+		presence ? `, ${presenceAriaLabel(personPresence)}` : ""
+	}`;
 
 	const linkClass = cn(
 		"inline-flex shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus",
@@ -109,9 +132,9 @@ export function MemberAvatar({
 			name={name}
 			image={src}
 			className={linkClass}
-			ariaLabel={`View profile for ${name}`}
+			ariaLabel={ariaLabel}
 		>
-			{avatar}
+			<span aria-hidden="true">{avatar}</span>
 		</MemberProfileTrigger>
 	);
 }

@@ -31,6 +31,15 @@ type UserAvatarProps = {
 	userId?: string | null;
 	/** Draw the online dot when this person is present. */
 	presence?: boolean;
+	/**
+	 * Emit a screen reader "Online" for the dot.
+	 *
+	 * Turn it off when the avatar sits inside a link or button that already
+	 * carries the state in its accessible name. A second hidden label inside a
+	 * labelled control is ignored by screen readers and trips the
+	 * label-content-name-mismatch audit.
+	 */
+	presenceLabel?: boolean;
 	/** Ring colour of the dot, to match the surface behind the avatar. */
 	presenceRingClassName?: string;
 };
@@ -43,6 +52,7 @@ export function UserAvatar({
 	className,
 	userId,
 	presence = false,
+	presenceLabel = true,
 	presenceRingClassName,
 }: UserAvatarProps) {
 	const resolvedSrc = resolveAssetUrl(src);
@@ -71,8 +81,9 @@ export function UserAvatar({
 			{presence && (
 				<PresenceDot
 					userId={userId}
+					size={size}
 					ringClassName={presenceRingClassName}
-					label
+					label={presenceLabel}
 				/>
 			)}
 		</Avatar>

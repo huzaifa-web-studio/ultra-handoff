@@ -70,7 +70,7 @@ export function ConversationIdentity({
 						{image && <AvatarImage src={image} alt="" />}
 						<AvatarFallback>{initialsFor(name)}</AvatarFallback>
 					</Avatar>
-					<PresenceDot userId={presenceUserId} />
+					<PresenceDot userId={presenceUserId} size="sm" />
 				</span>
 			)}
 

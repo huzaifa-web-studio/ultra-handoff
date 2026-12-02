@@ -24,7 +24,13 @@ import { publishOrganizationEvent } from "../../realtime/bus";
 import { realtimeRegistry } from "../../realtime/registry";
 import { writeLastSeen } from "./repo";
 import { clearPresenceSnapshot } from "./snapshot";
-import { clearHeartbeat, readHeartbeat, writeHeartbeat } from "./store";
+import {
+	clearHeartbeat,
+	clearHeartbeatIfUnchanged,
+	readHeartbeat,
+	refreshHeartbeat,
+	writeHeartbeat,
+} from "./store";
 import type { PresenceChangedPayload } from "./types";
 
 /** Usually the client ping interval is 20s, so this is every other ping. */
@@ -187,10 +193,34 @@ export function presenceHeartbeat(
 
 	if (now - lastRedis >= REDIS_WRITE_INTERVAL_MS) {
 		lastRedisAt.set(key, now);
-		void writeHeartbeat(organizationId, userId, now);
+		void reassertOnline(organizationId, userId, now);
 	}
 
 	writeLastSeenThrottled(organizationId, userId, now);
+}
+
+/**
+ * Refresh the heartbeat, and recover if it had disappeared.
+ *
+ * Why: a socket is proof of life that outlives a single Redis value. If the
+ * entry was cleared by another replica that went offline a moment too early, by
+ * a flush, or by a write that failed at connect time, this live socket puts the
+ * person back and tells the workspace. Without this, the wrong offline state
+ * would persist until the next snapshot.
+ *
+ * The refresh is atomic (see store.ts), so a concurrent settle can never land
+ * between the check and the write.
+ */
+async function reassertOnline(
+	organizationId: string,
+	userId: string,
+	at: number,
+): Promise<void> {
+	const wasOnline = await refreshHeartbeat(organizationId, userId, at);
+
+	if (wasOnline) return;
+
+	publishPresence(organizationId, userId, true, at);
 }
 
 /**
@@ -271,9 +301,25 @@ async function settleOffline(
 	}
 
 	rechecksLeft.delete(key);
-	lastRedisAt.delete(key);
 
-	await clearHeartbeat(organizationId, userId);
+	/*
+	 * Delete only the value we read. A second replica that refreshes between
+	 * the read and the delete proves the person is still connected, and taking
+	 * them offline would be a lie that only the next snapshot could fix.
+	 */
+	if (heartbeat !== null) {
+		const cleared = await clearHeartbeatIfUnchanged(
+			organizationId,
+			userId,
+			heartbeat,
+		);
+
+		if (cleared === null) return;
+	} else {
+		await clearHeartbeat(organizationId, userId);
+	}
+
+	lastRedisAt.delete(key);
 
 	const now = Date.now();
 

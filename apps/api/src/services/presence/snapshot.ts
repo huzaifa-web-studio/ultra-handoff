@@ -13,10 +13,12 @@
  * A person who is online but has no row yet (first ever connect, write still in
  * flight) is still reported as online, so the dot cannot lag a fresh sign in.
  *
- * Cache rule: a short TTL, deliberately not invalidated on write. `lastSeenAt`
- * is minute granularity, and online transitions already reach the browser by
- * push, so a cold cache buys nothing and 100 heartbeats per minute would keep
- * it permanently cold.
+ * Cache rule: a short TTL, and a transition drops it. `lastSeenAt` is minute
+ * granularity, and online transitions already reach the browser by push, so a
+ * cold cache buys nothing; but a person who just arrived must not be missing
+ * from a snapshot served from a five second old cache that the same client
+ * also missed. Only real transitions invalidate, never a heartbeat, so the
+ * cache stays warm under normal traffic.
  *
  * Used by: routes/presence.ts.
  */

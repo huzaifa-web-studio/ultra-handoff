@@ -105,7 +105,7 @@ Key variables: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `WEB_PORT`, 
 # Generate migration from schema changes
 bun run db:generate
 
-# Apply migrations
+# Apply migrations (also refreshes the app_tenant table grants)
 bun run db:migrate
 
 # Push schema directly (dev only)

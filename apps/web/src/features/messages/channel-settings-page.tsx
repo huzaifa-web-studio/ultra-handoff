@@ -38,7 +38,7 @@ import {
 	type EntityIdentity,
 	toEntityIdentity,
 } from "#/components/identity/types";
-import { PresenceDot } from "#/components/presence-dot";
+import { PresenceDot, PresenceStatus } from "#/components/presence-dot";
 import { authClient } from "#/features/auth/client";
 import { initialsFor } from "#/lib/initials";
 import type { ChannelSummary } from "./api";
@@ -665,7 +665,7 @@ function MembersCard({
 							options={options}
 							selected={selected}
 							onSelectedChange={onSelectedChange}
-							label="Add members"
+							label="Add people"
 							placeholder="Add people"
 							searchPlaceholder="Search name or email"
 							emptyMessage="No one matches that search."
@@ -695,7 +695,7 @@ function MembersCard({
 								)}
 								<AvatarFallback>{initialsFor(participant.name)}</AvatarFallback>
 							</Avatar>
-							<PresenceDot userId={participant.userId} />
+							<PresenceDot userId={participant.userId} size="sm" />
 						</span>
 						<span className="min-w-0 flex-1">
 							<span className="block truncate text-sm text-app-text">
@@ -705,6 +705,11 @@ function MembersCard({
 								{participant.role === "owner" ? "Owner" : "Member"}
 							</span>
 						</span>
+						{/*
+						 * The dot is colour only, so the same state is repeated here
+						 * for assistive tech. It is clipped, not displayed.
+						 */}
+						<PresenceStatus userId={participant.userId} className="sr-only" />
 
 						{participant.userId === viewerId ? (
 							<span className="text-xs text-app-text-muted">You</span>

@@ -5,11 +5,16 @@
  * or a profile has room for the sentence. Both read the same one-person store
  * subscription, so a transition repaints just the indicator.
  *
- * Accessibility: the dot is decorative, so a status that is only conveyed by
- * its colour is never the only signal. `PresenceDot` can add a screen reader
- * label, and every textual surface renders `PresenceStatus`, which carries the
- * words "Online" or "Active 12 minutes ago". The hover title is always the
- * absolute local date and time.
+ * Accessibility: the dot is always decorative. Two patterns carry the state to
+ * a screen reader instead: a surface with room for words renders
+ * `PresenceStatus`, and a surface where the avatar is a button or a link puts
+ * the state into that control's accessible name (see `MemberAvatar` and the
+ * sidebar DM row). A dot on its own would be colour only.
+ *
+ * The size is an explicit prop rather than a `group-data` variant, because the
+ * dot is sometimes a sibling of the avatar and sometimes a child. A variant
+ * only matches a child, which drew the same small avatar at two different dot
+ * sizes depending on the call site.
  *
  * Used by: components/user-avatar.tsx, the sidebar DM rows, the conversation
  * header, the profile header, the hover card, the members table, assignee
@@ -20,25 +25,43 @@ import { cn } from "cn";
 
 import { presenceLabel, presenceTitle } from "#/features/presence/format";
 import { usePresence } from "#/features/presence/hooks";
+import type { PersonPresence } from "#/features/presence/store";
+
+/** One dot diameter per avatar size, so every surface matches. */
+const DOT_SIZE_CLASS = {
+	sm: "size-2",
+	default: "size-2.5",
+	lg: "size-3",
+	xl: "size-4",
+} as const;
+
+export type PresenceDotSize = keyof typeof DOT_SIZE_CLASS;
 
 /**
  * A dot anchored to the corner of the parent element.
  *
- * The parent must be `relative`, which an avatar already is. The size follows
- * the avatar's `data-size` attribute, so the same component works from the tiny
- * sidebar avatars up to the profile picture.
+ * The parent must be `relative`, which an avatar already is. `size` should match
+ * the avatar so a small avatar never gets a large dot.
  */
 export function PresenceDot({
 	userId,
+	size = "default",
 	className,
 	ringClassName = "ring-app-panel",
 	label = false,
 }: {
 	userId?: string | null;
+	/** Avatar size this dot sits on. */
+	size?: PresenceDotSize;
 	className?: string;
 	/** Ring colour that matches the surface behind the avatar. */
 	ringClassName?: string;
-	/** Include a screen reader label. Turn off inside a labelled control. */
+	/**
+	 * Emit a screen reader "Online" next to the dot.
+	 *
+	 * Leave it off when an ancestor link or button already carries the state in
+	 * its accessible name.
+	 */
 	label?: boolean;
 }) {
 	const presence = usePresence(userId);
@@ -50,8 +73,8 @@ export function PresenceDot({
 			<span
 				aria-hidden
 				className={cn(
-					"pointer-events-none absolute right-0 bottom-0 z-10 size-2.5 rounded-full bg-presence-online ring-2",
-					"group-data-[size=sm]/avatar:size-2 group-data-[size=lg]/avatar:size-3 group-data-[size=xl]/avatar:size-4",
+					"pointer-events-none absolute right-0 bottom-0 z-10 rounded-full bg-presence-online ring-2",
+					DOT_SIZE_CLASS[size],
 					ringClassName,
 					className,
 				)}
@@ -59,6 +82,17 @@ export function PresenceDot({
 			{label && <span className="sr-only">Online</span>}
 		</>
 	);
+}
+
+/**
+ * A sentence for a control's accessible name.
+ *
+ * Why here: the members table avatar is a link with an `aria-label`, and a
+ * screen reader never reads an `sr-only` span inside it. Appending the state to
+ * the label is the only way it reaches the user.
+ */
+export function presenceAriaLabel(presence: PersonPresence): string {
+	return presenceLabel(presence).toLowerCase();
 }
 
 /**
@@ -70,16 +104,11 @@ export function PresenceDot({
 export function PresenceStatus({
 	userId,
 	className,
-	hideWhenUnknown = false,
 }: {
 	userId?: string | null;
 	className?: string;
-	/** Skip the line entirely when nothing is known about the person yet. */
-	hideWhenUnknown?: boolean;
 }) {
 	const presence = usePresence(userId);
-
-	if (hideWhenUnknown && !presence.online && !presence.lastSeenAt) return null;
 
 	return (
 		<span

@@ -222,19 +222,26 @@ Writing is deliberately coarse:
 - opening a personal socket writes the heartbeat, upserts last seen and
   publishes an online transition
 - the existing 20 second client `ping` is the heartbeat. It writes Redis at most
-  once per 45 seconds and Postgres at most once per 5 minutes per person
+  once per 45 seconds and Postgres at most once per 5 minutes per person. Each
+  write also proves the entry still exists, so a socket whose heartbeat was
+  cleared (a flush, a failed connect write, or a replica that settled offline a
+  moment too early) puts the person back online within 45 seconds
 - closing the last socket waits 20 seconds, then checks again. A reconnect
   cancels the timer, another local tab keeps the person online, and a newer
-  Redis timestamp proves another replica is still holding a socket
+  Redis timestamp proves another replica is still holding a socket. The delete
+  only fires when the heartbeat still holds the value that was read, so a
+  refresh from another replica cannot be erased underneath it
 
 So presence adds no client frames, no client timers and at most about twelve
 Postgres writes per hour per active person, regardless of tab count.
 
 Reading is one snapshot and then deltas. `GET /orgs/:orgSlug/presence` merges
 the stored rows with the live Redis hash and caches the result for five seconds.
-The browser fetches it on load, then refreshes every five minutes while the tab
-is visible, on window focus and when the personal socket reconnects. It is never
-requested per avatar, per hover or per profile open.
+A real transition drops the cached snapshot, so somebody who just arrived cannot
+be missing from a read served by the cache; a heartbeat never does, so the cache
+stays warm. The browser fetches it on load, then refreshes every five minutes
+while the tab is visible, on window focus and when the personal socket
+reconnects. It is never requested per avatar, per hover or per profile open.
 
 Transitions ride the personal socket through a third envelope scope,
 `organization`. A personal socket subscribes to its user topic and its workspace
@@ -689,7 +696,8 @@ try {
 2. Edit source files → Compose `develop.watch` syncs changes into containers.
 3. Edit `package.json` or `bun.lock` → triggers image rebuild (deps layer cached).
 4. `bun run db:generate` — generate migration from schema changes.
-5. `bun run db:migrate` — apply migrations (runs automatically in dev compose).
+5. `bun run db:migrate`: apply migrations and grant new tables to `app_tenant`
+   (runs automatically in dev compose through `db:setup`).
 6. `bun run db:studio` — open Drizzle Studio for visual DB browsing.
 
 ### Local development (without Docker)

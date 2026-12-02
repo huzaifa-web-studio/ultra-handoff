@@ -46,7 +46,7 @@ The API runs on port 3001 by default. Override with `PORT` env var.
 # Generate migration from schema changes
 bun run db:generate
 
-# Apply migrations to database
+# Apply migrations to database (grants new tables to app_tenant afterwards)
 bun run db:migrate
 
 # Push schema directly (dev only, no migration file)

@@ -32,6 +32,51 @@ export const PRESENCE_ONLINE_TTL_MS = 120_000;
  */
 const PRESENCE_HASH_TTL_MS = 30 * 60_000;
 
+/**
+ * Write the heartbeat and return whether the previous value was fresh.
+ *
+ * Kept as a script so the read and the write cannot be interleaved with a
+ * concurrent claim or clear from another API instance.
+ */
+const REFRESH_HEARTBEAT_SCRIPT = `
+local previous = redis.call("HGET", KEYS[1], ARGV[1])
+
+redis.call("HSET", KEYS[1], ARGV[1], ARGV[2])
+redis.call("PEXPIRE", KEYS[1], ARGV[3])
+
+if not previous then
+  return 0
+end
+
+local parsed = tonumber(previous)
+
+if not parsed then
+  return 0
+end
+
+if parsed < tonumber(ARGV[4]) then
+  return 0
+end
+
+return 1
+`;
+
+/** Delete the field only when it still holds the value we read. */
+const CLEAR_IF_UNCHANGED_SCRIPT = `
+local value = redis.call("HGET", KEYS[1], ARGV[1])
+
+if not value then
+  return 0
+end
+
+if value == ARGV[2] then
+  redis.call("HDEL", KEYS[1], ARGV[1])
+  return 1
+end
+
+return -1
+`;
+
 /** Redis key for one workspace's live heartbeat hash. */
 function onlineKey(organizationId: string): string {
 	return `presence:online:${organizationId}`;
@@ -62,6 +107,75 @@ export async function clearHeartbeat(
 		await getRedis().hdel(onlineKey(organizationId), userId);
 	} catch {
 		// The stale field ages out on read anyway.
+	}
+}
+
+/**
+ * Remove one person only if nobody refreshed them since we looked.
+ *
+ * Why the compare: a second replica may write the heartbeat between our read
+ * and our delete. Deleting that newer value would call a connected person
+ * offline. The check and the delete run in one Lua call, so they cannot be
+ * split.
+ *
+ * Returns `true` when the field is gone, `false` when it is already absent, and
+ * `null` when it changed underneath us, which means somebody is still there.
+ */
+export async function clearHeartbeatIfUnchanged(
+	organizationId: string,
+	userId: string,
+	expected: number,
+): Promise<boolean | null> {
+	try {
+		const result = await getRedis().eval(
+			CLEAR_IF_UNCHANGED_SCRIPT,
+			1,
+			onlineKey(organizationId),
+			userId,
+			String(expected),
+		);
+
+		if (Number(result) === 1) return true;
+		if (Number(result) === 0) return false;
+
+		return null;
+	} catch {
+		// An unknown answer must never take somebody offline.
+		return null;
+	}
+}
+
+/**
+ * Refresh a heartbeat and report whether the person was already fresh.
+ *
+ * Why a script: a plain read then write lets a concurrent offline settle slip
+ * between them, which would leave a live person marked offline. Here the
+ * previous value and the write are one atomic step, and `false` tells the
+ * caller that the entry had disappeared or gone stale while the socket stayed
+ * open. That is the recovery path for a cleared heartbeat, a Redis flush, a
+ * failed write at connect time, and the rare multi replica offline race.
+ *
+ * A Redis failure reports `true`: never publish a transition we cannot justify.
+ */
+export async function refreshHeartbeat(
+	organizationId: string,
+	userId: string,
+	at = Date.now(),
+): Promise<boolean> {
+	try {
+		const result = await getRedis().eval(
+			REFRESH_HEARTBEAT_SCRIPT,
+			1,
+			onlineKey(organizationId),
+			userId,
+			String(at),
+			String(PRESENCE_HASH_TTL_MS),
+			String(at - PRESENCE_ONLINE_TTL_MS),
+		);
+
+		return Number(result) === 1;
+	} catch {
+		return true;
 	}
 }
 

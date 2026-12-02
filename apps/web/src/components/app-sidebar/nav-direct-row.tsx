@@ -15,8 +15,10 @@ import { SidebarMenuButton, SidebarMenuItem } from "@org/ui/components/sidebar";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import type * as React from "react";
-import { PresenceDot } from "#/components/presence-dot";
+import { PresenceDot, PresenceStatus } from "#/components/presence-dot";
 import type { ConversationSummary } from "#/features/messages/api";
+import { presenceLabel } from "#/features/presence/format";
+import { usePresence } from "#/features/presence/hooks";
 import { formatCommentTime } from "#/lib/date";
 import {
 	conversationChannel,
@@ -53,17 +55,24 @@ export function NavDirectRow({
 		? conversation.lastMessage.preview || "No messages yet"
 		: "New conversation";
 	const unread = conversation.unread > 0;
+	const presence = usePresence(conversation.counterpart?.userId);
 
 	/*
 	 * The DM avatar image is decorative (`alt=""`), so icon mode needs an
-	 * explicit name. It carries the unread count too, because the numeric chip
-	 * is removed in the rail.
+	 * explicit name. It carries the unread count and the presence state too,
+	 * because the numeric chip and the status line are both removed in the rail.
 	 */
-	const accessibleName = unread
-		? `${name}, ${conversation.unread} unread ${
-				conversation.unread === 1 ? "message" : "messages"
-			}`
-		: name;
+	const accessibleName = [
+		name,
+		unread
+			? `${conversation.unread} unread ${
+					conversation.unread === 1 ? "message" : "messages"
+				}`
+			: null,
+		presenceLabel(presence).toLowerCase(),
+	]
+		.filter(Boolean)
+		.join(", ");
 
 	return (
 		<SidebarMenuItem>
@@ -95,9 +104,21 @@ export function NavDirectRow({
 					 */}
 					<PresenceDot
 						userId={conversation.counterpart?.userId}
+						size="sm"
 						ringClassName="ring-sidebar"
 						className="top-0 right-0 bottom-auto bg-presence-online-sidebar"
 					/>
+					{/*
+					 * Colour alone is not a status. The rail label already carries
+					 * the state through aria-label, so this hidden line only serves
+					 * the expanded rail.
+					 */}
+					{!railCollapsed && (
+						<PresenceStatus
+							userId={conversation.counterpart?.userId}
+							className="sr-only"
+						/>
+					)}
 					{unread && (
 						<span
 							aria-hidden

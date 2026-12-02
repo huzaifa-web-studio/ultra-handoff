@@ -369,8 +369,8 @@ export function ConversationView({
 					scope={scope}
 					status={status}
 					presenceUserId={
-						scope === "direct" && !typingLabel
-							? (counterpart?.userId ?? null)
+						scope === "direct" && !typingLabel && counterpart?.isMember
+							? counterpart.userId
 							: null
 					}
 				/>
