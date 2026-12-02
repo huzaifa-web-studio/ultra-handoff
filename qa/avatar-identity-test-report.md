@@ -14,7 +14,7 @@
 
 ---
 
-## 1. Verdict
+## 1. Verdict at time of audit
 
 **Not ready to ship as is.**
 
@@ -28,6 +28,36 @@ Four problems block a confident release:
 4. Closing channel settings without saving keeps the discarded draft, so a later Save can persist values the user thought they cancelled.
 
 The rest are medium and low UX, accessibility and performance issues, detailed below.
+
+All findings are now resolved. See section 1a for the fix commit and verification.
+
+---
+
+## 1a. Resolution
+
+All findings were fixed on `feature/icon-emoji-avatar` in commit `83bbc97`. This report is kept as the QA snapshot at `74ae9dc`; the notes below record what changed and how each fix was verified.
+
+| ID | Status | Verification |
+|---|---|---|
+| F-01 | Fixed | Typed `#ff0000` applies live, survives Enter, and persists as `#ff0000`. Focusing and blurring the hex field with no colour stored leaves `avatar_color` null. |
+| F-02 | Fixed | Ink is chosen by comparing both brand inks. Sage now renders graphite at 6.01:1; mid-light custom tones are 4.99:1 or better. Added a unit test over every curated swatch. |
+| F-03 | Fixed | Mention media is refreshed on read for messages, comments, change requests, milestone scope and milestone descriptions. The old chip now shows the live palette identity while its stored body still says rocket. Cached chips are patched on an appearance save too. |
+| F-04 | Fixed | Closing channel settings without Save resets the draft; reopening shows the saved name and avatar. Database unchanged. |
+| F-05 | Fixed | The avatar popover always opens below the trigger with a viewport cap. Rechecked on desktop and 500x844 in project settings, channel create and channel settings; it no longer covers the dialog title or tabs. |
+| F-06 | Fixed | Search matches the key, label and aliases. `rocket` and `camera` both find their icons. The clear option is hidden while searching and the empty state sits inside the bordered grid. |
+| F-07 | Fixed | Saving channel settings shows a `Channel settings saved.` toast. |
+| F-08 | Fixed | An appearance-only save patches project and mention caches in place. Measured one PATCH and zero follow-up GETs per change. |
+| F-09 | Fixed | Lighthouse accessibility is 100 with no failed accessibility audits. Sidebar timestamps use stronger tokens, links keep their content name when expanded, and group actions are 24x24. |
+| F-10 | Fixed | Emoji scale is roughly 60 percent of the tile at every size (16, 20, 24 and 48px). |
+| F-11 | Fixed | The emoji tab says `Stored emoji` when the active identity is an icon, and the image tab still exposes a stored colour for clearing. |
+| F-12 | Fixed | Opening Custom scrolls the colour controls into view, and the identity tabs stay sticky at the top of the popover. |
+| F-13 | Fixed | The hex field is named `Hex`. Avatar initials and other decorative avatar content are `aria-hidden`. |
+| F-14 | Fixed | Upload feedback stays until the next action; verified still present more than 10 seconds later. |
+| F-15 | Fixed | The settings button now says `Save details` with a line explaining that the avatar saves automatically. |
+| CA-14 | Fixed | The channel header reads `1 member`. |
+| New | Fixed | Mention chips no longer nest a block avatar element inside a paragraph, removing the hydration console error. |
+
+Regression run after the fixes: Biome 837 files clean, API and web TypeScript clean, API unit 618 pass / 203 skip, API integration 785 pass, web unit 252 pass (including 17 new contrast tests), production builds pass.
 
 ---
 
