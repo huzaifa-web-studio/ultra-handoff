@@ -16,7 +16,7 @@ import { Button } from "@org/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { SettingsIcon, UsersIcon } from "lucide-react";
 
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type {
 	ProjectMemberRow,
 	ProjectRow,
@@ -47,11 +47,15 @@ export function ProjectIdentityCard({
 			className="border border-app-border bg-app-panel p-5"
 		>
 			<div className="flex flex-wrap items-start gap-4">
-				<UserAvatar
+				<EntityAvatar
 					size="lg"
 					shape="square"
 					name={project.name}
-					src={project.logo}
+					kind={project.avatarKind}
+					image={project.logo}
+					icon={project.avatarIcon}
+					emoji={project.avatarEmoji}
+					color={project.avatarColor}
 				/>
 
 				<div className="flex min-w-0 flex-1 flex-col gap-1.5">

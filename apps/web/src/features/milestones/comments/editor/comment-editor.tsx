@@ -498,6 +498,10 @@ export function CommentEditor({
 			slug: project.slug,
 			projectId: project.id,
 			image: project.logo,
+			avatarKind: project.avatarKind,
+			avatarIcon: project.avatarIcon,
+			avatarEmoji: project.avatarEmoji,
+			avatarColor: project.avatarColor,
 			type: "project" as const,
 			index: index++,
 		}));
@@ -508,6 +512,10 @@ export function CommentEditor({
 			slug: milestone.projectSlug,
 			projectId: milestone.projectId,
 			image: milestone.projectLogo,
+			avatarKind: milestone.avatarKind,
+			avatarIcon: milestone.avatarIcon,
+			avatarEmoji: milestone.avatarEmoji,
+			avatarColor: milestone.avatarColor,
 			type: "milestone" as const,
 			secondary: milestone.projectName,
 			index: index++,
@@ -568,6 +576,10 @@ export function CommentEditor({
 					...(item.slug ? { slug: item.slug } : {}),
 					...(item.projectId ? { projectId: item.projectId } : {}),
 					...(item.image ? { image: item.image } : {}),
+					...(item.avatarKind ? { avatarKind: item.avatarKind } : {}),
+					...(item.avatarIcon ? { avatarIcon: item.avatarIcon } : {}),
+					...(item.avatarEmoji ? { avatarEmoji: item.avatarEmoji } : {}),
+					...(item.avatarColor ? { avatarColor: item.avatarColor } : {}),
 					children: [{ text: "" }],
 				});
 

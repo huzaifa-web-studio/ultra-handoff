@@ -18,7 +18,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { FolderIcon } from "lucide-react";
 
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import { ProjectRoleChip } from "#/features/projects/project-role-chip";
 import type { MemberProfileProject } from "./api";
 
@@ -57,11 +57,15 @@ export function ProfileProjects({
 									params={{ orgSlug, projectSlug: project.slug }}
 									className="flex items-center gap-3 py-3 hover:bg-app-panel-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus"
 								>
-									<UserAvatar
+									<EntityAvatar
 										shape="square"
 										size="lg"
-										src={project.logo}
 										name={project.name}
+										kind={project.avatarKind}
+										image={project.logo}
+										icon={project.avatarIcon}
+										emoji={project.avatarEmoji}
+										color={project.avatarColor}
 									/>
 									<div className="min-w-0 flex-1">
 										<p className="truncate text-sm font-medium text-app-text">

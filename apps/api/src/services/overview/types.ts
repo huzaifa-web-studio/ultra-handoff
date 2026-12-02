@@ -36,6 +36,10 @@ export type OverviewProject = {
 	name: string;
 	slug: string;
 	logo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 	myRole: ProjectRole;
 	memberCount: number;
 	pinned: boolean;

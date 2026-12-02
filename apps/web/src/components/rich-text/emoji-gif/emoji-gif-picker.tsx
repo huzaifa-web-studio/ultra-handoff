@@ -21,6 +21,7 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "@org/ui/components/tabs";
+import { cn } from "cn";
 import { EmojiPicker } from "frimousse";
 import { useId, useState } from "react";
 
@@ -36,6 +37,8 @@ export type EmojiGifPickerProps = {
 	onSelectEmoji: (emoji: string) => void;
 	/** Only used by the composer. */
 	onSelectGif?: (gif: GifResult) => void;
+	/** Override the default height, for a compact host such as a popover. */
+	className?: string;
 };
 
 /** The emoji list, styled with the app tokens. */
@@ -54,6 +57,11 @@ function EmojiTab({ onSelect }: { onSelect: (emoji: string) => void }) {
 				name={searchId}
 				placeholder="Search emoji"
 				aria-label="Search emoji"
+				onKeyDown={(event) => {
+					// The picker can sit inside the project form. Enter in the
+					// emoji search must not submit the form.
+					if (event.key === "Enter") event.preventDefault();
+				}}
 				className="mx-2 mt-2 h-8 shrink-0 border border-app-border bg-app-panel px-2 text-xs text-app-text placeholder:text-app-text-muted focus-visible:border-app-focus focus-visible:outline-none"
 			/>
 
@@ -106,20 +114,21 @@ export function EmojiGifPicker({
 	initialTab = "emoji",
 	onSelectEmoji,
 	onSelectGif,
+	className,
 }: EmojiGifPickerProps) {
 	const [tab, setTab] = useState<"emoji" | "gif">(initialTab);
 	const showGifs = mode === "insert" && Boolean(onSelectGif);
 
 	if (!showGifs || !onSelectGif) {
 		return (
-			<div className="flex h-80 w-full flex-col">
+			<div className={cn("flex h-80 w-full flex-col", className)}>
 				<EmojiTab onSelect={onSelectEmoji} />
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex h-80 w-full flex-col">
+		<div className={cn("flex h-80 w-full flex-col", className)}>
 			<Tabs
 				selectedKey={tab}
 				onSelectionChange={(key) => setTab(key === "gif" ? "gif" : "emoji")}

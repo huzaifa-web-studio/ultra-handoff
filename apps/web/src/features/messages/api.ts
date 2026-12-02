@@ -447,6 +447,11 @@ export async function createChannel(
 		description?: string | null;
 		visibility: "public" | "private";
 		memberIds?: string[];
+		image?: string | null;
+		avatarKind?: "image" | "icon" | "emoji";
+		avatarIcon?: string | null;
+		avatarEmoji?: string | null;
+		avatarColor?: string | null;
 	},
 ) {
 	const response = await api.orgs({ orgSlug }).channels.post(input);
@@ -475,6 +480,11 @@ export async function updateChannel(
 		title?: string;
 		description?: string | null;
 		visibility?: "public" | "private";
+		image?: string | null;
+		avatarKind?: "image" | "icon" | "emoji";
+		avatarIcon?: string | null;
+		avatarEmoji?: string | null;
+		avatarColor?: string | null;
 	},
 ) {
 	const response = await api

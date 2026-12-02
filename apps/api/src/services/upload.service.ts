@@ -266,6 +266,30 @@ export async function deletePreviousProjectLogo(
 	}
 }
 
+/**
+ * Delete the channel image a channel update just replaced or cleared.
+ *
+ * Same best effort contract as the project logo cleanup. The prefix check
+ * scopes the delete to this workspace's channel images, so switching a channel
+ * to an icon and back never touches another organization's object.
+ */
+export async function deletePreviousChannelImage(
+	organizationId: string,
+	previousImage: string | null | undefined,
+): Promise<void> {
+	if (!previousImage) return;
+
+	const key = keyFromFileUrl(previousImage);
+	if (!key || key.includes("..") || key.includes("//")) return;
+	if (!key.startsWith(`organizations/${organizationId}/channels/`)) return;
+
+	try {
+		await deleteObject(key);
+	} catch {
+		// Cleanup is not part of the success path.
+	}
+}
+
 /** How many object deletes run at once during a content cleanup. */
 const DELETE_CONCURRENCY = 5;
 

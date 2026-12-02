@@ -81,7 +81,7 @@ export function ProjectDialog({
 					onOpenChange(false);
 				}}
 				onSubmittingChange={setIsSubmitting}
-				confirmLogoRemoval={false}
+				confirmImageRemoval={false}
 			/>
 		</Dialog>
 	);

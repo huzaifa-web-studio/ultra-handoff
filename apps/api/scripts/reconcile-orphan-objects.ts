@@ -29,6 +29,7 @@ import { adminClient, adminDb } from "../src/db";
 import {
 	changeRequest,
 	comment,
+	conversation,
 	milestone,
 	milestoneScopeEntry,
 	project,
@@ -43,7 +44,7 @@ import {
 const GRACE_MS = 24 * 60 * 60 * 1000;
 
 /** Folders this pass is allowed to prune. */
-const MANAGED_MARKERS = ["/projects/", "/milestones/", "/comments/"];
+const MANAGED_MARKERS = ["/projects/", "/channels/", "/milestones/", "/comments/"];
 
 const apply = process.argv.includes("--apply");
 
@@ -70,6 +71,14 @@ async function collectReferencedKeys(): Promise<Set<string>> {
 
 	for (const row of projects) {
 		for (const key of keyFromRichText(row.logo)) referenced.add(key);
+	}
+
+	const channels = await adminDb
+		.select({ image: conversation.image })
+		.from(conversation);
+
+	for (const row of channels) {
+		for (const key of keyFromRichText(row.image)) referenced.add(key);
 	}
 
 	const milestones = await adminDb

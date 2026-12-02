@@ -361,7 +361,11 @@ export function ConversationView({
 			<header className="flex h-14 shrink-0 items-center gap-3 border-b border-app-border px-4">
 				<ConversationIdentity
 					name={name}
-					image={counterpart?.image ?? null}
+					image={conversation?.image ?? counterpart?.image ?? null}
+					kind={conversation?.avatarKind}
+					icon={conversation?.avatarIcon}
+					emoji={conversation?.avatarEmoji}
+					color={conversation?.avatarColor}
 					scope={scope}
 					status={status}
 				/>
@@ -505,6 +509,7 @@ export function ConversationView({
 				<ChannelSettingsDialog
 					key={conversation.id}
 					orgSlug={orgSlug}
+					organizationId={organizationId}
 					conversation={conversation}
 					viewerId={viewerId}
 					isOpen={settingsOpen}

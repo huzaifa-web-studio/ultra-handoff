@@ -31,6 +31,7 @@ import {
 	PlusIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { authClient } from "#/features/auth/client";
 import { flattenConversations } from "#/features/messages/cache";
 import { ChannelDialog } from "#/features/messages/channel-dialog";
 import {
@@ -73,6 +74,8 @@ function SectionBadge({ count }: { count: number }) {
 
 export function NavMessages({ orgSlug }: { orgSlug: string }) {
 	const { pathname } = useLocation();
+	const { data: activeOrg } = authClient.useActiveOrganization();
+	const organizationId = activeOrg?.id ?? "";
 	const channels = useChannels(orgSlug);
 	const archived = useArchivedChannels(orgSlug);
 	const conversations = useConversations(orgSlug);
@@ -309,6 +312,7 @@ export function NavMessages({ orgSlug }: { orgSlug: string }) {
 
 			<ChannelDialog
 				orgSlug={orgSlug}
+				organizationId={organizationId}
 				isOpen={channelDialogOpen}
 				onOpenChange={setChannelDialogOpen}
 			/>

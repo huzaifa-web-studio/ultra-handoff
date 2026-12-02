@@ -20,6 +20,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { milestone, project } from "../db/schema";
 import type { TenantTx } from "../db/tenant";
+import { readAvatarKind } from "../lib/identity";
 import { collectMentionKeys, parseMentionKey } from "../lib/mentions";
 import type { TenantContext } from "../middleware/tenant";
 import { projectVisibility } from "./project/access";
@@ -31,12 +32,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** The database values one mention can borrow for its chip. */
+export type MentionIdentity = {
+	/** The uploaded image or logo, used when the kind is `image`. */
+	logo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
+};
+
 export type MentionMediaIndex = {
 	users: Map<string, { image: string | null }>;
-	projects: Map<string, { slug: string; logo: string | null }>;
+	projects: Map<string, { slug: string } & MentionIdentity>;
 	milestones: Map<
 		string,
-		{ projectId: string; projectSlug: string; projectLogo: string | null }
+		{ projectId: string; projectSlug: string } & MentionIdentity
 	>;
 };
 
@@ -73,6 +83,10 @@ export function applyMentionMedia(
 		if (parsed.type === "user") {
 			image = index.users.get(parsed.id)?.image ?? undefined;
 			delete next.slug;
+			delete next.avatarKind;
+			delete next.avatarIcon;
+			delete next.avatarEmoji;
+			delete next.avatarColor;
 		} else if (parsed.type === "project") {
 			const record = index.projects.get(parsed.id);
 
@@ -80,14 +94,22 @@ export function applyMentionMedia(
 				image = record.logo ?? undefined;
 				projectId = parsed.id;
 				next.slug = record.slug;
+				next.avatarKind = readAvatarKind(record.avatarKind);
+				next.avatarIcon = record.avatarIcon ?? undefined;
+				next.avatarEmoji = record.avatarEmoji ?? undefined;
+				next.avatarColor = record.avatarColor ?? undefined;
 			}
 		} else if (parsed.type === "milestone") {
 			const record = index.milestones.get(parsed.id);
 
 			if (record) {
-				image = record.projectLogo ?? undefined;
+				image = record.logo ?? undefined;
 				projectId = record.projectId;
 				next.slug = record.projectSlug;
+				next.avatarKind = readAvatarKind(record.avatarKind);
+				next.avatarIcon = record.avatarIcon ?? undefined;
+				next.avatarEmoji = record.avatarEmoji ?? undefined;
+				next.avatarColor = record.avatarColor ?? undefined;
 			}
 		} else {
 			// Everyone has no project, so a stored slug is noise.
@@ -101,6 +123,12 @@ export function applyMentionMedia(
 
 		if (projectId) next.projectId = projectId;
 		else delete next.projectId;
+
+		// Null identity fields are removed rather than stored, so a cleared
+		// icon or colour cannot leave an empty value on the node.
+		if (next.avatarIcon === undefined) delete next.avatarIcon;
+		if (next.avatarEmoji === undefined) delete next.avatarEmoji;
+		if (next.avatarColor === undefined) delete next.avatarColor;
 
 		return next;
 	}
@@ -146,6 +174,10 @@ function stripMentionMetadata(body: unknown[]): unknown[] {
 			delete next.image;
 			delete next.projectId;
 			delete next.slug;
+			delete next.avatarKind;
+			delete next.avatarIcon;
+			delete next.avatarEmoji;
+			delete next.avatarColor;
 			return next;
 		}
 
@@ -216,6 +248,10 @@ export async function resolveMentionMedia(
 						id: project.id,
 						slug: project.slug,
 						logo: project.logo,
+						avatarKind: project.avatarKind,
+						avatarIcon: project.avatarIcon,
+						avatarEmoji: project.avatarEmoji,
+						avatarColor: project.avatarColor,
 					})
 					.from(project)
 					.where(
@@ -234,7 +270,11 @@ export async function resolveMentionMedia(
 						id: milestone.id,
 						projectId: project.id,
 						projectSlug: project.slug,
-						projectLogo: project.logo,
+						logo: project.logo,
+						avatarKind: project.avatarKind,
+						avatarIcon: project.avatarIcon,
+						avatarEmoji: project.avatarEmoji,
+						avatarColor: project.avatarColor,
 					})
 					.from(milestone)
 					.innerJoin(project, eq(milestone.projectId, project.id))
@@ -252,7 +292,17 @@ export async function resolveMentionMedia(
 			[...people].map(([id, person]) => [id, { image: person.image }]),
 		),
 		projects: new Map(
-			projects.map((row) => [row.id, { slug: row.slug, logo: row.logo }]),
+			projects.map((row) => [
+				row.id,
+				{
+					slug: row.slug,
+					logo: row.logo,
+					avatarKind: row.avatarKind,
+					avatarIcon: row.avatarIcon,
+					avatarEmoji: row.avatarEmoji,
+					avatarColor: row.avatarColor,
+				},
+			]),
 		),
 		milestones: new Map(
 			milestones.map((row) => [
@@ -260,7 +310,11 @@ export async function resolveMentionMedia(
 				{
 					projectId: row.projectId,
 					projectSlug: row.projectSlug,
-					projectLogo: row.projectLogo,
+					logo: row.logo,
+					avatarKind: row.avatarKind,
+					avatarIcon: row.avatarIcon,
+					avatarEmoji: row.avatarEmoji,
+					avatarColor: row.avatarColor,
 				},
 			]),
 		),

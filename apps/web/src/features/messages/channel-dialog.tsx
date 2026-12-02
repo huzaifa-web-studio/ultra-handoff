@@ -33,7 +33,12 @@ import { Textarea } from "@org/ui/components/textarea";
 import { useNavigate } from "@tanstack/react-router";
 import { HashIcon, Loader2Icon, LockIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
-
+import { EntityAvatar } from "#/components/identity/entity-avatar";
+import { IdentityEditor } from "#/components/identity/identity-editor";
+import {
+	type EntityIdentity,
+	toEntityIdentity,
+} from "#/components/identity/types";
 import { useDebouncedValue } from "#/hooks/use-debounced-value";
 import {
 	useChannelBrowse,
@@ -51,10 +56,12 @@ function errorMessage(error: unknown, fallback: string): string {
 
 export function ChannelDialog({
 	orgSlug,
+	organizationId,
 	isOpen,
 	onOpenChange,
 }: {
 	orgSlug: string;
+	organizationId: string;
 	isOpen: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
@@ -63,6 +70,9 @@ export function ChannelDialog({
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [visibility, setVisibility] = useState<"public" | "private">("public");
+	const [identity, setIdentity] = useState<EntityIdentity>(() =>
+		toEntityIdentity({}),
+	);
 	const [memberIds, setMemberIds] = useState<string[]>([]);
 	const [search, setSearch] = useState("");
 	const [error, setError] = useState<string | null>(null);
@@ -89,6 +99,7 @@ export function ChannelDialog({
 		setTitle("");
 		setDescription("");
 		setVisibility("public");
+		setIdentity(toEntityIdentity({}));
 		setMemberIds([]);
 		setSearch("");
 		setError(null);
@@ -109,6 +120,11 @@ export function ChannelDialog({
 				description: description.trim() || null,
 				visibility,
 				memberIds,
+				image: identity.image,
+				avatarKind: identity.kind,
+				avatarIcon: identity.icon,
+				avatarEmoji: identity.emoji,
+				avatarColor: identity.color,
 			});
 
 			reset();
@@ -214,6 +230,17 @@ export function ChannelDialog({
 							rows={2}
 						/>
 					</label>
+
+					<IdentityEditor
+						organizationId={organizationId}
+						organizationSlug={orgSlug}
+						purpose="channel-avatar"
+						name={title || "Untitled channel"}
+						value={identity}
+						onChange={setIdentity}
+						disabled={create.isPending}
+						confirmImageRemoval={false}
+					/>
 
 					<fieldset className="flex flex-col gap-2">
 						<legend className="text-sm font-medium text-app-text">
@@ -334,9 +361,17 @@ export function ChannelDialog({
 										key={channel.id}
 										className="flex items-center gap-3 border-b border-app-border px-2 py-2 last:border-b-0"
 									>
-										<span className="flex size-8 shrink-0 items-center justify-center border border-app-border text-app-text-muted">
-											<HashIcon aria-hidden className="size-4" />
-										</span>
+										<EntityAvatar
+											size="default"
+											shape="square"
+											name={channel.title}
+											kind={channel.avatarKind}
+											image={channel.image}
+											icon={channel.avatarIcon}
+											emoji={channel.avatarEmoji}
+											color={channel.avatarColor}
+											fallback="hash"
+										/>
 										<span className="min-w-0 flex-1">
 											<span className="block truncate text-sm font-medium text-app-text">
 												{channel.title}

@@ -18,12 +18,15 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { authClient } from "#/features/auth/client";
 import { ChannelDialog } from "./channel-dialog";
 import { NewConversationDialog } from "./new-conversation-dialog";
 
 export function MessagesEmptyState({ orgSlug }: { orgSlug: string }) {
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [channelOpen, setChannelOpen] = useState(false);
+	const { data: activeOrg } = authClient.useActiveOrganization();
+	const organizationId = activeOrg?.id ?? "";
 
 	return (
 		<div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
@@ -55,6 +58,7 @@ export function MessagesEmptyState({ orgSlug }: { orgSlug: string }) {
 			/>
 			<ChannelDialog
 				orgSlug={orgSlug}
+				organizationId={organizationId}
 				isOpen={channelOpen}
 				onOpenChange={setChannelOpen}
 			/>

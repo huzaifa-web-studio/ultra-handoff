@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type { ProjectSummary } from "#/features/projects/api";
 import {
 	useSetProjectPinned,
@@ -345,11 +345,15 @@ function ProjectRowItem({
 				className={archived ? "text-sidebar-foreground/60" : undefined}
 				onClick={(event: React.MouseEvent) => onNavigate(event, project.slug)}
 			>
-				<UserAvatar
+				<EntityAvatar
 					size="sm"
 					shape="square"
 					name={project.name}
-					src={project.logo}
+					kind={project.avatarKind}
+					image={project.logo}
+					icon={project.avatarIcon}
+					emoji={project.avatarEmoji}
+					color={project.avatarColor}
 				/>
 				<span className={cn("truncate", HIDDEN_IN_ICON_RAIL)}>
 					{project.name}

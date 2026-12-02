@@ -13,7 +13,14 @@ import { and, eq } from "drizzle-orm";
 
 import { conversation } from "../../../db/schema";
 import { withTenant } from "../../../db/tenant";
+import {
+	normalizeAvatarColor,
+	normalizeAvatarEmoji,
+	normalizeAvatarIcon,
+	normalizeAvatarKind,
+} from "../../../lib/identity";
 import type { TenantContext } from "../../../middleware/tenant";
+import { deletePreviousChannelImage } from "../../upload.service";
 import { requireGroupOwner } from "../access";
 import type { UpdateChannelInput } from "../types";
 import type { ChannelResult } from "./create";
@@ -21,16 +28,17 @@ import { assertTitleAvailable, loadChannelSummary } from "./shared";
 import {
 	isUniqueViolation,
 	normalizeChannelDescription,
+	normalizeChannelImage,
 	normalizeChannelTitle,
 	normalizeVisibility,
 } from "./validate";
 
 /** The settings fields that actually changed. */
 export type UpdateChannelResult = ChannelResult & {
-	changed: ("title" | "description" | "visibility")[];
+	changed: ("title" | "description" | "visibility" | "appearance")[];
 };
 
-/** Change the name, topic or visibility of a channel. */
+/** Change the name, topic, visibility or appearance of a channel. */
 export async function updateChannel(
 	tenant: TenantContext,
 	conversationId: string,
@@ -46,18 +54,47 @@ export async function updateChannel(
 		input.visibility === undefined
 			? undefined
 			: normalizeVisibility(input.visibility);
+	const image =
+		input.image === undefined
+			? undefined
+			: normalizeChannelImage(input.image, tenant.organizationId);
+	const avatarKind =
+		input.avatarKind === undefined
+			? undefined
+			: normalizeAvatarKind(input.avatarKind);
+	const avatarIcon =
+		input.avatarIcon === undefined
+			? undefined
+			: normalizeAvatarIcon(input.avatarIcon);
+	const avatarEmoji =
+		input.avatarEmoji === undefined
+			? undefined
+			: normalizeAvatarEmoji(input.avatarEmoji);
+	const avatarColor =
+		input.avatarColor === undefined
+			? undefined
+			: normalizeAvatarColor(input.avatarColor);
 
 	if (
 		title === undefined &&
 		description === undefined &&
-		visibility === undefined
+		visibility === undefined &&
+		image === undefined &&
+		avatarKind === undefined &&
+		avatarIcon === undefined &&
+		avatarEmoji === undefined &&
+		avatarColor === undefined
 	) {
 		throw new APIError("BAD_REQUEST", {
 			message: "There is nothing to change.",
 		});
 	}
 
-	return withTenant(
+	// Captured inside the transaction, cleaned up after it commits. A failed
+	// storage delete must not undo a saved appearance.
+	let previousImage: string | null = null;
+
+	const result = await withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
 		async (tx) => {
 			const access = await requireGroupOwner(tx, tenant, conversationId);
@@ -106,6 +143,29 @@ export async function updateChannel(
 				changed.push("visibility");
 			}
 
+			const imageChanged =
+				image !== undefined && image !== access.conversation.image;
+			const appearanceChanged =
+				(avatarKind !== undefined &&
+					avatarKind !== access.conversation.avatarKind) ||
+				(avatarIcon !== undefined &&
+					avatarIcon !== access.conversation.avatarIcon) ||
+				(avatarEmoji !== undefined &&
+					avatarEmoji !== access.conversation.avatarEmoji) ||
+				(avatarColor !== undefined &&
+					avatarColor !== access.conversation.avatarColor) ||
+				imageChanged;
+
+			if (appearanceChanged) {
+				changed.push("appearance");
+			}
+
+			// Only delete the old object when the image itself was replaced or
+			// cleared. Switching to an icon keeps it for a later switch back.
+			if (imageChanged && access.conversation.image) {
+				previousImage = access.conversation.image;
+			}
+
 			if (changed.length > 0) {
 				try {
 					await tx
@@ -114,6 +174,11 @@ export async function updateChannel(
 							...(title !== undefined ? { title } : {}),
 							...(description !== undefined ? { description } : {}),
 							...(visibility !== undefined ? { visibility } : {}),
+							...(image !== undefined ? { image } : {}),
+							...(avatarKind !== undefined ? { avatarKind } : {}),
+							...(avatarIcon !== undefined ? { avatarIcon } : {}),
+							...(avatarEmoji !== undefined ? { avatarEmoji } : {}),
+							...(avatarColor !== undefined ? { avatarColor } : {}),
 						})
 						.where(
 							and(
@@ -141,6 +206,12 @@ export async function updateChannel(
 			};
 		},
 	);
+
+	if (previousImage) {
+		await deletePreviousChannelImage(tenant.organizationId, previousImage);
+	}
+
+	return result;
 }
 
 /**

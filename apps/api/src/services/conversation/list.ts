@@ -23,6 +23,7 @@ import {
 } from "../../db/schema";
 import type { TenantTx } from "../../db/tenant";
 import { withTenant } from "../../db/tenant";
+import { readAvatarKind } from "../../lib/identity";
 import type { TenantContext } from "../../middleware/tenant";
 import {
 	decodeCursor,
@@ -78,6 +79,11 @@ export function buildConversationSummary(input: {
 		title: input.record.title,
 		visibility: input.record.visibility === "public" ? "public" : "private",
 		description: input.record.description,
+		image: input.record.image,
+		avatarKind: readAvatarKind(input.record.avatarKind),
+		avatarIcon: input.record.avatarIcon,
+		avatarEmoji: input.record.avatarEmoji,
+		avatarColor: input.record.avatarColor,
 		archivedAt: input.record.archivedAt
 			? input.record.archivedAt.toISOString()
 			: null,

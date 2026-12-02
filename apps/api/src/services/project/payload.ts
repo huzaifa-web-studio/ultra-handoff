@@ -18,6 +18,7 @@ import {
 	canViewArchivedProject,
 	effectiveProjectRole,
 } from "../../auth/project-permissions";
+import { readAvatarKind } from "../../lib/identity";
 import { keyFromFileUrl } from "../../lib/storage";
 import type { TenantContext } from "../../middleware/tenant";
 import type {
@@ -74,6 +75,10 @@ export function toProjectRow(
 		slug: row.slug,
 		logo: row.logo,
 		description: row.description,
+		avatarKind: readAvatarKind(row.avatarKind),
+		avatarIcon: row.avatarIcon,
+		avatarEmoji: row.avatarEmoji,
+		avatarColor: row.avatarColor,
 		status: row.archivedAt ? "archived" : "active",
 		myRole: role,
 		memberCount: Number(row.memberCount ?? 0),
@@ -126,6 +131,10 @@ export function toProjectSummary(
 		name: string;
 		slug: string;
 		logo: string | null;
+		avatarKind: string;
+		avatarIcon: string | null;
+		avatarEmoji: string | null;
+		avatarColor: string | null;
 		archivedAt: Date | null;
 		pinned?: boolean;
 	},
@@ -136,6 +145,10 @@ export function toProjectSummary(
 		name: row.name,
 		slug: row.slug,
 		logo: row.logo,
+		avatarKind: readAvatarKind(row.avatarKind),
+		avatarIcon: row.avatarIcon,
+		avatarEmoji: row.avatarEmoji,
+		avatarColor: row.avatarColor,
 		status: row.archivedAt ? "archived" : "active",
 		pinned: pinnedOverride ?? Boolean(row.pinned),
 	};

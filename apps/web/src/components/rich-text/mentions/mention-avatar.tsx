@@ -15,6 +15,8 @@ import { cn } from "cn";
 import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 
+import { EntityAvatar } from "#/components/identity/entity-avatar";
+import type { EntityAvatarKind } from "#/components/identity/types";
 import { resolveAssetUrl } from "#/lib/files";
 import { mentionInitials } from "./mention-initials";
 import type { MentionType } from "./mention-key";
@@ -55,11 +57,20 @@ export function MentionAvatar({
 	type,
 	name,
 	image,
+	avatarKind,
+	avatarIcon,
+	avatarEmoji,
+	avatarColor,
 	className,
 }: {
 	type: MentionType;
 	name: string;
 	image?: string | null;
+	/** Project identity stored with the chip. Ignored for a person. */
+	avatarKind?: EntityAvatarKind | string | null;
+	avatarIcon?: string | null;
+	avatarEmoji?: string | null;
+	avatarColor?: string | null;
 	className?: string;
 }) {
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -78,6 +89,31 @@ export function MentionAvatar({
 			>
 				<UsersIcon className="size-3.5" />
 			</span>
+		);
+	}
+
+	/*
+	 * A project or milestone that presents an icon or an emoji keeps that
+	 * identity on the chip. The chip is 16px, so the shared avatar is pinned to
+	 * that footprint rather than its smallest standard size.
+	 */
+	if (
+		!round &&
+		(avatarKind === "icon" || avatarKind === "emoji") &&
+		(avatarIcon || avatarEmoji)
+	) {
+		return (
+			<EntityAvatar
+				size="sm"
+				shape="square"
+				className={cn("size-4", className)}
+				name={name}
+				kind={avatarKind}
+				image={image}
+				icon={avatarIcon}
+				emoji={avatarEmoji}
+				color={avatarColor}
+			/>
 		);
 	}
 

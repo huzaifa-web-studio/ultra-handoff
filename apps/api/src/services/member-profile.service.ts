@@ -40,6 +40,10 @@ export type MemberProfileProject = {
 	name: string;
 	slug: string;
 	logo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 	role: ProjectRole;
 	archived: boolean;
 };
@@ -182,6 +186,10 @@ export async function getMemberProfile(
 					name: project.name,
 					slug: project.slug,
 					logo: project.logo,
+					avatarKind: project.avatarKind,
+					avatarIcon: project.avatarIcon,
+					avatarEmoji: project.avatarEmoji,
+					avatarColor: project.avatarColor,
 					role: projectMember.role,
 					archivedAt: project.archivedAt,
 				})
@@ -201,6 +209,10 @@ export async function getMemberProfile(
 					name: row.name,
 					slug: row.slug,
 					logo: row.logo,
+					avatarKind: row.avatarKind,
+					avatarIcon: row.avatarIcon,
+					avatarEmoji: row.avatarEmoji,
+					avatarColor: row.avatarColor,
 					role: row.role as ProjectRole,
 					archived: row.archivedAt !== null,
 				});
@@ -216,6 +228,10 @@ export async function getMemberProfile(
 						name: project.name,
 						slug: project.slug,
 						logo: project.logo,
+						avatarKind: project.avatarKind,
+						avatarIcon: project.avatarIcon,
+						avatarEmoji: project.avatarEmoji,
+						avatarColor: project.avatarColor,
 						archivedAt: project.archivedAt,
 					})
 					.from(project)
@@ -232,6 +248,10 @@ export async function getMemberProfile(
 						name: row.name,
 						slug: row.slug,
 						logo: row.logo,
+						avatarKind: row.avatarKind,
+						avatarIcon: row.avatarIcon,
+						avatarEmoji: row.avatarEmoji,
+						avatarColor: row.avatarColor,
 						role: "owner",
 						archived: row.archivedAt !== null,
 					});

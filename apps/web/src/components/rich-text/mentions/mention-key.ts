@@ -32,6 +32,14 @@ export type MentionNode = {
 	projectId?: string;
 	/** Avatar or logo stored when the mention was saved. */
 	image?: string;
+	/** Which project identity was active when the mention was saved. */
+	avatarKind?: "image" | "icon" | "emoji";
+	/** Curated icon key, present when the project used an icon. */
+	avatarIcon?: string;
+	/** One emoji, present when the project used an emoji. */
+	avatarEmoji?: string;
+	/** Tile colour stored with the project identity. */
+	avatarColor?: string;
 };
 
 /** Key grammar. Matches the server allowlist. */

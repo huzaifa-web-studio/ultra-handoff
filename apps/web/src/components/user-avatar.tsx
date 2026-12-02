@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@org/ui/components/avatar";
 import { cn } from "cn";
 
 import { resolveAssetUrl } from "#/lib/files";
+import { initialsFor } from "#/lib/initials";
 
 type UserAvatarProps = {
 	/** Stored image value: `/files/...`, an external URL, or empty. */
@@ -26,16 +27,6 @@ type UserAvatarProps = {
 	shape?: "circle" | "square";
 	className?: string;
 };
-
-/** Build up to two initials, with a stable fallback for an empty name. */
-function initialsFor(name: string): string {
-	const words = name.trim().split(/\s+/).filter(Boolean);
-
-	if (words.length === 0) return "?";
-	if (words.length === 1) return words[0]?.slice(0, 2).toUpperCase() ?? "?";
-
-	return `${words[0]?.[0] ?? ""}${words[1]?.[0] ?? ""}`.toUpperCase();
-}
 
 export function UserAvatar({
 	src,

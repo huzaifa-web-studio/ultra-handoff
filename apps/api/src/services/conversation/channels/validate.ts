@@ -11,6 +11,7 @@
 
 import { APIError } from "better-auth/api";
 
+import { keyFromFileUrl } from "../../../lib/storage";
 import { getOrganizationMembers } from "../../organization.service";
 import {
 	CHANNEL_DESCRIPTION_MAX,
@@ -84,6 +85,46 @@ export function normalizeVisibility(value: string): ChannelVisibility {
 	throw new APIError("BAD_REQUEST", {
 		message: "Choose whether the channel is public or private.",
 	});
+}
+
+/**
+ * Validate a channel image against this organization's upload prefix.
+ *
+ * Mirrors the project logo rule: a channel may only point at an object this
+ * workspace uploaded for channels, never an arbitrary external URL. An empty
+ * value clears the image.
+ */
+export function normalizeChannelImage(
+	value: string | null | undefined,
+	organizationId: string,
+): string | null {
+	if (value === null || value === undefined) return null;
+
+	const image = value.trim();
+
+	if (image.length === 0) return null;
+
+	if (image.length > 500) {
+		throw new APIError("BAD_REQUEST", {
+			message: "The channel image URL is too long.",
+		});
+	}
+
+	const key = keyFromFileUrl(image);
+
+	if (!key || key.includes("..") || key.includes("//")) {
+		throw new APIError("BAD_REQUEST", {
+			message: "The channel image must be an uploaded image.",
+		});
+	}
+
+	if (!key.startsWith(`organizations/${organizationId}/channels/`)) {
+		throw new APIError("BAD_REQUEST", {
+			message: "The channel image does not belong to this organization.",
+		});
+	}
+
+	return image;
 }
 
 /**

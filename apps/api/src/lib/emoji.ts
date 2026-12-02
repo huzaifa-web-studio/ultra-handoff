@@ -48,8 +48,14 @@ const HAS_PICTOGRAPH =
 /** The longest stored value, matching the database check. */
 export const REACTION_EMOJI_MAX_LENGTH = 64;
 
-/** True when the value is exactly one emoji and nothing else. */
-export function isReactionEmoji(value: unknown): value is string {
+/**
+ * True when the value is exactly one emoji and nothing else.
+ *
+ * Named for the shared rule rather than reactions, because a channel or project
+ * avatar stores the same shape. `isReactionEmoji` stays as the reaction alias so
+ * the reaction callers read naturally.
+ */
+export function isSingleEmoji(value: unknown): value is string {
 	if (typeof value !== "string") return false;
 	if (value.length === 0 || value.length > REACTION_EMOJI_MAX_LENGTH) {
 		return false;
@@ -76,4 +82,9 @@ export function isReactionEmoji(value: unknown): value is string {
 	// A grapheme cluster count of one rejects two adjacent emoji, or an emoji
 	// followed by a stray joiner, without having to enumerate sequences.
 	return [...GRAPHEME_SEGMENTER.segment(value)].length === 1;
+}
+
+/** True when the value is exactly one emoji and nothing else. */
+export function isReactionEmoji(value: unknown): value is string {
+	return isSingleEmoji(value);
 }

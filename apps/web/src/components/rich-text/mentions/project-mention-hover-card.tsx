@@ -30,6 +30,7 @@ import type { ComponentProps } from "react";
 import { Focusable } from "react-aria-components";
 
 import { useHoverCardSuppressed } from "#/components/hover-card-suppression";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import { UserAvatar } from "#/components/user-avatar";
 import { useProjectPreview } from "#/features/projects/hooks";
 import { ProjectStatusBadge } from "#/features/projects/project-status-badge";
@@ -149,9 +150,13 @@ function ProjectPreviewCard({
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-start gap-3">
-				<UserAvatar
-					src={preview.logo}
+				<EntityAvatar
+					image={preview.logo}
 					name={preview.name}
+					kind={preview.avatarKind}
+					icon={preview.avatarIcon}
+					emoji={preview.avatarEmoji}
+					color={preview.avatarColor}
 					size="lg"
 					shape="square"
 				/>

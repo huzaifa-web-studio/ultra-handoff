@@ -61,6 +61,31 @@ describe("createChannelBody", () => {
 		expect(result.status).toBe(200);
 		expect(result.body.visibility).toBe("private");
 	});
+
+	it("accepts an icon identity and a colour", async () => {
+		const result = await call("POST", "/create", {
+			title: "design",
+			visibility: "public",
+			avatarKind: "icon",
+			avatarIcon: "rocket",
+			avatarColor: "#d8b65c",
+		});
+
+		expect(result.status).toBe(200);
+		expect(result.body.avatarKind).toBe("icon");
+		expect(result.body.avatarIcon).toBe("rocket");
+		expect(result.body.avatarColor).toBe("#d8b65c");
+	});
+
+	it("rejects an unknown avatar kind", async () => {
+		const result = await call("POST", "/create", {
+			title: "design",
+			visibility: "public",
+			avatarKind: "gif",
+		});
+
+		expect(result.status).toBe(422);
+	});
 });
 
 describe("updateChannelBody", () => {
@@ -83,6 +108,23 @@ describe("updateChannelBody", () => {
 
 		expect(result.status).toBe(200);
 		expect(result.body).toEqual({ visibility: "private" });
+	});
+
+	it("accepts an emoji identity and a null colour", async () => {
+		const result = await call("PATCH", "/update", {
+			avatarKind: "emoji",
+			avatarEmoji: "🚀",
+			avatarColor: null,
+			image: null,
+		});
+
+		expect(result.status).toBe(200);
+		expect(result.body).toEqual({
+			avatarKind: "emoji",
+			avatarEmoji: "🚀",
+			avatarColor: null,
+			image: null,
+		});
 	});
 });
 

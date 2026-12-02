@@ -564,6 +564,11 @@ export function useCreateChannel(orgSlug: string) {
 			description?: string | null;
 			visibility: "public" | "private";
 			memberIds?: string[];
+			image?: string | null;
+			avatarKind?: "image" | "icon" | "emoji";
+			avatarIcon?: string | null;
+			avatarEmoji?: string | null;
+			avatarColor?: string | null;
 		}) => createChannel(orgSlug, input),
 		onSuccess: (data) => {
 			patchConversationDetail(queryClient, orgSlug, data.conversation);
@@ -584,6 +589,11 @@ export function useUpdateChannel(orgSlug: string, conversationId: string) {
 			title?: string;
 			description?: string | null;
 			visibility?: "public" | "private";
+			image?: string | null;
+			avatarKind?: "image" | "icon" | "emoji";
+			avatarIcon?: string | null;
+			avatarEmoji?: string | null;
+			avatarColor?: string | null;
 		}) => updateChannel(orgSlug, conversationId, input),
 		onSuccess: (data) => {
 			patchConversationDetail(queryClient, orgSlug, data.conversation);

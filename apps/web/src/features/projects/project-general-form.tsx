@@ -2,9 +2,9 @@
  * Shared project create and edit form.
  *
  * Why a separate component: the project dialog and the settings page need the
- * same logo, name, slug and description fields, the same slug suggestion and the
- * same mutations. Keeping one form means a validation or copy change applies to
- * both.
+ * same avatar, name, slug and description fields, the same slug suggestion and
+ * the same mutations. Keeping one form means a validation or copy change
+ * applies to both.
  *
  * The form does not close anything. Callers receive `onCreated` or `onSaved` and
  * decide whether to close a dialog or stay on the page.
@@ -17,15 +17,19 @@ import { Field, FieldError, FieldLabel } from "@org/ui/components/field";
 import { Input } from "@org/ui/components/input";
 import { Textarea } from "@org/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-
 import { FieldMeta } from "#/components/field-meta";
+import { IdentityEditor } from "#/components/identity/identity-editor";
+import {
+	type EntityIdentity,
+	sameIdentity,
+	toEntityIdentity,
+} from "#/components/identity/types";
 import { toFieldErrors } from "#/lib/form-errors";
 import { slugify } from "#/lib/slug";
 import type { ProjectDetailResponse, ProjectRow } from "./api";
 import { useCreateProject, useUpdateProject } from "./hooks";
-import { ProjectLogoUploader } from "./project-logo-uploader";
 import {
 	PROJECT_DESCRIPTION_MAX,
 	PROJECT_NAME_MAX,
@@ -48,12 +52,12 @@ type ProjectGeneralFormProps = {
 	/** Lets a dialog disable dismissal while the request is in flight. */
 	onSubmittingChange?: (submitting: boolean) => void;
 	/**
-	 * Save a logo change immediately instead of waiting for the form submit.
-	 * Used by the settings page so the project header updates at once.
+	 * Save an appearance change immediately instead of waiting for the form
+	 * submit. Used by the settings page so the project header updates at once.
 	 */
-	saveLogoImmediately?: boolean;
-	/** Ask before removing a logo. Off inside another dialog. */
-	confirmLogoRemoval?: boolean;
+	saveAppearanceImmediately?: boolean;
+	/** Ask before removing the image. Off inside another dialog. */
+	confirmImageRemoval?: boolean;
 };
 
 export function ProjectGeneralForm({
@@ -66,15 +70,33 @@ export function ProjectGeneralForm({
 	onCreated,
 	onSaved,
 	onSubmittingChange,
-	saveLogoImmediately = false,
-	confirmLogoRemoval = true,
+	saveAppearanceImmediately = false,
+	confirmImageRemoval = true,
 }: ProjectGeneralFormProps) {
 	const createProject = useCreateProject(orgSlug);
 	const updateProject = useUpdateProject(orgSlug);
 
-	const [logo, setLogo] = useState<string | null>(project?.logo ?? null);
+	const [identity, setIdentity] = useState<EntityIdentity>(() =>
+		toEntityIdentity({
+			kind: project?.avatarKind,
+			image: project?.logo,
+			icon: project?.avatarIcon,
+			emoji: project?.avatarEmoji,
+			color: project?.avatarColor,
+		}),
+	);
 	const [slugTouched, setSlugTouched] = useState(mode === "edit");
 	const [error, setError] = useState<string | null>(null);
+	const [submittingForm, setSubmittingForm] = useState(false);
+
+	// The last appearance the server accepted, so a failed immediate save can
+	// restore the tile instead of leaving an unsaved colour on screen.
+	const persistedIdentity = useRef(identity);
+	// Appearance writes are serialized and coalesced. A fast series of choices
+	// therefore costs one request per settled value, and the last choice always
+	// wins instead of racing an earlier response.
+	const pendingAppearance = useRef<EntityIdentity | null>(null);
+	const savingAppearance = useRef(false);
 
 	const form = useForm({
 		defaultValues: {
@@ -88,6 +110,7 @@ export function ProjectGeneralForm({
 		validators: { onSubmit: projectSchema },
 		onSubmit: async ({ value }) => {
 			setError(null);
+			setSubmittingForm(true);
 
 			const name = value.name.trim();
 			const slug = value.slug.trim();
@@ -99,7 +122,11 @@ export function ProjectGeneralForm({
 						name,
 						slug,
 						description: description || undefined,
-						logo: logo ?? undefined,
+						logo: identity.image ?? undefined,
+						avatarKind: identity.kind,
+						avatarIcon: identity.icon,
+						avatarEmoji: identity.emoji,
+						avatarColor: identity.color,
 					});
 					toast.success(`${name} was created.`);
 					onCreated?.();
@@ -109,9 +136,18 @@ export function ProjectGeneralForm({
 						name,
 						slug,
 						description,
-						// Sending null clears the logo. The API treats an empty
-						// string as "remove", so the mapping happens in api.ts.
-						logo,
+						// On the settings page the appearance has its own queue, so
+						// the form must not re-send it and race that write. The
+						// dialog has no queue and submits the draft here.
+						...(saveAppearanceImmediately
+							? {}
+							: {
+									logo: identity.image,
+									avatarKind: identity.kind,
+									avatarIcon: identity.icon,
+									avatarEmoji: identity.emoji,
+									avatarColor: identity.color,
+								}),
 					});
 					toast.success(`${name} was updated.`);
 					onSaved?.(updated);
@@ -122,14 +158,17 @@ export function ProjectGeneralForm({
 						? submitError.message
 						: "Could not save the project.",
 				);
+			} finally {
+				setSubmittingForm(false);
 			}
 		},
 	});
 
-	const isSubmitting = createProject.isPending || updateProject.isPending;
+	const isSubmitting = submittingForm;
 
-	// Reset only when the target project changes, not on every refetch. A logo
-	// save or a background refresh must not wipe a name the user is typing.
+	// Reset only when the target project changes, not on every refetch. An
+	// appearance save or a background refresh must not wipe a name the user is
+	// typing.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reset when the project identity changes
 	useEffect(() => {
 		form.reset({
@@ -137,38 +176,76 @@ export function ProjectGeneralForm({
 			slug: project?.slug ?? "",
 			description: project?.description ?? "",
 		});
-		setLogo(project?.logo ?? null);
+
+		const next = toEntityIdentity({
+			kind: project?.avatarKind,
+			image: project?.logo,
+			icon: project?.avatarIcon,
+			emoji: project?.avatarEmoji,
+			color: project?.avatarColor,
+		});
+
+		setIdentity(next);
+		persistedIdentity.current = next;
+		pendingAppearance.current = null;
 		setSlugTouched(mode === "edit");
 		setError(null);
 	}, [project?.id, mode, form]);
 
 	/**
-	 * Change the logo.
+	 * Persist the appearance.
 	 *
-	 * Inside the dialog the save button applies it. On the settings page the
-	 * logo is persisted immediately, so the project header and the sidebar pick
-	 * it up without a second step. A failed save restores the previous logo.
+	 * The editor commits when its popover closes. Writes are serialized and
+	 * coalesced, so a drag or a fast sequence of choices cannot race, and the
+	 * last settled value always wins. A failed save restores the last accepted
+	 * appearance.
 	 */
-	async function handleLogoChange(next: string | null) {
-		if (!saveLogoImmediately || mode !== "edit" || !project) {
-			setLogo(next);
-			return;
-		}
+	function persistIdentity(next: EntityIdentity) {
+		if (!saveAppearanceImmediately || mode !== "edit" || !project) return;
+		if (sameIdentity(next, persistedIdentity.current)) return;
 
-		const previous = logo;
-		setLogo(next);
+		pendingAppearance.current = next;
+		void drainAppearanceSaves();
+	}
+
+	async function drainAppearanceSaves() {
+		if (!project || savingAppearance.current) return;
+
+		savingAppearance.current = true;
 		setError(null);
 
 		try {
-			await updateProject.mutateAsync({ projectId: project.id, logo: next });
-			toast.success(next ? "Logo updated." : "Logo removed.");
-		} catch (logoError) {
-			setLogo(previous);
-			setError(
-				logoError instanceof Error
-					? logoError.message
-					: "Could not update the logo.",
-			);
+			while (pendingAppearance.current) {
+				const target = pendingAppearance.current;
+				pendingAppearance.current = null;
+
+				if (sameIdentity(target, persistedIdentity.current)) continue;
+
+				try {
+					const updated = await updateProject.mutateAsync({
+						projectId: project.id,
+						logo: target.image,
+						avatarKind: target.kind,
+						avatarIcon: target.icon,
+						avatarEmoji: target.emoji,
+						avatarColor: target.color,
+					});
+
+					persistedIdentity.current = target;
+					onSaved?.(updated);
+				} catch (appearanceError) {
+					pendingAppearance.current = null;
+					setIdentity(persistedIdentity.current);
+					setError(
+						appearanceError instanceof Error
+							? appearanceError.message
+							: "Could not update the appearance.",
+					);
+					return;
+				}
+			}
+		} finally {
+			savingAppearance.current = false;
 		}
 	}
 
@@ -185,15 +262,16 @@ export function ProjectGeneralForm({
 			}}
 			className="flex flex-col gap-5"
 		>
-			<ProjectLogoUploader
+			<IdentityEditor
 				organizationId={organizationId}
 				organizationSlug={orgSlug}
+				purpose="project-logo"
 				name={form.state.values.name}
-				value={logo}
-				onChange={handleLogoChange}
+				value={identity}
+				onChange={setIdentity}
+				onCommit={saveAppearanceImmediately ? persistIdentity : undefined}
 				disabled={isSubmitting}
-				immediate={saveLogoImmediately}
-				confirmRemove={confirmLogoRemoval}
+				confirmImageRemoval={confirmImageRemoval}
 			/>
 
 			<form.Field

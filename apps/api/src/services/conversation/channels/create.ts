@@ -17,6 +17,12 @@ import { and, eq } from "drizzle-orm";
 
 import { conversation, conversationParticipant } from "../../../db/schema";
 import { withTenant } from "../../../db/tenant";
+import {
+	normalizeAvatarColor,
+	normalizeAvatarEmoji,
+	normalizeAvatarIcon,
+	normalizeAvatarKind,
+} from "../../../lib/identity";
 import { consumeRateLimit } from "../../../lib/rate-limit";
 import type { TenantContext } from "../../../middleware/tenant";
 import { loadPeople } from "../access";
@@ -32,6 +38,7 @@ import {
 	assertWorkspaceMembers,
 	isUniqueViolation,
 	normalizeChannelDescription,
+	normalizeChannelImage,
 	normalizeChannelTitle,
 	normalizeMemberIds,
 	normalizeVisibility,
@@ -61,6 +68,14 @@ export async function createChannel(
 	const description = normalizeChannelDescription(input.description);
 	const visibility = normalizeVisibility(input.visibility);
 	const memberIds = normalizeMemberIds(input.memberIds, tenant.userId);
+	const image = normalizeChannelImage(input.image, tenant.organizationId);
+	const avatarKind =
+		input.avatarKind === undefined
+			? "image"
+			: normalizeAvatarKind(input.avatarKind);
+	const avatarIcon = normalizeAvatarIcon(input.avatarIcon);
+	const avatarEmoji = normalizeAvatarEmoji(input.avatarEmoji);
+	const avatarColor = normalizeAvatarColor(input.avatarColor);
 
 	await assertWorkspaceMembers(tenant.organizationId, memberIds);
 
@@ -91,6 +106,11 @@ export async function createChannel(
 					title,
 					description,
 					visibility,
+					image,
+					avatarKind,
+					avatarIcon,
+					avatarEmoji,
+					avatarColor,
 					createdBy: tenant.userId,
 					memberCount: 0,
 				});

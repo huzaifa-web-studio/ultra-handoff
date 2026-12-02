@@ -70,6 +70,9 @@ describe("fileKeyAccess", () => {
 		expect(fileKeyAccess("organizations/org-1/projects/p.png")).toEqual({
 			visibility: "public",
 		});
+		expect(fileKeyAccess("organizations/org-1/channels/c.png")).toEqual({
+			visibility: "public",
+		});
 	});
 
 	test("comment and milestone attachments belong to the organization", () => {
@@ -167,6 +170,9 @@ describe("organization scoped policies", () => {
 
 		expect(UPLOAD_POLICIES["project-logo"].prefix(scope)).toBe(
 			"organizations/org-1/projects",
+		);
+		expect(UPLOAD_POLICIES["channel-avatar"].prefix(scope)).toBe(
+			"organizations/org-1/channels",
 		);
 		expect(UPLOAD_POLICIES["milestone-image"].prefix(scope)).toBe(
 			"organizations/org-1/milestones",

@@ -46,7 +46,7 @@ import {
 import { useMemo } from "react";
 import type { Selection, SortDescriptor } from "react-aria-components";
 import { SortIndicator } from "#/components/data-table/sort-indicator";
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import { formatDate, formatDateTime } from "#/lib/date";
 import { BULK_SELECTION_MAX } from "#/lib/limits";
 import type { ProjectRow } from "./api";
@@ -196,11 +196,15 @@ export function ProjectsTable({
 				header: "Project",
 				cell: ({ row }) => (
 					<div className="flex min-w-0 items-center gap-2.5">
-						<UserAvatar
+						<EntityAvatar
 							size="sm"
 							shape="square"
 							name={row.original.name}
-							src={row.original.logo}
+							kind={row.original.avatarKind}
+							image={row.original.logo}
+							icon={row.original.avatarIcon}
+							emoji={row.original.avatarEmoji}
+							color={row.original.avatarColor}
 						/>
 						<div className="flex min-w-0 flex-col">
 							<span className="flex max-w-56 items-center gap-1.5">

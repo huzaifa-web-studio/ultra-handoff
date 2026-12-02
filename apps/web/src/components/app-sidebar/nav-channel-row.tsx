@@ -14,8 +14,9 @@
 import { SidebarMenuButton, SidebarMenuItem } from "@org/ui/components/sidebar";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArchiveIcon, BellOffIcon, HashIcon, LockIcon } from "lucide-react";
+import { ArchiveIcon, BellOffIcon, LockIcon } from "lucide-react";
 import type * as React from "react";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type { ChannelSummary } from "#/features/messages/api";
 import { formatCommentTime } from "#/lib/date";
 import {
@@ -86,15 +87,19 @@ export function NavChannelRow({
 					unread && "text-sidebar-foreground",
 				)}
 			>
-				<span
-					className={cn(
-						"relative mt-0.5 flex size-7 shrink-0 items-center justify-center border border-sidebar-border text-sidebar-foreground/70",
-						// The icon rail aligns channels with the 24px avatars next
-						// to them, so the framed tile drops to the same footprint.
-						"group-data-[collapsible=icon]:size-6 group-data-[collapsible=icon]:self-center group-data-[collapsible=icon]:border-0",
-					)}
-				>
-					<HashIcon aria-hidden className="size-3.5" />
+				<span className="relative mt-0.5 flex shrink-0">
+					<EntityAvatar
+						size="sm"
+						shape="square"
+						tone="sidebar"
+						fallback="hash"
+						name={name}
+						kind={channel.avatarKind}
+						image={channel.image}
+						icon={channel.avatarIcon}
+						emoji={channel.avatarEmoji}
+						color={channel.avatarColor}
+					/>
 					{unread && (
 						<span
 							aria-hidden

@@ -64,7 +64,17 @@ describe("applyMentionMedia", () => {
 			body({ type: "mention", key: "project:project-1", value: "Website" }),
 			index({
 				projects: new Map([
-					["project-1", { slug: "website", logo: "/files/p.png" }],
+					[
+						"project-1",
+						{
+							slug: "website",
+							logo: "/files/p.png",
+							avatarKind: "image",
+							avatarIcon: null,
+							avatarEmoji: null,
+							avatarColor: null,
+						},
+					],
 				]),
 			}),
 		);
@@ -87,7 +97,19 @@ describe("applyMentionMedia", () => {
 				slug: "wrong",
 			}),
 			index({
-				projects: new Map([["project-1", { slug: "website", logo: null }]]),
+				projects: new Map([
+					[
+						"project-1",
+						{
+							slug: "website",
+							logo: null,
+							avatarKind: "image",
+							avatarIcon: null,
+							avatarEmoji: null,
+							avatarColor: null,
+						},
+					],
+				]),
 			}),
 		);
 
@@ -108,7 +130,11 @@ describe("applyMentionMedia", () => {
 						{
 							projectId: "project-1",
 							projectSlug: "website",
-							projectLogo: "/files/p.png",
+							logo: "/files/p.png",
+							avatarKind: "image",
+							avatarIcon: null,
+							avatarEmoji: null,
+							avatarColor: null,
 						},
 					],
 				]),
@@ -258,7 +284,17 @@ describe("applyMentionMedia", () => {
 			index({
 				users: new Map([["user-1", { image: "/files/a.png" }]]),
 				projects: new Map([
-					["project-1", { slug: "website", logo: "/files/p.png" }],
+					[
+						"project-1",
+						{
+							slug: "website",
+							logo: "/files/p.png",
+							avatarKind: "image",
+							avatarIcon: null,
+							avatarEmoji: null,
+							avatarColor: null,
+						},
+					],
 				]),
 			}),
 		);

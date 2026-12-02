@@ -14,7 +14,7 @@
 import { Link } from "@tanstack/react-router";
 import { PinIcon, UsersIcon } from "lucide-react";
 
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import { useNotificationSummary } from "#/features/notifications/hooks";
 import { projectRoleLabel } from "#/features/projects/permissions";
 import { formatDateTime, formatRelativeTime } from "#/lib/date";
@@ -135,11 +135,15 @@ function ProjectMiniCard({
 			className="group flex h-full min-w-0 flex-col gap-3 border border-app-border bg-app-panel-subtle/40 p-3 transition-colors hover:bg-app-panel-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-focus"
 		>
 			<div className="flex min-w-0 items-center gap-2.5">
-				<UserAvatar
+				<EntityAvatar
 					size="sm"
 					shape="square"
 					name={project.name}
-					src={project.logo}
+					kind={project.avatarKind}
+					image={project.logo}
+					icon={project.avatarIcon}
+					emoji={project.avatarEmoji}
+					color={project.avatarColor}
 				/>
 				<div className="flex min-w-0 flex-1 flex-col">
 					<span className="flex min-w-0 items-center gap-1.5">

@@ -32,6 +32,10 @@ export type MentionProject = {
 	slug: string;
 	/** Project logo, shown in the picker and on the chip. */
 	logo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 };
 
 export type MentionMilestone = {
@@ -42,6 +46,10 @@ export type MentionMilestone = {
 	projectSlug: string;
 	/** Parent project logo, shown in the picker and on the chip. */
 	projectLogo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 };
 
 export type MentionCandidates = {

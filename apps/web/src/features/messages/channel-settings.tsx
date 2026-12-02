@@ -34,6 +34,12 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { IdentityEditor } from "#/components/identity/identity-editor";
+import {
+	type EntityIdentity,
+	toEntityIdentity,
+} from "#/components/identity/types";
+import { initialsFor } from "#/lib/initials";
 import type { ChannelSummary } from "./api";
 import {
 	useAddChannelMembers,
@@ -47,12 +53,6 @@ import {
 } from "./hooks";
 
 /** Initials for an avatar fallback. */
-function initials(name: string): string {
-	const parts = name.trim().split(/\s+/).slice(0, 2);
-
-	return parts.map((part) => part.charAt(0).toUpperCase()).join("") || "?";
-}
-
 function message(error: unknown, fallback: string): string {
 	return error instanceof Error && error.message.length > 0
 		? error.message
@@ -63,12 +63,14 @@ type PendingAction = "leave" | "archive" | null;
 
 export function ChannelSettingsDialog({
 	orgSlug,
+	organizationId,
 	conversation,
 	viewerId,
 	isOpen,
 	onOpenChange,
 }: {
 	orgSlug: string;
+	organizationId: string;
 	conversation: ChannelSummary;
 	viewerId: string;
 	isOpen: boolean;
@@ -81,6 +83,15 @@ export function ChannelSettingsDialog({
 	);
 	const [visibility, setVisibility] = useState<"public" | "private">(
 		conversation.visibility,
+	);
+	const [identity, setIdentity] = useState<EntityIdentity>(() =>
+		toEntityIdentity({
+			kind: conversation.avatarKind,
+			image: conversation.image,
+			icon: conversation.avatarIcon,
+			emoji: conversation.avatarEmoji,
+			color: conversation.avatarColor,
+		}),
 	);
 	const [newMembers, setNewMembers] = useState<string[]>([]);
 	const [pending, setPending] = useState<PendingAction>(null);
@@ -101,10 +112,28 @@ export function ChannelSettingsDialog({
 		setTitle(conversation.title ?? "");
 		setDescription(conversation.description ?? "");
 		setVisibility(conversation.visibility);
+		setIdentity(
+			toEntityIdentity({
+				kind: conversation.avatarKind,
+				image: conversation.image,
+				icon: conversation.avatarIcon,
+				emoji: conversation.avatarEmoji,
+				color: conversation.avatarColor,
+			}),
+		);
 		setNewMembers([]);
 		setPending(null);
 		setError(null);
-	}, [conversation.title, conversation.description, conversation.visibility]);
+	}, [
+		conversation.title,
+		conversation.description,
+		conversation.visibility,
+		conversation.avatarKind,
+		conversation.image,
+		conversation.avatarIcon,
+		conversation.avatarEmoji,
+		conversation.avatarColor,
+	]);
 
 	const archived = conversation.archivedAt !== null;
 	const memberIds = new Set(
@@ -135,6 +164,11 @@ export function ChannelSettingsDialog({
 					title: title.trim(),
 					description: description.trim() || null,
 					visibility,
+					image: identity.image,
+					avatarKind: identity.kind,
+					avatarIcon: identity.icon,
+					avatarEmoji: identity.emoji,
+					avatarColor: identity.color,
 				}),
 			"Could not save the channel.",
 		);
@@ -225,6 +259,17 @@ export function ChannelSettingsDialog({
 				{conversation.canManage && !archived && (
 					<section className="flex flex-col gap-3">
 						<h3 className="text-sm font-semibold text-app-text">Settings</h3>
+
+						<IdentityEditor
+							organizationId={organizationId}
+							organizationSlug={orgSlug}
+							purpose="channel-avatar"
+							name={title || conversation.title || "Untitled channel"}
+							value={identity}
+							onChange={setIdentity}
+							disabled={update.isPending}
+							confirmImageRemoval={false}
+						/>
 
 						<label
 							htmlFor="channel-settings-name"
@@ -323,7 +368,9 @@ export function ChannelSettingsDialog({
 									{participant.image && (
 										<AvatarImage src={participant.image} alt="" />
 									)}
-									<AvatarFallback>{initials(participant.name)}</AvatarFallback>
+									<AvatarFallback>
+										{initialsFor(participant.name)}
+									</AvatarFallback>
 								</Avatar>
 								<span className="min-w-0 flex-1">
 									<span className="block truncate text-sm text-app-text">

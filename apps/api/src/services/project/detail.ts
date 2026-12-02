@@ -15,6 +15,7 @@ import { adminDb } from "../../db";
 import { user } from "../../db/auth-schema";
 import { project, projectMember } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
+import { readAvatarKind } from "../../lib/identity";
 import { escapeLike } from "../../lib/query";
 import type { TenantContext } from "../../middleware/tenant";
 import { listOrganizationOwners } from "../organization.service";
@@ -210,6 +211,10 @@ export async function getProjectAccessSummary(
 		name: row.name,
 		logo: row.logo,
 		description: row.description,
+		avatarKind: readAvatarKind(row.avatarKind),
+		avatarIcon: row.avatarIcon,
+		avatarEmoji: row.avatarEmoji,
+		avatarColor: row.avatarColor,
 		status: row.archivedAt ? "archived" : "active",
 		memberCount: Number(row.memberCount ?? 0),
 		createdAt: row.createdAt.toISOString(),

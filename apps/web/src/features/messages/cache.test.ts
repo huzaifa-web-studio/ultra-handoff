@@ -71,6 +71,11 @@ function makeConversation(
 		title: null,
 		visibility: "private",
 		description: null,
+		image: null,
+		avatarKind: "image",
+		avatarIcon: null,
+		avatarEmoji: null,
+		avatarColor: null,
 		archivedAt: null,
 		memberCount: 2,
 		counterpart: {

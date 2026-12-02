@@ -11,7 +11,7 @@
  * Used by: project-general-page.tsx.
  */
 
-import { UserAvatar } from "#/components/user-avatar";
+import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type { ProjectDetailResponse, ProjectRow } from "../api";
 import { ProjectGeneralForm } from "../project-general-form";
 
@@ -36,7 +36,7 @@ export function ProjectGeneralCard({
 			<header className="border-b border-app-border p-4">
 				<h2 className="text-sm font-semibold text-app-text">General</h2>
 				<p className="mt-1 text-sm text-app-text-muted">
-					Update the project name, address, description and logo.
+					Update the project name, address, description and avatar.
 				</p>
 			</header>
 
@@ -55,7 +55,7 @@ export function ProjectGeneralCard({
 						mode="edit"
 						project={project}
 						onSaved={onSaved}
-						saveLogoImmediately
+						saveAppearanceImmediately
 					/>
 				) : (
 					<ProjectGeneralSummary project={project} canEdit={canEdit} />
@@ -76,11 +76,15 @@ function ProjectGeneralSummary({
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex items-center gap-3">
-				<UserAvatar
+				<EntityAvatar
 					size="lg"
 					shape="square"
 					name={project.name}
-					src={project.logo}
+					kind={project.avatarKind}
+					image={project.logo}
+					icon={project.avatarIcon}
+					emoji={project.avatarEmoji}
+					color={project.avatarColor}
 				/>
 				<div className="flex min-w-0 flex-col">
 					<span className="truncate font-medium text-app-text">

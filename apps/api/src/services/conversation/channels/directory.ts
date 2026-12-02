@@ -28,6 +28,7 @@ import {
 
 import { conversation, conversationParticipant } from "../../../db/schema";
 import { withTenant } from "../../../db/tenant";
+import { readAvatarKind } from "../../../lib/identity";
 import { escapeLike } from "../../../lib/query";
 import type { TenantContext } from "../../../middleware/tenant";
 import { loadPeople } from "../access";
@@ -335,6 +336,11 @@ export async function browseChannels(
 					// `lower()` on a locale specific letter.
 					sortTitle: sql<string>`lower(${conversation.title})`,
 					description: conversation.description,
+					image: conversation.image,
+					avatarKind: conversation.avatarKind,
+					avatarIcon: conversation.avatarIcon,
+					avatarEmoji: conversation.avatarEmoji,
+					avatarColor: conversation.avatarColor,
 					memberCount: conversation.memberCount,
 					lastMessageAt: conversation.lastMessageAt,
 					lastMessagePreview: conversation.lastMessagePreview,
@@ -389,6 +395,11 @@ export async function browseChannels(
 					id: row.id,
 					title: row.title ?? "Untitled channel",
 					description: row.description,
+					image: row.image,
+					avatarKind: readAvatarKind(row.avatarKind),
+					avatarIcon: row.avatarIcon,
+					avatarEmoji: row.avatarEmoji,
+					avatarColor: row.avatarColor,
 					memberCount: row.memberCount,
 					joined: joined.has(row.id),
 					lastMessageAt: row.lastMessageAt

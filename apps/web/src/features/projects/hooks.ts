@@ -245,6 +245,10 @@ export function useCreateProject(orgSlug: string) {
 			slug: string;
 			description?: string;
 			logo?: string;
+			avatarKind?: "image" | "icon" | "emoji";
+			avatarIcon?: string | null;
+			avatarEmoji?: string | null;
+			avatarColor?: string | null;
 		}) => createProject(orgSlug, input),
 		onSuccess: invalidate,
 	});
@@ -263,6 +267,10 @@ export function useUpdateProject(orgSlug: string) {
 			slug?: string;
 			description?: string | null;
 			logo?: string | null;
+			avatarKind?: "image" | "icon" | "emoji";
+			avatarIcon?: string | null;
+			avatarEmoji?: string | null;
+			avatarColor?: string | null;
 		}) => updateProject(orgSlug, projectId, input),
 		onSuccess: invalidate,
 	});

@@ -81,6 +81,16 @@ export function MentionElement(props: PlateElementProps) {
 	const slug = isSafeSlug(mention.slug) ? mention.slug : null;
 	const projectId = isSafeId(mention.projectId) ? mention.projectId : null;
 	const image = typeof mention.image === "string" ? mention.image : undefined;
+	const avatarIcon =
+		typeof mention.avatarIcon === "string" ? mention.avatarIcon : undefined;
+	const avatarEmoji =
+		typeof mention.avatarEmoji === "string" ? mention.avatarEmoji : undefined;
+	const avatarColor =
+		typeof mention.avatarColor === "string" ? mention.avatarColor : undefined;
+	const avatarKind =
+		mention.avatarKind === "icon" || mention.avatarKind === "emoji"
+			? mention.avatarKind
+			: "image";
 	// A project mention always carries its project id in the key, even when the
 	// stored node predates the projectId field. A milestone needs the stored id
 	// because its key is the milestone id.
@@ -106,7 +116,15 @@ export function MentionElement(props: PlateElementProps) {
 				props.className,
 			)}
 		>
-			<MentionAvatar type={target.type} name={value} image={image} />
+			<MentionAvatar
+				type={target.type}
+				name={value}
+				image={image}
+				avatarKind={avatarKind}
+				avatarIcon={avatarIcon}
+				avatarEmoji={avatarEmoji}
+				avatarColor={avatarColor}
+			/>
 			<span
 				className="min-w-0 truncate"
 				title={`${mentionPrefix(target.type)}${value}`}

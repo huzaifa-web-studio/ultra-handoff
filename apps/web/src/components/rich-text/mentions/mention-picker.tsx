@@ -49,6 +49,11 @@ export type MentionPickerItem = {
 	projectId?: string;
 	/** Avatar or logo shown before the label. */
 	image?: string | null;
+	/** Project identity stored with the chip and drawn in the picker. */
+	avatarKind?: string;
+	avatarIcon?: string | null;
+	avatarEmoji?: string | null;
+	avatarColor?: string | null;
 	type: MentionType;
 	/** Second line in the row, used for a milestone's project name. */
 	secondary?: string;
@@ -146,6 +151,10 @@ export function MentionPicker({
 										type={item.type}
 										name={item.value}
 										image={item.image}
+										avatarKind={item.avatarKind}
+										avatarIcon={item.avatarIcon}
+										avatarEmoji={item.avatarEmoji}
+										avatarColor={item.avatarColor}
 									/>
 									<span className="flex min-w-0 flex-col">
 										<span className="truncate">{item.value}</span>

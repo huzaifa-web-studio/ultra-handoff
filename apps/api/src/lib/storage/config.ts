@@ -19,6 +19,9 @@ export const MAX_ORGANIZATION_LOGO_BYTES = 5 * 1024 * 1024;
 /** Project logos use the same image rules and ceiling as organization logos. */
 export const MAX_PROJECT_LOGO_BYTES = 5 * 1024 * 1024;
 
+/** Channel avatars use the same image rules and ceiling. */
+export const MAX_CHANNEL_AVATAR_BYTES = 5 * 1024 * 1024;
+
 /** Images embedded in a milestone description use the same image rules. */
 export const MAX_MILESTONE_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -44,6 +47,7 @@ export const UPLOAD_PURPOSES = [
 	"avatar",
 	"organization-logo",
 	"project-logo",
+	"channel-avatar",
 	"milestone-image",
 	"milestone-file",
 	"comment-image",
@@ -155,6 +159,16 @@ export const UPLOAD_POLICIES: Record<UploadPurpose, UploadPolicy> = {
 		prefix: (scope) => `${organizationScopePrefix(scope)}/projects`,
 		label: "PNG or JPG up to 5 MB",
 	},
+	"channel-avatar": {
+		maxBytes: MAX_CHANNEL_AVATAR_BYTES,
+		allowedMime: ["image/png", "image/jpeg"],
+		kind: "image",
+		scopedTo: "organization",
+		// Its own folder, so a channel image is never mistaken for a project
+		// logo during a future cleanup pass.
+		prefix: (scope) => `${organizationScopePrefix(scope)}/channels`,
+		label: "PNG or JPG up to 5 MB, square recommended",
+	},
 	"milestone-image": {
 		maxBytes: MAX_MILESTONE_IMAGE_BYTES,
 		allowedMime: ["image/png", "image/jpeg"],
@@ -248,6 +262,7 @@ const PRIVATE_ORGANIZATION_FOLDERS = new Set(["comments", "milestones"]);
  *   avatars/<userId>/<file>                 public
  *   organizations/<orgId>/<file>            public, this is the org logo
  *   organizations/<orgId>/projects/...      public, project logos
+ *   organizations/<orgId>/channels/...      public, channel avatars
  *   organizations/<orgId>/comments/...      organization members only
  *   organizations/<orgId>/milestones/...    organization members only
  *
@@ -286,11 +301,15 @@ export function fileKeyAccess(key: string): FileKeyAccess | null {
 		return { visibility: "organization", organizationId };
 	}
 
-	// Project logos and cached link preview assets stay public. A link preview
-	// is a copy of an image the server fetched from a public page, so it is no
-	// more sensitive than the page itself, and it is rendered as a bookmark
-	// card outside an attachment context.
-	if (folder === "projects" || folder === "link-previews") {
+	// Project logos, channel avatars and cached link preview assets stay public.
+	// A link preview is a copy of an image the server fetched from a public
+	// page, so it is no more sensitive than the page itself, and it is rendered
+	// as a bookmark card outside an attachment context.
+	if (
+		folder === "projects" ||
+		folder === "channels" ||
+		folder === "link-previews"
+	) {
 		return { visibility: "public" };
 	}
 

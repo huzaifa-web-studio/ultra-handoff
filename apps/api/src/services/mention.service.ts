@@ -48,6 +48,10 @@ export type MentionProject = {
 	slug: string;
 	/** Project logo, shown on the chip and in the picker. */
 	logo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 };
 
 /** One milestone the writer may mention, with the project it belongs to. */
@@ -59,6 +63,10 @@ export type MentionMilestone = {
 	projectSlug: string;
 	/** The parent project logo, shown on the chip and in the picker. */
 	projectLogo: string | null;
+	avatarKind: string;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 };
 
 /** The grouped result the picker renders. */
@@ -156,6 +164,10 @@ export async function searchVisibleMentionTargetsInTx(
 			name: project.name,
 			slug: project.slug,
 			logo: project.logo,
+			avatarKind: project.avatarKind,
+			avatarIcon: project.avatarIcon,
+			avatarEmoji: project.avatarEmoji,
+			avatarColor: project.avatarColor,
 		})
 		.from(project)
 		.where(
@@ -178,6 +190,10 @@ export async function searchVisibleMentionTargetsInTx(
 			projectName: project.name,
 			projectSlug: project.slug,
 			projectLogo: project.logo,
+			avatarKind: project.avatarKind,
+			avatarIcon: project.avatarIcon,
+			avatarEmoji: project.avatarEmoji,
+			avatarColor: project.avatarColor,
 		})
 		.from(milestone)
 		.innerJoin(project, eq(milestone.projectId, project.id))

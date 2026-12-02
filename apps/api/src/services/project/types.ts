@@ -8,6 +8,7 @@
  */
 
 import type { ProjectRole } from "../../auth/project-permissions";
+import type { AvatarKind } from "../../lib/identity";
 
 /** Lifecycle state derived from `archived_at`. */
 export type ProjectStatus = "active" | "archived";
@@ -22,6 +23,14 @@ export type ProjectRow = {
 	slug: string;
 	logo: string | null;
 	description: string | null;
+	/** Which identity the project presents. */
+	avatarKind: AvatarKind;
+	/** A curated icon key, used when the kind is `icon`. */
+	avatarIcon: string | null;
+	/** One emoji, used when the kind is `emoji`. */
+	avatarEmoji: string | null;
+	/** Background colour for an icon or emoji tile, as `#rrggbb`. */
+	avatarColor: string | null;
 	status: ProjectStatus;
 	myRole: ProjectRole;
 	memberCount: number;
@@ -74,6 +83,10 @@ export type ProjectPreview = {
 	name: string;
 	logo: string | null;
 	description: string | null;
+	avatarKind: AvatarKind;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 	status: ProjectStatus;
 	memberCount: number;
 	createdAt: string;
@@ -129,6 +142,10 @@ export type ProjectSummary = {
 	name: string;
 	slug: string;
 	logo: string | null;
+	avatarKind: AvatarKind;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 	status: ProjectStatus;
 	pinned: boolean;
 };
@@ -154,6 +171,10 @@ export type CreateProjectInput = {
 	slug: string;
 	description?: string | null;
 	logo?: string | null;
+	avatarKind?: AvatarKind;
+	avatarIcon?: string | null;
+	avatarEmoji?: string | null;
+	avatarColor?: string | null;
 };
 
 export type UpdateProjectInput = {
@@ -163,6 +184,14 @@ export type UpdateProjectInput = {
 	description?: string;
 	/** An empty string clears the logo, undefined leaves it untouched. */
 	logo?: string;
+	/** Omitted leaves the kind untouched. */
+	avatarKind?: AvatarKind;
+	/** Null or an empty string clears it. */
+	avatarIcon?: string | null;
+	/** Null or an empty string clears it. */
+	avatarEmoji?: string | null;
+	/** Null or an empty string clears it. */
+	avatarColor?: string | null;
 };
 
 /**
@@ -179,6 +208,10 @@ export type ProjectAccess = {
 		slug: string;
 		logo: string | null;
 		description: string | null;
+		avatarKind: string;
+		avatarIcon: string | null;
+		avatarEmoji: string | null;
+		avatarColor: string | null;
 		archivedAt: Date | null;
 		archiveVisibleToClient: boolean;
 		createdAt: Date;

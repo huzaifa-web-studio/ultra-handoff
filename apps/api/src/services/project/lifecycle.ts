@@ -21,6 +21,12 @@ import {
 } from "../../auth/project-permissions";
 import { project, projectMember } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
+import {
+	normalizeAvatarColor,
+	normalizeAvatarEmoji,
+	normalizeAvatarIcon,
+	normalizeAvatarKind,
+} from "../../lib/identity";
 import type { TenantContext } from "../../middleware/tenant";
 import { setProjectRoomArchived } from "../conversation/project";
 import {
@@ -63,6 +69,13 @@ export async function createProject(
 	const slug = validateProjectSlug(input.slug);
 	const description = validateProjectDescription(input.description);
 	const logo = normalizeLogo(input.logo, tenant.organizationId);
+	const avatarKind =
+		input.avatarKind === undefined
+			? "image"
+			: normalizeAvatarKind(input.avatarKind);
+	const avatarIcon = normalizeAvatarIcon(input.avatarIcon);
+	const avatarEmoji = normalizeAvatarEmoji(input.avatarEmoji);
+	const avatarColor = normalizeAvatarColor(input.avatarColor);
 
 	// Owners are read before the transaction: they are Better Auth rows and
 	// belong on the privileged client, not inside a tenant query.
@@ -88,6 +101,10 @@ export async function createProject(
 					slug,
 					description,
 					logo,
+					avatarKind,
+					avatarIcon,
+					avatarEmoji,
+					avatarColor,
 					createdBy: tenant.userId,
 				});
 
@@ -154,6 +171,10 @@ export async function updateProject(
 				slug?: string;
 				description?: string | null;
 				logo?: string | null;
+				avatarKind?: string;
+				avatarIcon?: string | null;
+				avatarEmoji?: string | null;
+				avatarColor?: string | null;
 			} = {};
 
 			if (input.name !== undefined) {
@@ -170,6 +191,22 @@ export async function updateProject(
 
 			if (input.logo !== undefined) {
 				patch.logo = normalizeLogo(input.logo, tenant.organizationId);
+			}
+
+			if (input.avatarKind !== undefined) {
+				patch.avatarKind = normalizeAvatarKind(input.avatarKind);
+			}
+
+			if (input.avatarIcon !== undefined) {
+				patch.avatarIcon = normalizeAvatarIcon(input.avatarIcon);
+			}
+
+			if (input.avatarEmoji !== undefined) {
+				patch.avatarEmoji = normalizeAvatarEmoji(input.avatarEmoji);
+			}
+
+			if (input.avatarColor !== undefined) {
+				patch.avatarColor = normalizeAvatarColor(input.avatarColor);
 			}
 
 			if (Object.keys(patch).length === 0) {

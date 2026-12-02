@@ -159,6 +159,7 @@ export const uploadRoutes = new Elysia()
 			// milestone still requires permission on that route.
 			if (
 				latest.purpose === "project-logo" ||
+				latest.purpose === "channel-avatar" ||
 				latest.purpose === "milestone-image" ||
 				latest.purpose === "milestone-file" ||
 				latest.purpose === "comment-image" ||

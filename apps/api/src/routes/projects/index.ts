@@ -99,6 +99,18 @@ export const projectRoutes = new Elysia({ name: "projects" })
 				slug: t.String({ minLength: 1, maxLength: 100 }),
 				description: t.Optional(t.String({ maxLength: 300 })),
 				logo: t.Optional(t.String({ maxLength: 500 })),
+				avatarKind: t.Optional(
+					t.UnionEnum(["image", "icon", "emoji"], { default: undefined }),
+				),
+				avatarIcon: t.Optional(
+					t.Union([t.String({ maxLength: 64 }), t.Null()]),
+				),
+				avatarEmoji: t.Optional(
+					t.Union([t.String({ maxLength: 64 }), t.Null()]),
+				),
+				avatarColor: t.Optional(
+					t.Union([t.String({ maxLength: 7 }), t.Null()]),
+				),
 			}),
 		},
 	)
@@ -179,6 +191,18 @@ export const projectRoutes = new Elysia({ name: "projects" })
 				description: t.Optional(t.String({ maxLength: 300 })),
 				// An empty string clears the logo, undefined leaves it untouched.
 				logo: t.Optional(t.String({ maxLength: 500 })),
+				avatarKind: t.Optional(
+					t.UnionEnum(["image", "icon", "emoji"], { default: undefined }),
+				),
+				avatarIcon: t.Optional(
+					t.Union([t.String({ maxLength: 64 }), t.Null()]),
+				),
+				avatarEmoji: t.Optional(
+					t.Union([t.String({ maxLength: 64 }), t.Null()]),
+				),
+				avatarColor: t.Optional(
+					t.Union([t.String({ maxLength: 7 }), t.Null()]),
+				),
 			}),
 		},
 	)

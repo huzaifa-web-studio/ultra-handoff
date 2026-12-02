@@ -47,6 +47,7 @@ const ids = {
 	detach: `qa-channel-detach-${suffix}`,
 	empty: `qa-channel-empty-${suffix}`,
 	notify: `qa-channel-notify-${suffix}`,
+	appearance: `qa-channel-appearance-${suffix}`,
 };
 
 const users = [
@@ -162,6 +163,12 @@ suite("channel maintenance", () => {
 			visibility: "public",
 			participants: [{ userId: ids.owner, role: "owner" }],
 		});
+		await seedConversation({
+			id: ids.appearance,
+			title: "appearance-room",
+			visibility: "public",
+			participants: [{ userId: ids.owner, role: "owner" }],
+		});
 
 		await adminDb.insert(notification).values({
 			id: randomUUID(),
@@ -192,6 +199,29 @@ suite("channel maintenance", () => {
 		});
 
 		expect(result.conversation.title).toBe("shared-name");
+	});
+
+	it("stores an icon identity and keeps it when the kind changes", async () => {
+		const first = await updateChannel(tenant(ids.owner), ids.appearance, {
+			avatarKind: "icon",
+			avatarIcon: "rocket",
+			avatarColor: "#D8B65C",
+		});
+
+		expect(first.conversation.avatarKind).toBe("icon");
+		expect(first.conversation.avatarIcon).toBe("rocket");
+		expect(first.conversation.avatarColor).toBe("#d8b65c");
+		expect(first.changed).toContain("appearance");
+
+		const second = await updateChannel(tenant(ids.owner), ids.appearance, {
+			avatarKind: "emoji",
+			avatarEmoji: "🚀",
+		});
+
+		expect(second.conversation.avatarKind).toBe("emoji");
+		expect(second.conversation.avatarEmoji).toBe("🚀");
+		// Keeping the icon is what makes switching back instant.
+		expect(second.conversation.avatarIcon).toBe("rocket");
 	});
 
 	it("refuses to move a channel into a visibility where the name is taken", async () => {

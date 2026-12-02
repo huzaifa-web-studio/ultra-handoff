@@ -200,13 +200,30 @@ export async function setProjectPinned(
 /** Create a project. Organization owners and admins only. */
 export async function createProject(
 	orgSlug: string,
-	input: { name: string; slug: string; description?: string; logo?: string },
+	input: {
+		name: string;
+		slug: string;
+		description?: string;
+		logo?: string;
+		avatarKind?: "image" | "icon" | "emoji";
+		avatarIcon?: string | null;
+		avatarEmoji?: string | null;
+		avatarColor?: string | null;
+	},
 ): Promise<ProjectDetailResponse> {
 	const response = await api.orgs({ orgSlug }).projects.post({
 		name: input.name,
 		slug: input.slug,
 		...(input.description ? { description: input.description } : {}),
 		...(input.logo ? { logo: input.logo } : {}),
+		...(input.avatarKind ? { avatarKind: input.avatarKind } : {}),
+		...(input.avatarIcon !== undefined ? { avatarIcon: input.avatarIcon } : {}),
+		...(input.avatarEmoji !== undefined
+			? { avatarEmoji: input.avatarEmoji }
+			: {}),
+		...(input.avatarColor !== undefined
+			? { avatarColor: input.avatarColor }
+			: {}),
 	});
 
 	if (response.error) {
@@ -232,6 +249,10 @@ export async function updateProject(
 		slug?: string;
 		description?: string | null;
 		logo?: string | null;
+		avatarKind?: "image" | "icon" | "emoji";
+		avatarIcon?: string | null;
+		avatarEmoji?: string | null;
+		avatarColor?: string | null;
 	},
 ): Promise<ProjectDetailResponse> {
 	const body: {
@@ -239,6 +260,10 @@ export async function updateProject(
 		slug?: string;
 		description?: string;
 		logo?: string;
+		avatarKind?: "image" | "icon" | "emoji";
+		avatarIcon?: string | null;
+		avatarEmoji?: string | null;
+		avatarColor?: string | null;
 	} = {};
 
 	if (input.name !== undefined) body.name = input.name;
@@ -247,6 +272,10 @@ export async function updateProject(
 		body.description = input.description ?? "";
 	}
 	if (input.logo !== undefined) body.logo = input.logo ?? "";
+	if (input.avatarKind !== undefined) body.avatarKind = input.avatarKind;
+	if (input.avatarIcon !== undefined) body.avatarIcon = input.avatarIcon;
+	if (input.avatarEmoji !== undefined) body.avatarEmoji = input.avatarEmoji;
+	if (input.avatarColor !== undefined) body.avatarColor = input.avatarColor;
 
 	const response = await api
 		.orgs({ orgSlug })

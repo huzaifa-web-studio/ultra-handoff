@@ -9,6 +9,7 @@
  */
 
 import type { conversation } from "../../db/schema";
+import type { AvatarKind } from "../../lib/identity";
 import type { ReactionSummary, ReactionUser } from "../../lib/reaction-summary";
 
 /** The scopes a conversation can carry. */
@@ -47,6 +48,16 @@ export type ConversationSummary = {
 	visibility: ChannelVisibility;
 	/** Channel topic, shown in the header and the directory. */
 	description: string | null;
+	/** Uploaded channel image, used when the kind is `image`. */
+	image: string | null;
+	/** Which identity the channel presents. */
+	avatarKind: AvatarKind;
+	/** A curated icon key. */
+	avatarIcon: string | null;
+	/** One emoji. */
+	avatarEmoji: string | null;
+	/** Background colour for an icon or emoji tile, as `#rrggbb`. */
+	avatarColor: string | null;
 	/** Set once a channel is archived. The UI turns the composer off. */
 	archivedAt: string | null;
 	/** Active participants, denormalised. Used by the channel directory. */
@@ -247,6 +258,11 @@ export type CreateChannelInput = {
 	visibility: ChannelVisibility;
 	/** Everyone besides the creator. The creator becomes an owner. */
 	memberIds?: string[];
+	image?: string | null;
+	avatarKind?: AvatarKind;
+	avatarIcon?: string | null;
+	avatarEmoji?: string | null;
+	avatarColor?: string | null;
 };
 
 /** Settings an owner may change. Omitted fields stay as they are. */
@@ -254,6 +270,12 @@ export type UpdateChannelInput = {
 	title?: string;
 	description?: string | null;
 	visibility?: ChannelVisibility;
+	/** Null or an empty string clears the uploaded image. */
+	image?: string | null;
+	avatarKind?: AvatarKind;
+	avatarIcon?: string | null;
+	avatarEmoji?: string | null;
+	avatarColor?: string | null;
 };
 
 /** One channel in the joined sidebar list. */
@@ -273,6 +295,11 @@ export type ChannelBrowseRow = {
 	id: string;
 	title: string;
 	description: string | null;
+	image: string | null;
+	avatarKind: AvatarKind;
+	avatarIcon: string | null;
+	avatarEmoji: string | null;
+	avatarColor: string | null;
 	memberCount: number;
 	/** True when the viewer already holds an active participant row. */
 	joined: boolean;

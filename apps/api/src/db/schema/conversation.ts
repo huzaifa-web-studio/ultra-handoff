@@ -106,6 +106,26 @@ export const conversation = pgTable(
 		/** Display title. Null for a direct conversation, whose name is a person. */
 		title: text("title"),
 		/**
+		 * Uploaded channel image, used when `avatar_kind` is `image`.
+		 *
+		 * Group channels are the only scope that renders it. Direct chats show
+		 * the other person and a project room shows the project marker.
+		 */
+		image: text("image"),
+		/**
+		 * Which identity a channel presents: image, icon or emoji.
+		 *
+		 * The value columns are retained when the kind changes, so a channel
+		 * can switch back to a previous image or emoji without re-uploading.
+		 */
+		avatarKind: text("avatar_kind").notNull().default("image"),
+		/** A key from the curated icon set. */
+		avatarIcon: text("avatar_icon"),
+		/** One emoji grapheme. */
+		avatarEmoji: text("avatar_emoji"),
+		/** Background colour behind an icon or emoji tile, as `#rrggbb`. */
+		avatarColor: text("avatar_color"),
+		/**
 		 * Channel access: `public` or `private`.
 		 *
 		 * Only meaningful for a group conversation. Public channels appear in
@@ -219,6 +239,29 @@ export const conversation = pgTable(
 					${table.title} is not null
 					and ${table.visibility} in ('public', 'private')
 				)`,
+		),
+		/*
+		 * Identity guards, mirroring the project table.
+		 *
+		 * A direct conversation never renders these, but a row can be renamed
+		 * from a group into another scope later, so the values stay valid
+		 * regardless of scope.
+		 */
+		check(
+			"conversation_avatar_kind_check",
+			sql`${table.avatarKind} in ('image', 'icon', 'emoji')`,
+		),
+		check(
+			"conversation_avatar_icon_check",
+			sql`${table.avatarIcon} is null or char_length(${table.avatarIcon}) between 1 and 64`,
+		),
+		check(
+			"conversation_avatar_emoji_check",
+			sql`${table.avatarEmoji} is null or char_length(${table.avatarEmoji}) between 1 and 64`,
+		),
+		check(
+			"conversation_avatar_color_check",
+			sql`${table.avatarColor} is null or ${table.avatarColor} ~ '^#[0-9a-f]{6}$'`,
 		),
 		/*
 		 * One channel name per workspace and visibility, case insensitive.

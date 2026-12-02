@@ -32,7 +32,34 @@ export const project = pgTable(
 		slug: text("slug").notNull(),
 		/** Optional short summary shown when editing the project. */
 		description: text("description"),
+		/**
+		 * The uploaded logo, used when `avatar_kind` is `image`.
+		 *
+		 * Kept as `logo` rather than renamed: the column predates the icon and
+		 * emoji options, and renaming it would touch every mention snapshot and
+		 * migration for no product value.
+		 */
 		logo: text("logo"),
+		/**
+		 * Which identity the project presents: an uploaded logo, a curated icon
+		 * or a single emoji.
+		 *
+		 * The three value columns are kept independently so switching back to a
+		 * previous choice is instant. The kind decides which one renders, never
+		 * a precedence rule inferred from which column is filled.
+		 */
+		avatarKind: text("avatar_kind").notNull().default("image"),
+		/** A key from the curated icon set. */
+		avatarIcon: text("avatar_icon"),
+		/** One emoji grapheme. */
+		avatarEmoji: text("avatar_emoji"),
+		/**
+		 * Background colour behind an icon or emoji tile, as `#rrggbb`.
+		 *
+		 * Null falls back to the themed surface. The value is user data, so it
+		 * is rendered through an inline style rather than a design token.
+		 */
+		avatarColor: text("avatar_color"),
 		archivedAt: timestamp("archived_at"),
 		/**
 		 * Keep an archived project visible to its clients.
@@ -93,6 +120,30 @@ export const project = pgTable(
 		check(
 			"project_slug_format_check",
 			sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`,
+		),
+		/*
+		 * Identity guards.
+		 *
+		 * The kind is a small closed set so a crafted value cannot make the
+		 * renderer pick a branch it does not have. Icon and emoji are bounded
+		 * like a reaction emoji, and the colour is a six digit hex so an inline
+		 * style can never carry an arbitrary CSS value.
+		 */
+		check(
+			"project_avatar_kind_check",
+			sql`${table.avatarKind} in ('image', 'icon', 'emoji')`,
+		),
+		check(
+			"project_avatar_icon_check",
+			sql`${table.avatarIcon} is null or char_length(${table.avatarIcon}) between 1 and 64`,
+		),
+		check(
+			"project_avatar_emoji_check",
+			sql`${table.avatarEmoji} is null or char_length(${table.avatarEmoji}) between 1 and 64`,
+		),
+		check(
+			"project_avatar_color_check",
+			sql`${table.avatarColor} is null or ${table.avatarColor} ~ '^#[0-9a-f]{6}$'`,
 		),
 		tenantIsolation(table.organizationId),
 	],

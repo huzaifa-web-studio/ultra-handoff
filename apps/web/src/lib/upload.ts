@@ -23,6 +23,7 @@ export type UploadPurpose =
 	| "avatar"
 	| "organization-logo"
 	| "project-logo"
+	| "channel-avatar"
 	| "milestone-image"
 	| "milestone-file"
 	| "comment-image"
@@ -74,6 +75,12 @@ export const FILE_POLICIES: Record<UploadPurpose, FilePolicy> = {
 		label: "PNG or JPG up to 5 MB, square recommended",
 	},
 	"project-logo": {
+		maxBytes: 5 * 1024 * 1024,
+		mime: ["image/png", "image/jpeg"],
+		accept: "image/png,image/jpeg",
+		label: "PNG or JPG up to 5 MB, square recommended",
+	},
+	"channel-avatar": {
 		maxBytes: 5 * 1024 * 1024,
 		mime: ["image/png", "image/jpeg"],
 		accept: "image/png,image/jpeg",

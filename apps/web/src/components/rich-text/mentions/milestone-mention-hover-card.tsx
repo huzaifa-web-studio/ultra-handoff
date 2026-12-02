@@ -176,6 +176,10 @@ function MilestonePreviewCard({
 					type="project"
 					name={preview.project.name}
 					image={preview.project.logo}
+					avatarKind={preview.project.avatarKind}
+					avatarIcon={preview.project.avatarIcon}
+					avatarEmoji={preview.project.avatarEmoji}
+					avatarColor={preview.project.avatarColor}
 				/>
 				<span className="truncate">{preview.project.name}</span>
 			</div>

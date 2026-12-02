@@ -52,6 +52,13 @@ export const createChannelBody = t.Object({
 			maxItems: CHANNEL_MEMBER_MAX - 1,
 		}),
 	),
+	image: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
+	avatarKind: t.Optional(
+		t.UnionEnum(["image", "icon", "emoji"], { default: undefined }),
+	),
+	avatarIcon: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+	avatarEmoji: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+	avatarColor: t.Optional(t.Union([t.String({ maxLength: 7 }), t.Null()])),
 });
 
 /** Settings body. Every field is optional, but at least one must be sent. */
@@ -63,6 +70,13 @@ export const updateChannelBody = t.Object({
 	visibility: t.Optional(
 		t.UnionEnum(["public", "private"], { default: undefined }),
 	),
+	image: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
+	avatarKind: t.Optional(
+		t.UnionEnum(["image", "icon", "emoji"], { default: undefined }),
+	),
+	avatarIcon: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+	avatarEmoji: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+	avatarColor: t.Optional(t.Union([t.String({ maxLength: 7 }), t.Null()])),
 });
 
 /** Add members body. */
