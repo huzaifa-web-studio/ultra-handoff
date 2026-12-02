@@ -35,7 +35,7 @@ All findings are now resolved. See section 1a for the fix commit and verificatio
 
 ## 1a. Resolution
 
-All findings were fixed on `feature/icon-emoji-avatar` in commit `83bbc97`. This report is kept as the QA snapshot at `74ae9dc`; the notes below record what changed and how each fix was verified.
+All findings were fixed on `feature/icon-emoji-avatar` in commits `83bbc97` and `1ef721e`. This report is kept as the QA snapshot at `74ae9dc`; the notes below record what changed and how each fix was verified.
 
 | ID | Status | Verification |
 |---|---|---|
