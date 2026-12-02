@@ -13,14 +13,21 @@
  * row stays visible and the custom controls expand in place.
  *
  * `onChange` fires continuously while dragging, so the avatar preview stays
- * live. The identity editor commits the settled value when its popover closes.
+ * live. `onChangeEnd` fires when a gesture settles and the identity editor can
+ * persist that value.
+ *
+ * The hex field is deliberately not committed on blur with a captured prop.
+ * React Aria owns the field state, so a typed value only travels through
+ * `onChange`; this file must never write back the previous prop or the fallback
+ * colour, which used to discard the typed value and could apply a colour the
+ * user never chose.
  *
  * Used by: `apps/web/src/components/identity/identity-editor.tsx`.
  */
 
 import { Button } from "@org/ui/components/button";
 import { cn } from "cn";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	ColorPicker as AriaColorPicker,
 	ColorArea,
@@ -84,6 +91,14 @@ export function ColorPicker({
 }: ColorPickerProps) {
 	const [expanded, setExpanded] = useState(false);
 	const current = value ?? FALLBACK_COLOR;
+	const customRef = useRef<HTMLDivElement>(null);
+
+	// Opening the custom area grows the panel past the popover viewport. Bring
+	// the controls into view so the hue slider and hex field are not hidden
+	// behind inner scrolling.
+	useEffect(() => {
+		if (expanded) customRef.current?.scrollIntoView({ block: "nearest" });
+	}, [expanded]);
 
 	function commit(next: string) {
 		onChange(next);
@@ -144,7 +159,10 @@ export function ColorPicker({
 					value={current}
 					onChange={(color) => onChange(color.toString("hex").toLowerCase())}
 				>
-					<div className="flex flex-col gap-2 border border-app-border bg-app-panel-subtle p-2">
+					<div
+						ref={customRef}
+						className="flex flex-col gap-2 border border-app-border bg-app-panel-subtle p-2"
+					>
 						<ColorArea
 							aria-label="Saturation and brightness"
 							colorSpace="hsb"
@@ -172,21 +190,21 @@ export function ColorPicker({
 						</ColorSlider>
 
 						<ColorField
-							aria-label="Hex colour"
 							className="flex flex-col gap-1 text-xs text-app-text"
+							onChange={(color) => {
+								// A cleared field is not a colour. Keep the last value
+								// rather than writing an empty one.
+								if (color) onChange(color.toString("hex").toLowerCase());
+							}}
 						>
 							<Label className="font-medium">Hex</Label>
 							<Input
 								className="h-8 border border-app-border bg-app-panel px-2 text-xs text-app-text"
-								onBlur={() => onChangeEnd?.(value ?? current)}
 								onKeyDown={(event) => {
 									// The picker can sit inside a project form. Enter in
 									// the hex field must apply the colour, not submit the
-									// whole form.
-									if (event.key === "Enter") {
-										event.preventDefault();
-										onChangeEnd?.(value ?? current);
-									}
+									// whole form. React Aria still commits the field.
+									if (event.key === "Enter") event.preventDefault();
 								}}
 							/>
 						</ColorField>

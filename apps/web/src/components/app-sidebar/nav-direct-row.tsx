@@ -21,6 +21,7 @@ import {
 	conversationChannel,
 	useTypingUser,
 } from "#/lib/realtime/typing-store";
+import { useRailCollapsed } from "./sidebar-section";
 import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 /** Initials for an avatar fallback. */
@@ -41,6 +42,7 @@ export function NavDirectRow({
 }) {
 	const navigate = useNavigate();
 	const typingUserId = useTypingUser(conversationChannel(conversation.id));
+	const railCollapsed = useRailCollapsed();
 	const name = conversation.counterpart?.name ?? "Conversation";
 	const href = `/${orgSlug}/messages/${conversation.id}`;
 	const time = conversation.lastMessage.createdAt;
@@ -67,7 +69,7 @@ export function NavDirectRow({
 			<SidebarMenuButton
 				href={href}
 				isActive={active}
-				aria-label={accessibleName}
+				aria-label={railCollapsed ? accessibleName : undefined}
 				tooltip={name}
 				onClick={(event: React.MouseEvent) => {
 					event.preventDefault();
@@ -119,7 +121,7 @@ export function NavDirectRow({
 									"ml-auto shrink-0 text-[0.6rem] tabular-nums",
 									unread
 										? "text-sidebar-foreground/80"
-										: "text-sidebar-foreground/50",
+										: "text-sidebar-foreground/70",
 								)}
 							>
 								{formatCommentTime(time)}
@@ -133,7 +135,7 @@ export function NavDirectRow({
 								? "text-sidebar-primary"
 								: unread
 									? "text-sidebar-foreground/80"
-									: "text-sidebar-foreground/55",
+									: "text-sidebar-foreground/70",
 						)}
 					>
 						{typingUserId ? "typing..." : preview}

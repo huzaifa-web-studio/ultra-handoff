@@ -19,7 +19,6 @@ import { useMutation } from "@tanstack/react-query";
 import { type ChangeEvent, memo, useEffect, useRef, useState } from "react";
 
 import { beginOrganizationOperation } from "#/features/organization/switch-guard";
-import { useAutoDismiss } from "#/hooks/use-auto-dismiss";
 import { FILE_POLICIES, uploadFile, validateUploadFile } from "#/lib/upload";
 
 export type ImageTabProps = {
@@ -75,7 +74,8 @@ export const ImageTab = memo(function ImageTab({
 		},
 	});
 
-	useAutoDismiss(success, () => setSuccess(null));
+	// The success sentence stays until the next action. Auto-dismissing it made
+	// the "Save to apply" reminder easy to miss in the channel flow.
 
 	// Revoke the blob URL when the image is replaced or the tab unmounts.
 	useEffect(() => {

@@ -168,6 +168,10 @@ export function IdentityEditor({
 
 	const immediate = Boolean(onCommit);
 	const showColor = draft.kind === "icon" || draft.kind === "emoji";
+	// An image hides the stored colour, but a hidden value should still be
+	// visible and clearable. The image tab therefore keeps the colour row when
+	// one is stored, so it cannot become stranded.
+	const showImageColor = draft.kind === "image" && Boolean(draft.color);
 
 	const colorRow = showColor ? (
 		<div className="border-t border-app-border pt-3">
@@ -207,7 +211,11 @@ export function IdentityEditor({
 					<Popover
 						placement="bottom start"
 						offset={6}
-						className="flex max-h-[70vh] w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
+						containerPadding={12}
+						// Always open below the avatar. Flipping above covered the
+						// dialog title and tabs, which hid the context being edited.
+						shouldFlip={false}
+						className="flex max-h-[min(70vh,34rem)] w-[22rem] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
 					>
 						<div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
 							<Tabs
@@ -218,7 +226,11 @@ export function IdentityEditor({
 									}
 								}}
 							>
-								<TabsList variant="line" aria-label="Avatar type">
+								<TabsList
+									variant="line"
+									aria-label="Avatar type"
+									className="sticky top-0 z-10 bg-popover"
+								>
 									<TabsTrigger id="image" className="flex-1">
 										Image
 									</TabsTrigger>
@@ -230,7 +242,7 @@ export function IdentityEditor({
 									</TabsTrigger>
 								</TabsList>
 
-								<TabsContent id="image" className="pt-3">
+								<TabsContent id="image" className="flex flex-col gap-3 pt-3">
 									<ImageTab
 										organizationId={organizationId}
 										organizationSlug={organizationSlug}
@@ -241,6 +253,14 @@ export function IdentityEditor({
 										immediate={immediate}
 										confirmRemove={confirmImageRemoval}
 									/>
+									{showImageColor && (
+										<>
+											<p className="text-xs text-app-text-muted">
+												The background shows behind an icon or emoji.
+											</p>
+											{colorRow}
+										</>
+									)}
 								</TabsContent>
 
 								<TabsContent id="icon" className="flex flex-col gap-3 pt-3">
@@ -257,6 +277,7 @@ export function IdentityEditor({
 										orgSlug={organizationSlug}
 										value={draft.emoji}
 										disabled={disabled}
+										active={draft.kind === "emoji"}
 										onSelect={handleEmojiSelect}
 									/>
 									{colorRow}

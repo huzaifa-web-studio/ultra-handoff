@@ -207,42 +207,35 @@ function canonicalJson(value: unknown): unknown {
 }
 
 /**
- * Load the media for every mention and rewrite the body.
+ * Load the media for every mention across a set of bodies.
  *
- * One query per entity kind, and only when that kind is present. A body with no
- * mentions costs nothing, which matters because most messages have none.
+ * One query per entity kind, and only when that kind is present. Gathering the
+ * keys for a whole page first means a timeline or discussion with many mentions
+ * still costs one lookup per kind instead of one per body.
  */
-export async function resolveMentionMedia(
+async function buildMentionMediaIndex(
 	tx: TenantTx,
 	tenant: TenantContext,
-	body: unknown[],
-): Promise<unknown[]> {
-	const mentions = collectMentionKeys(body);
+	bodies: unknown[][],
+): Promise<MentionMediaIndex | null> {
+	const userIds = new Set<string>();
+	const projectIds = new Set<string>();
+	const milestoneIds = new Set<string>();
 
-	if (mentions.length === 0) return body;
+	for (const body of bodies) {
+		for (const mention of collectMentionKeys(body)) {
+			if (mention.type === "user") userIds.add(mention.id);
+			else if (mention.type === "project") projectIds.add(mention.id);
+			else if (mention.type === "milestone") milestoneIds.add(mention.id);
+		}
+	}
 
-	const userIds = [
-		...new Set(
-			mentions.filter((mention) => mention.type === "user").map((m) => m.id),
-		),
-	];
-	const projectIds = [
-		...new Set(
-			mentions.filter((mention) => mention.type === "project").map((m) => m.id),
-		),
-	];
-	const milestoneIds = [
-		...new Set(
-			mentions
-				.filter((mention) => mention.type === "milestone")
-				.map((m) => m.id),
-		),
-	];
+	if (userIds.size + projectIds.size + milestoneIds.size === 0) return null;
 
-	const people = userIds.length > 0 ? await loadUserMap(userIds) : new Map();
+	const people = userIds.size > 0 ? await loadUserMap([...userIds]) : new Map();
 
 	const projects =
-		projectIds.length > 0
+		projectIds.size > 0
 			? await tx
 					.select({
 						id: project.id,
@@ -257,14 +250,14 @@ export async function resolveMentionMedia(
 					.where(
 						and(
 							eq(project.organizationId, tenant.organizationId),
-							inArray(project.id, projectIds),
+							inArray(project.id, [...projectIds]),
 							projectVisibility(tx, tenant),
 						),
 					)
 			: [];
 
 	const milestones =
-		milestoneIds.length > 0
+		milestoneIds.size > 0
 			? await tx
 					.select({
 						id: milestone.id,
@@ -281,13 +274,13 @@ export async function resolveMentionMedia(
 					.where(
 						and(
 							eq(milestone.organizationId, tenant.organizationId),
-							inArray(milestone.id, milestoneIds),
+							inArray(milestone.id, [...milestoneIds]),
 							projectVisibility(tx, tenant),
 						),
 					)
 			: [];
 
-	return applyMentionMedia(body, {
+	return {
 		users: new Map(
 			[...people].map(([id, person]) => [id, { image: person.image }]),
 		),
@@ -318,5 +311,65 @@ export async function resolveMentionMedia(
 				},
 			]),
 		),
-	});
+	};
+}
+
+/**
+ * Load the media for every mention and rewrite the body.
+ *
+ * Used on write: the stored body gets the authoritative snapshot at the moment
+ * it is created or edited.
+ */
+export async function resolveMentionMedia(
+	tx: TenantTx,
+	tenant: TenantContext,
+	body: unknown[],
+): Promise<unknown[]> {
+	const index = await buildMentionMediaIndex(tx, tenant, [body]);
+
+	return index ? applyMentionMedia(body, index) : body;
+}
+
+/**
+ * Rewrite the mention media on read, one lookup for a whole page.
+ *
+ * Why on read as well as on write: the snapshot is written once, so an avatar
+ * change would leave every old chip showing the previous icon or image. The
+ * stored snapshot stays as a last known good value for first paint and for a
+ * missing entity, while the read refresh keeps chips in step with the live
+ * project, milestone or person.
+ *
+ * The returned records are new objects only when a body actually changed, so a
+ * page with no mentions pays nothing.
+ */
+export async function refreshMentionRecords<T extends { body: unknown[] }>(
+	tx: TenantTx,
+	tenant: TenantContext,
+	records: T[],
+): Promise<T[]> {
+	if (records.length === 0) return records;
+
+	const index = await buildMentionMediaIndex(
+		tx,
+		tenant,
+		records.map((record) => record.body),
+	);
+
+	if (!index) return records;
+
+	return records.map((record) => ({
+		...record,
+		body: applyMentionMedia(record.body, index),
+	}));
+}
+
+/** Rewrite one stored rich text body with the live mention media. */
+export async function refreshMentionBody(
+	tx: TenantTx,
+	tenant: TenantContext,
+	body: unknown[],
+): Promise<unknown[]> {
+	const index = await buildMentionMediaIndex(tx, tenant, [body]);
+
+	return index ? applyMentionMedia(body, index) : body;
 }

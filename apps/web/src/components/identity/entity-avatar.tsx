@@ -138,6 +138,7 @@ export function EntityAvatar({
 					/>
 				) : (
 					<span
+						aria-hidden
 						className={cn(
 							"font-medium",
 							size === "sm" ? "text-xs" : "text-sm",

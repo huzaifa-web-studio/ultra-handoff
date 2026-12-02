@@ -391,6 +391,13 @@ export function ProjectGeneralForm({
 				</p>
 			)}
 
+			{saveAppearanceImmediately && mode === "edit" && (
+				<p className="text-xs text-app-text-muted">
+					The avatar saves as you change it. This button saves the name,
+					description and slug.
+				</p>
+			)}
+
 			<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 				{onCancel && (
 					<Button
@@ -404,7 +411,11 @@ export function ProjectGeneralForm({
 				)}
 				<Button type="submit" loading={isSubmitting}>
 					{submitLabel ??
-						(mode === "create" ? "Create project" : "Save changes")}
+						(mode === "create"
+							? "Create project"
+							: saveAppearanceImmediately
+								? "Save details"
+								: "Save changes")}
 				</Button>
 			</div>
 		</form>

@@ -21,6 +21,7 @@ import { changeRequest } from "../../db/schema";
 import type { TenantTx } from "../../db/tenant";
 import { collectMentionKeys } from "../../lib/mentions";
 import type { TenantContext } from "../../middleware/tenant";
+import { refreshMentionBody } from "../mention-media.service";
 import { loadScopeEntries } from "../milestone/scope";
 import { loadPhaseSummary } from "../milestone-phase.service";
 import type { ProjectAccess } from "../project";
@@ -206,7 +207,7 @@ export async function loadDetail(
 		projectId,
 		milestone: {
 			...summary,
-			description: record.description,
+			description: await refreshMentionBody(tx, tenant, record.description),
 			scopeEntries,
 			phase,
 		},

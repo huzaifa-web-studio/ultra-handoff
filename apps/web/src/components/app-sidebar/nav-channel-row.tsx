@@ -23,6 +23,7 @@ import {
 	conversationChannel,
 	useTypingUsers,
 } from "#/lib/realtime/typing-store";
+import { useRailCollapsed } from "./sidebar-section";
 import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 /** Human copy for the typing line. */
@@ -43,6 +44,7 @@ export function NavChannelRow({
 }) {
 	const navigate = useNavigate();
 	const typing = useTypingUsers(conversationChannel(channel.id));
+	const railCollapsed = useRailCollapsed();
 	const name = channel.title ?? "Untitled channel";
 	const href = `/${orgSlug}/messages/${channel.id}`;
 	const time = channel.lastMessage.createdAt;
@@ -75,7 +77,7 @@ export function NavChannelRow({
 			<SidebarMenuButton
 				href={href}
 				isActive={active}
-				aria-label={accessibleName}
+				aria-label={railCollapsed ? accessibleName : undefined}
 				tooltip={`#${name}`}
 				onClick={(event: React.MouseEvent) => {
 					event.preventDefault();
@@ -151,7 +153,7 @@ export function NavChannelRow({
 									"ml-auto shrink-0 text-[0.6rem] tabular-nums",
 									unread
 										? "text-sidebar-foreground/80"
-										: "text-sidebar-foreground/50",
+										: "text-sidebar-foreground/70",
 								)}
 							>
 								{formatCommentTime(time)}
@@ -165,7 +167,7 @@ export function NavChannelRow({
 								? "text-sidebar-primary"
 								: unread
 									? "text-sidebar-foreground/80"
-									: "text-sidebar-foreground/55",
+									: "text-sidebar-foreground/70",
 						)}
 					>
 						{typing.length > 0 ? typingLabel(typing.length) : preview}

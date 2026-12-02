@@ -12,6 +12,7 @@ import { canDecideChangeRequest } from "../../auth/change-request-permissions";
 import { changeRequest } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
+import { refreshMentionRecords } from "../mention-media.service";
 import { requireMilestoneAccess } from "../milestone";
 import {
 	loadCounts,
@@ -57,17 +58,21 @@ export async function listChangeRequests(
 				)
 				.orderBy(desc(changeRequest.createdAt), desc(changeRequest.id));
 
-			const [people, targetTitles, scopeEntryIds, counts] = await Promise.all([
-				loadPeople(records),
-				loadTargetTitles(tx, tenant, records),
-				loadScopeEntryIds(tx, tenant, records),
-				loadCounts(tx, tenant, milestoneId),
-			]);
+			const [people, targetTitles, scopeEntryIds, counts, refreshed] =
+				await Promise.all([
+					loadPeople(records),
+					loadTargetTitles(tx, tenant, records),
+					loadScopeEntryIds(tx, tenant, records),
+					loadCounts(tx, tenant, milestoneId),
+					// Keep mention chips on old requests in step with the live
+					// project and people identity.
+					refreshMentionRecords(tx, tenant, records),
+				]);
 
 			return {
 				projectId,
 				milestoneId,
-				changeRequests: records.map((record) =>
+				changeRequests: refreshed.map((record) =>
 					toChangeRequestRow(
 						record,
 						people,

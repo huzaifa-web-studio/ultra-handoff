@@ -25,17 +25,24 @@ export const EmojiTab = memo(function EmojiTab({
 	value,
 	onSelect,
 	disabled = false,
+	active = false,
 }: {
 	orgSlug: string;
 	value: string | null;
 	onSelect: (emoji: string | null) => void;
 	disabled?: boolean;
+	/** True when the emoji is the identity currently shown on the tile. */
+	active?: boolean;
 }) {
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs text-app-text-muted">
-					{value ? `Selected: ${value}` : "Pick one emoji for the tile."}
+					{value
+						? active
+							? `Selected: ${value}`
+							: `Stored emoji: ${value}. Picking one shows it again.`
+						: "Pick one emoji for the tile."}
 				</span>
 				{value && (
 					<Button

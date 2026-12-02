@@ -17,6 +17,7 @@ import {
 	loadUnreadBaseline,
 	threadUnreadState,
 } from "../comment-read";
+import { refreshMentionRecords } from "../mention-media.service";
 import { requireMilestoneAccess } from "../milestone";
 import { loadCommentRecord, loadPeople, toCommentRow } from "./access";
 import { loadCommentReactionSummaries } from "./reactions";
@@ -69,21 +70,25 @@ export async function getMilestoneCommentThread(
 				)
 				.orderBy(asc(comment.createdAt), asc(comment.id));
 
-			const [people, baselineAt, reactions] = await Promise.all([
+			const [people, baselineAt, reactions, records] = await Promise.all([
 				loadPeople([root, ...replies]),
 				loadUnreadBaseline(tx, tenant, projectId),
 				loadCommentReactionSummaries(tx, tenant, milestoneId, [
 					root.id,
 					...replies.map((reply) => reply.id),
 				]),
+				refreshMentionRecords(tx, tenant, [root, ...replies]),
 			]);
+
+			const refreshedRoot = records[0] ?? root;
+			const refreshedReplies = records.slice(1);
 
 			const unread = await threadUnreadState(
 				tx,
 				tenant,
 				projectId,
 				root.id,
-				[root, ...replies].map((record) => ({
+				[refreshedRoot, ...refreshedReplies].map((record) => ({
 					id: record.id,
 					authorId: record.authorId,
 					kind: record.kind,
@@ -95,13 +100,13 @@ export async function getMilestoneCommentThread(
 			return {
 				thread: {
 					comment: toCommentRow(
-						root,
+						refreshedRoot,
 						people,
 						tenant.userId,
 						locked,
-						reactions.get(root.id),
+						reactions.get(refreshedRoot.id),
 					),
-					replies: replies.map((reply) =>
+					replies: refreshedReplies.map((reply) =>
 						toCommentRow(
 							reply,
 							people,

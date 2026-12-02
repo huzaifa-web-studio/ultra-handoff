@@ -21,6 +21,7 @@ import { conversationMessage, conversationThreadRead } from "../../db/schema";
 import type { TenantTx } from "../../db/tenant";
 import { withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
+import { refreshMentionRecords } from "../mention-media.service";
 import {
 	encodeCursor,
 	loadMessageRecord,
@@ -214,7 +215,7 @@ export async function listConversationRoots(
 
 				const hasNewer = rows.length > query.limit;
 				const page = hasNewer ? rows.slice(0, query.limit) : rows;
-				const [people, summaries, reactions] = await Promise.all([
+				const [people, summaries, reactions, records] = await Promise.all([
 					loadPeople(
 						tenant.organizationId,
 						page.map((record) => record.authorId),
@@ -231,10 +232,13 @@ export async function listConversationRoots(
 						conversationId,
 						page.map((record) => record.id),
 					),
+					// Chips carry a write time snapshot. Refresh it for the page
+					// so a later avatar change is visible in old mentions.
+					refreshMentionRecords(tx, tenant, page),
 				]);
 
 				return {
-					messages: page.map((record) =>
+					messages: records.map((record) =>
 						toRootRow(
 							record,
 							people,
@@ -273,7 +277,7 @@ export async function listConversationRoots(
 			const hasMore = rows.length > query.limit;
 			const pageDesc = hasMore ? rows.slice(0, query.limit) : rows;
 			const oldest = pageDesc[pageDesc.length - 1];
-			const [people, summaries, reactions] = await Promise.all([
+			const [people, summaries, reactions, records] = await Promise.all([
 				loadPeople(
 					tenant.organizationId,
 					pageDesc.map((record) => record.authorId),
@@ -290,10 +294,11 @@ export async function listConversationRoots(
 					conversationId,
 					pageDesc.map((record) => record.id),
 				),
+				refreshMentionRecords(tx, tenant, pageDesc),
 			]);
 
 			return {
-				messages: [...pageDesc]
+				messages: [...records]
 					.reverse()
 					.map((record) =>
 						toRootRow(
@@ -382,7 +387,7 @@ export async function listThreadReplies(
 			const pageDesc = hasMore ? rows.slice(0, query.limit) : rows;
 			const oldest = pageDesc[pageDesc.length - 1];
 
-			const [people, threadRead, counterpartRead, totals, reactions] =
+			const [people, threadRead, counterpartRead, totals, reactions, records] =
 				await Promise.all([
 					loadPeople(tenant.organizationId, [
 						rootRecord.authorId,
@@ -406,16 +411,20 @@ export async function listThreadReplies(
 						rootId,
 						...pageDesc.map((record) => record.id),
 					]),
+					refreshMentionRecords(tx, tenant, [rootRecord, ...pageDesc]),
 				]);
+
+			const refreshedRoot = records[0] ?? rootRecord;
+			const refreshedReplies = records.slice(1);
 
 			return {
 				root: toMessageRow(
-					rootRecord,
+					refreshedRoot,
 					people,
 					tenant.userId,
-					reactions.get(rootRecord.id),
+					reactions.get(refreshedRoot.id),
 				),
-				replies: [...pageDesc]
+				replies: [...refreshedReplies]
 					.reverse()
 					.map((record) =>
 						toMessageRow(

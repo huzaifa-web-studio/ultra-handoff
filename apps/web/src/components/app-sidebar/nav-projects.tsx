@@ -48,7 +48,7 @@ import {
 	useSidebarProjects,
 } from "#/features/projects/hooks";
 import { SIDEBAR_PROJECT_PIN_MAX } from "#/lib/limits";
-import { SidebarSection } from "./sidebar-section";
+import { SidebarSection, useRailCollapsed } from "./sidebar-section";
 import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function NavProjects({ orgSlug }: { orgSlug: string }) {
@@ -333,6 +333,10 @@ function ProjectRowItem({
 	// dropped the highlight the moment the user opened a project tab.
 	const active = pathname === url || pathname.startsWith(`${url}/`);
 	const archived = project.status === "archived";
+	// In the expanded rail the visible name already names the link. An explicit
+	// accessible name that omits the rest of the row's text fails WCAG's
+	// label-in-name check, so it is only needed in the icon rail.
+	const railCollapsed = useRailCollapsed();
 
 	return (
 		<SidebarMenuItem>
@@ -340,7 +344,13 @@ function ProjectRowItem({
 				href={url}
 				isActive={active}
 				aria-current={active ? "page" : undefined}
-				aria-label={archived ? `${project.name}, archived` : project.name}
+				aria-label={
+					railCollapsed
+						? archived
+							? `${project.name}, archived`
+							: project.name
+						: undefined
+				}
 				tooltip={project.name}
 				className={archived ? "text-sidebar-foreground/60" : undefined}
 				onClick={(event: React.MouseEvent) => onNavigate(event, project.slug)}

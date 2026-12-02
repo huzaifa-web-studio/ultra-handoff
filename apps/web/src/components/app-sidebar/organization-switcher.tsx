@@ -22,10 +22,12 @@ import { authClient } from "#/features/auth/client";
 import { OrganizationDialog } from "#/features/organization/organization-dialog";
 import { openOrganizationDialog } from "#/features/organization/store";
 import { useSwitchOrganization } from "#/features/organization/switch";
+import { useRailCollapsed } from "./sidebar-section";
 import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function OrganizationSwitcher() {
 	const { isMobile } = useSidebar();
+	const railCollapsed = useRailCollapsed();
 	const switchOrganization = useSwitchOrganization();
 	const { data: organizations } = authClient.useListOrganizations();
 	const { data: activeOrganization } = authClient.useActiveOrganization();
@@ -45,7 +47,7 @@ export function OrganizationSwitcher() {
 					<DropdownMenuTrigger>
 						<SidebarMenuButton
 							size="lg"
-							aria-label={activeOrganization.name}
+							aria-label={railCollapsed ? activeOrganization.name : undefined}
 							className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
 						>
 							<UserAvatar

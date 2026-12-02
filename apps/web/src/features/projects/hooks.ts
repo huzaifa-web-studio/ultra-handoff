@@ -43,6 +43,7 @@ import {
 	fetchSidebarProjects,
 	type ProjectListFilters,
 	type ProjectRoleInput,
+	type ProjectRow,
 	setProjectArchiveVisibility,
 	setProjectPinned,
 	unarchiveProject,
@@ -153,6 +154,111 @@ function useInvalidateProjects(orgSlug: string) {
 }
 
 /**
+ * Patch one project row inside every cached shape.
+ *
+ * A cached project appears as a row in the table list, a page inside the
+ * sidebar infinite list, a pinned row, the detail payload and the lightweight
+ * access answer. The appearance is the same in all of them, so one deep patch
+ * keeps every surface in step without refetching any of them.
+ *
+ * A mention chip in an already cached timeline is patched too. Its stored
+ * snapshot would otherwise keep the previous icon until the page is fetched
+ * again, which is the staleness this feature was meant to remove.
+ *
+ * Only objects that carry an identity field for the matching id are changed, so
+ * member rows, counts and unrelated objects pass through untouched.
+ */
+function patchProjectCaches(
+	queryClient: ReturnType<typeof useQueryClient>,
+	orgSlug: string,
+	project: ProjectRow,
+) {
+	const appearance = {
+		logo: project.logo,
+		avatarKind: project.avatarKind,
+		avatarIcon: project.avatarIcon,
+		avatarEmoji: project.avatarEmoji,
+		avatarColor: project.avatarColor,
+	};
+
+	/** Apply the appearance to one mention node that points at this project. */
+	function patchMention(next: Record<string, unknown>) {
+		if (project.avatarIcon) next.avatarIcon = project.avatarIcon;
+		else delete next.avatarIcon;
+
+		if (project.avatarEmoji) next.avatarEmoji = project.avatarEmoji;
+		else delete next.avatarEmoji;
+
+		if (project.avatarColor) next.avatarColor = project.avatarColor;
+		else delete next.avatarColor;
+
+		if (project.logo) next.image = project.logo;
+		else delete next.image;
+
+		next.avatarKind = project.avatarKind;
+	}
+
+	function patch(value: unknown): unknown {
+		if (Array.isArray(value)) {
+			let changed = false;
+			const next = value.map((item) => {
+				const patched = patch(item);
+				if (patched !== item) changed = true;
+				return patched;
+			});
+
+			return changed ? next : value;
+		}
+
+		if (!value || typeof value !== "object") return value;
+
+		const record = value as Record<string, unknown>;
+		let changed = false;
+		const next: Record<string, unknown> = { ...record };
+
+		if (
+			record.id === project.id &&
+			("avatarKind" in record || "logo" in record)
+		) {
+			Object.assign(next, appearance);
+			changed = true;
+		}
+
+		const mentionsProject =
+			record.type === "mention" &&
+			(record.projectId === project.id ||
+				record.key === `project:${project.id}`);
+
+		if (mentionsProject) {
+			patchMention(next);
+			changed = true;
+		}
+
+		for (const [key, child] of Object.entries(record)) {
+			const patched = patch(child);
+
+			if (patched !== child) {
+				next[key] = patched;
+				changed = true;
+			}
+		}
+
+		return changed ? next : value;
+	}
+
+	// Every org scoped cache can hold a project row or a mention chip, so patch
+	// them all. Unchanged branches keep their reference, so untouched queries
+	// do not re-render.
+	for (const query of queryClient.getQueryCache().getAll()) {
+		if (query.queryKey[0] !== "organization" || query.queryKey[1] !== orgSlug) {
+			continue;
+		}
+
+		queryClient.setQueryData(query.queryKey, patch);
+	}
+}
+
+/**
  * Refresh the project and its message room after a lifecycle change.
  *
  * Why both prefixes: archive and restore decide whether the project room is
@@ -255,6 +361,7 @@ export function useCreateProject(orgSlug: string) {
 }
 
 export function useUpdateProject(orgSlug: string) {
+	const queryClient = useQueryClient();
 	const invalidate = useInvalidateProjects(orgSlug);
 
 	return useMutation({
@@ -272,7 +379,26 @@ export function useUpdateProject(orgSlug: string) {
 			avatarEmoji?: string | null;
 			avatarColor?: string | null;
 		}) => updateProject(orgSlug, projectId, input),
-		onSuccess: invalidate,
+		onSuccess: (data, variables) => {
+			/*
+			 * An appearance-only write is frequent (every swatch or icon). The
+			 * response already carries the updated project, so writing it into
+			 * every cached row avoids three full refetches per change. A rename
+			 * or description change still invalidates, because it can move
+			 * ordering, counts and the URL.
+			 */
+			const appearanceOnly =
+				variables.name === undefined &&
+				variables.slug === undefined &&
+				variables.description === undefined;
+
+			if (appearanceOnly) {
+				patchProjectCaches(queryClient, orgSlug, data.project);
+				return;
+			}
+
+			void invalidate();
+		},
 	});
 }
 

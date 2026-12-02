@@ -321,16 +321,18 @@ export function ConversationView({
 		scope === "group" && conversation?.visibility === "private"
 			? ", private"
 			: "";
+	const memberCount = conversation?.memberCount ?? 0;
+	const memberLabel = `${memberCount} ${memberCount === 1 ? "member" : "members"}`;
 	const status =
 		typingLabel ??
 		(scope === "group"
 			? conversation?.archivedAt
 				? `Archived${privacy}`
-				: `${conversation?.memberCount ?? 0} members${privacy}`
+				: `${memberLabel}${privacy}`
 			: scope === "project"
 				? conversation?.archivedAt
 					? "Archived"
-					: `${conversation?.memberCount ?? 0} members`
+					: memberLabel
 				: counterpart && !counterpart.isMember
 					? "No longer in this workspace"
 					: "Direct message");

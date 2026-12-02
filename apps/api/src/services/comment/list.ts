@@ -19,6 +19,7 @@ import {
 	loadThreadReadCursors,
 	loadUnreadBaseline,
 } from "../comment-read";
+import { refreshMentionRecords } from "../mention-media.service";
 import { requireMilestoneAccess } from "../milestone";
 import {
 	countComments,
@@ -113,8 +114,8 @@ export async function listMilestoneComments(
 							.orderBy(asc(comment.createdAt), asc(comment.id))
 					: [];
 
-			const [people, total, baselineAt, cursors, reactions] = await Promise.all(
-				[
+			const [people, total, baselineAt, cursors, reactions, records] =
+				await Promise.all([
 					loadPeople([...pageRoots, ...replies]),
 					countComments(tx, tenant, milestoneId),
 					loadUnreadBaseline(tx, tenant, projectId),
@@ -123,12 +124,17 @@ export async function listMilestoneComments(
 						...rootIds,
 						...replies.map((reply) => reply.id),
 					]),
-				],
-			);
+					// Mention chips keep a snapshot from write time. Refresh the
+					// whole page in one lookup so an avatar change is visible in
+					// old comments too.
+					refreshMentionRecords(tx, tenant, [...pageRoots, ...replies]),
+				]);
 
+			const refreshedRoots = records.slice(0, pageRoots.length);
+			const refreshedReplies = records.slice(pageRoots.length);
 			const recordsByRoot = new Map<string, CommentRecord[]>();
 
-			for (const reply of replies) {
+			for (const reply of refreshedReplies) {
 				if (!reply.parentId) continue;
 
 				const list = recordsByRoot.get(reply.parentId) ?? [];
@@ -139,42 +145,44 @@ export async function listMilestoneComments(
 			// The page is selected newest first for the cursor, but a discussion
 			// reads oldest first. Reversing here keeps the newest comment at the
 			// bottom of the pane.
-			const threads: CommentThread[] = [...pageRoots].reverse().map((root) => {
-				const threadReplies = recordsByRoot.get(root.id) ?? [];
-				const orderedRecords = [root, ...threadReplies];
-				const cursor = cursors.get(root.id);
+			const threads: CommentThread[] = [...refreshedRoots]
+				.reverse()
+				.map((root) => {
+					const threadReplies = recordsByRoot.get(root.id) ?? [];
+					const orderedRecords = [root, ...threadReplies];
+					const cursor = cursors.get(root.id);
 
-				return {
-					comment: toCommentRow(
-						root,
-						people,
-						tenant.userId,
-						locked,
-						reactions.get(root.id),
-					),
-					replies: threadReplies.map((reply) =>
-						toCommentRow(
-							reply,
+					return {
+						comment: toCommentRow(
+							root,
 							people,
 							tenant.userId,
 							locked,
-							reactions.get(reply.id),
+							reactions.get(root.id),
 						),
-					),
-					unread: computeThreadUnread({
-						comments: orderedRecords.map((record) => ({
-							id: record.id,
-							authorId: record.authorId,
-							kind: record.kind,
-							createdAt: record.createdAt,
-							deletedAt: record.deletedAt,
-						})),
-						viewerId: tenant.userId,
-						baselineAt,
-						cursorId: cursor?.lastReadCommentId ?? null,
-					}),
-				};
-			});
+						replies: threadReplies.map((reply) =>
+							toCommentRow(
+								reply,
+								people,
+								tenant.userId,
+								locked,
+								reactions.get(reply.id),
+							),
+						),
+						unread: computeThreadUnread({
+							comments: orderedRecords.map((record) => ({
+								id: record.id,
+								authorId: record.authorId,
+								kind: record.kind,
+								createdAt: record.createdAt,
+								deletedAt: record.deletedAt,
+							})),
+							viewerId: tenant.userId,
+							baselineAt,
+							cursorId: cursor?.lastReadCommentId ?? null,
+						}),
+					};
+				});
 
 			return {
 				threads,

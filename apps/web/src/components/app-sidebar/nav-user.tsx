@@ -19,6 +19,7 @@ import { cn } from "cn";
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from "lucide-react";
 
 import { UserAvatar } from "#/components/user-avatar";
+import { useRailCollapsed } from "./sidebar-section";
 import { HIDDEN_IN_ICON_RAIL } from "./sidebar-sections";
 
 export function NavUser({
@@ -33,6 +34,7 @@ export function NavUser({
 	onSignOut?: () => void | Promise<void>;
 }) {
 	const { isMobile } = useSidebar();
+	const railCollapsed = useRailCollapsed();
 	const navigate = useNavigate();
 	return (
 		<SidebarMenu>
@@ -40,7 +42,7 @@ export function NavUser({
 				<DropdownMenuTrigger>
 					<SidebarMenuButton
 						size="lg"
-						aria-label={user.name}
+						aria-label={railCollapsed ? user.name : undefined}
 						className="aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground"
 					>
 						<UserAvatar src={user.avatar} name={user.name} />

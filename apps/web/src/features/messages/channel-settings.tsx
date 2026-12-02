@@ -32,7 +32,8 @@ import {
 	Loader2Icon,
 	UserMinusIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { IdentityEditor } from "#/components/identity/identity-editor";
 import {
@@ -106,9 +107,11 @@ export function ChannelSettingsDialog({
 	const setArchived = useSetChannelArchived(orgSlug, conversation.id);
 	const leave = useLeaveChannel(orgSlug);
 
-	// Reset the form when the channel changes or the server reports new values.
-	// The dialog is keyed by channel id in the parent, so a switch remounts it.
-	useEffect(() => {
+	// Reset the form when the channel changes or the server reports new values,
+	// and again when the dialog closes. The dialog stays mounted while it is
+	// closed, so without the close reset a cancelled draft survives and a later
+	// Save would persist values the person thought they discarded.
+	const resetDraft = useCallback(() => {
 		setTitle(conversation.title ?? "");
 		setDescription(conversation.description ?? "");
 		setVisibility(conversation.visibility);
@@ -135,6 +138,10 @@ export function ChannelSettingsDialog({
 		conversation.avatarColor,
 	]);
 
+	useEffect(() => {
+		resetDraft();
+	}, [resetDraft]);
+
 	const archived = conversation.archivedAt !== null;
 	const memberIds = new Set(
 		conversation.participants.map((participant) => participant.userId),
@@ -152,13 +159,15 @@ export function ChannelSettingsDialog({
 
 		try {
 			await action();
+			return true;
 		} catch (actionError) {
 			setError(message(actionError, fallback));
+			return false;
 		}
 	}
 
 	async function saveSettings() {
-		await run(
+		const saved = await run(
 			() =>
 				update.mutateAsync({
 					title: title.trim(),
@@ -172,6 +181,10 @@ export function ChannelSettingsDialog({
 				}),
 			"Could not save the channel.",
 		);
+
+		// The dialog stays open after a save. Without a clear answer the person
+		// cannot tell whether the write succeeded and may press Save again.
+		if (saved) toast.success("Channel settings saved.");
 	}
 
 	async function addPeople() {
@@ -236,7 +249,10 @@ export function ChannelSettingsDialog({
 			onOpenChange={(next) => {
 				onOpenChange(next);
 
-				if (!next) setError(null);
+				if (!next) {
+					// Clear the draft so a cancelled edit cannot be saved later.
+					resetDraft();
+				}
 			}}
 			className="max-h-[85vh] overflow-y-auto sm:max-w-lg"
 		>

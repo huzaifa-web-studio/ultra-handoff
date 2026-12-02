@@ -14,8 +14,8 @@
 import { cn } from "cn";
 import { UsersIcon } from "lucide-react";
 import { useState } from "react";
-
-import { EntityAvatar } from "#/components/identity/entity-avatar";
+import { readableInk } from "#/components/identity/contrast";
+import { AVATAR_ICONS, isAvatarIconKey } from "#/components/identity/icon-set";
 import type { EntityAvatarKind } from "#/components/identity/types";
 import { resolveAssetUrl } from "#/lib/files";
 import { mentionInitials } from "./mention-initials";
@@ -94,26 +94,49 @@ export function MentionAvatar({
 
 	/*
 	 * A project or milestone that presents an icon or an emoji keeps that
-	 * identity on the chip. The chip is 16px, so the shared avatar is pinned to
-	 * that footprint rather than its smallest standard size.
+	 * identity on the chip. The chip is 16px, so the glyph is sized for that
+	 * footprint rather than the shared avatar's smallest standard size.
+	 *
+	 * Spans only, never the shared Avatar: a chip sits inside a paragraph, and
+	 * its block level root element would close the paragraph and break
+	 * hydration.
 	 */
 	if (
 		!round &&
 		(avatarKind === "icon" || avatarKind === "emoji") &&
 		(avatarIcon || avatarEmoji)
 	) {
+		const Icon =
+			avatarKind === "icon" && isAvatarIconKey(avatarIcon)
+				? AVATAR_ICONS[avatarIcon].icon
+				: null;
+
 		return (
-			<EntityAvatar
-				size="sm"
-				shape="square"
-				className={cn("size-4", className)}
-				name={name}
-				kind={avatarKind}
-				image={image}
-				icon={avatarIcon}
-				emoji={avatarEmoji}
-				color={avatarColor}
-			/>
+			<span
+				aria-hidden
+				className={cn(
+					"inline-flex size-4 shrink-0 items-center justify-center",
+					className,
+				)}
+				style={
+					avatarColor
+						? {
+								backgroundColor: avatarColor,
+								color: readableInk(avatarColor),
+							}
+						: undefined
+				}
+			>
+				{avatarKind === "emoji" && avatarEmoji ? (
+					<span className="text-sm leading-none">{avatarEmoji}</span>
+				) : Icon ? (
+					<Icon className="size-3.5" />
+				) : (
+					<span className="text-[0.55rem] font-semibold leading-none">
+						{mentionInitials(name)}
+					</span>
+				)}
+			</span>
 		);
 	}
 

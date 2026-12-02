@@ -13,6 +13,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { milestoneScopeEntry } from "../../../db/schema";
 import { type TenantTx, withTenant } from "../../../db/tenant";
 import type { TenantContext } from "../../../middleware/tenant";
+import { refreshMentionRecords } from "../../mention-media.service";
 import { requireMilestoneRecord, requireProjectAccess } from "./access";
 import { findEntryRecord, loadNames, toEntry, toSummary } from "./payload";
 import type { MilestoneScopeEntry, MilestoneScopeEntrySummary } from "./types";
@@ -79,7 +80,9 @@ export async function getMilestoneScopeEntry(
 				});
 			}
 
-			return toEntry(entry);
+			const [refreshed] = await refreshMentionRecords(tx, tenant, [entry]);
+
+			return toEntry(refreshed ?? entry);
 		},
 	);
 }
