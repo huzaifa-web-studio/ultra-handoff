@@ -341,9 +341,10 @@ warmed the client, so the window is small.
   rows belong to live signed in sessions.
 - Synthetic `presence.changed` frames were published only to the QA workspace
   that this browser had open. No other workspace was touched.
-- Repository state is unchanged: `git status` is clean at `d86739b`. The new
-  audit tests live in `/tmp/opencode/presence-audit` and the Lighthouse reports
-  in `/tmp/opencode/presence-audit/lighthouse2`.
+- The test pass itself changed no repository file: `git status` was clean at
+  `d86739b` when it finished. The fixes in section 12 were made afterwards, in
+  their own commit. The audit tests live in `/tmp/opencode/presence-audit` and
+  the Lighthouse reports in `/tmp/opencode/presence-audit/lighthouse*`.
 
 ## 11. Final state
 
@@ -355,3 +356,53 @@ decision across tabs and the 20 second grace.
 Before shipping, fix D1 and D2, and correct the migration instruction in D3 so
 nobody installs the table without its grants. D4 to D7 are improvements, not
 blockers.
+
+## 12. Resolution
+
+All seven findings were fixed after this report and re-verified. Nothing is
+left open.
+
+| Finding | Status | What changed |
+|---|---|---|
+| D1 | Fixed | `conversation-view.tsx` passes `presenceUserId` only when `counterpart.isMember`. A former member keeps `No longer in this workspace` instead of reading as merely away. |
+| D2 | Fixed | The avatar link's accessible name now carries the state (`View profile for X, avatar RQ, online`). The channel member list and the DM sidebar render a clipped `PresenceStatus`, and the collapsed rail label includes the state. `MemberAvatar` hides the avatar from assistive tech so the name is stated once. |
+| D3 | Fixed | `db:migrate` now runs the bootstrap grant step after migrating, and `db:setup` reuses it, so a new tenant table can never be installed without `app_tenant` access. README, API README, ARCHITECTURE and the workflow note were corrected. |
+| D4 | Fixed | The offline settle deletes the heartbeat only if it still holds the value that was read, in one Lua call. A live socket also re-asserts `online` whenever its heartbeat is missing or stale, so the wrong state survives at most one heartbeat interval instead of five minutes. |
+| D5 | Fixed | The snapshot cache comment now describes invalidation on transition, and the unused `hideWhenUnknown` prop was removed. |
+| D6 | Fixed | `PresenceDot` takes an explicit `size`, so a small avatar draws an 8 px dot whether the dot is a child or a sibling. |
+| D7 | Fixed | The heartbeat re-assert covers a connect write that failed, so the frame and Redis converge within 45 seconds. |
+
+### Additional fix found while re-verifying
+
+The channel settings member picker had `aria-label="Add members"` with the
+visible text `Add people`, which failed `label-content-name-mismatch`. The label
+now matches the visible text.
+
+### Accessibility after the fixes
+
+| Page | Accessibility | label-content-name-mismatch |
+|---|---|---|
+| Members | 100 | Pass |
+| Channel settings | 100 | Pass |
+
+The only remaining Lighthouse failure on both pages is `llms-txt` under agentic
+browsing, which is unrelated to this feature.
+
+One unrelated issue surfaced on the profile page: the `BLOCKED` milestone badge
+measures 4.46:1 contrast against its background, just under the 4.5:1 threshold
+for its 10 px text. It is a shared milestone status token, not presence, and was
+left alone.
+
+### Re-verification
+
+| Check | Result |
+|---|---|
+| Audit tests (3 files, 18 cases, real Redis and Postgres) | Pass, including a new re-assert case |
+| API suite | 629 pass, 207 skip, 0 fail |
+| Web suite | 264 pass, 0 fail |
+| `api:typecheck`, `web:typecheck` | Pass |
+| Biome over 853 files | Clean |
+| `api:build`, `web:build` | Pass |
+| `db:migrate` on the dev database | Applied migrations and granted `user_presence` to `app_tenant` |
+| Live UI | Dots render at 8 px on small avatars and 16 px on the profile, the DM header still switches Online to Active 12 minutes ago, and the sidebar dot keeps the brighter sidebar tone |
+
