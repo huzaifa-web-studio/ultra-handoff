@@ -20,6 +20,7 @@
  */
 
 import { Elysia, t } from "elysia";
+import { presenceDisconnected } from "../../services/presence";
 import { realtimeRegistry } from "../registry";
 import { connectionFor, readAuth } from "./connections";
 import type { RealtimeSocketData } from "./handshake";
@@ -79,7 +80,18 @@ export const realtimeRoutes = new Elysia({ name: "realtime" })
 		close(ws) {
 			const connection = connectionFor(ws.data);
 
-			if (connection) realtimeRegistry.remove(connection.id);
+			if (!connection) return;
+
+			realtimeRegistry.remove(connection.id);
+
+			/*
+			 * Presence is carried by the personal socket only. The check runs
+			 * after the index stops counting this socket, because presence asks
+			 * the registry whether any tab is left.
+			 */
+			if (!connection.projectId) {
+				presenceDisconnected(connection.organizationId, connection.userId);
+			}
 		},
 	})
 	/**
@@ -127,7 +139,18 @@ export const realtimeRoutes = new Elysia({ name: "realtime" })
 		close(ws) {
 			const connection = connectionFor(ws.data);
 
-			if (connection) realtimeRegistry.remove(connection.id);
+			if (!connection) return;
+
+			realtimeRegistry.remove(connection.id);
+
+			/*
+			 * Presence is carried by the personal socket only. The check runs
+			 * after the index stops counting this socket, because presence asks
+			 * the registry whether any tab is left.
+			 */
+			if (!connection.projectId) {
+				presenceDisconnected(connection.organizationId, connection.userId);
+			}
 		},
 	});
 

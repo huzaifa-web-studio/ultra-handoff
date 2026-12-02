@@ -22,14 +22,15 @@ import { randomUUID } from "node:crypto";
 export const REALTIME_PROTOCOL_VERSION = 1;
 
 /**
- * The two scopes one socket can carry.
+ * The three scopes one socket can carry.
  *
  * A project socket receives content for one project workspace: comments,
  * milestones and change requests. A user socket receives personal traffic:
- * notifications and read state for the signed in person. The discriminator is
+ * notifications and read state for the signed in person. A workspace scope
+ * carries events every member may see, such as presence. The discriminator is
  * additive so an existing project tab keeps working without a version bump.
  */
-export type RealtimeScope = "project" | "user";
+export type RealtimeScope = "project" | "user" | "organization";
 
 /**
  * Single Redis channel every API instance publishes to.
@@ -64,6 +65,21 @@ export function userTopic(organizationId: string, userId: string): string {
 }
 
 /**
+ * Bun topic for every member of one workspace.
+ *
+ * Why a topic of its own: presence is one small frame per transition, addressed
+ * to everybody, not to one person. Publishing to the workspace topic is one
+ * publish and one local fan-out, where a per person publish would be one Redis
+ * write per member for every transition.
+ *
+ * A personal socket subscribes to this topic as well as its own. A project
+ * socket never does, so project traffic and workspace traffic stay separate.
+ */
+export function organizationTopic(organizationId: string): string {
+	return `organization:${organizationId}`;
+}
+
+/**
  * Every message the server may send.
  *
  * The comment and milestone names are declared now even though phases 1 and 2
@@ -94,6 +110,8 @@ export type RealtimeEventType =
 	| "conversation.member.changed"
 	| "presence.joined"
 	| "presence.left"
+	/** A workspace wide online or offline transition. */
+	| "presence.changed"
 	| "typing.started"
 	| "typing.stopped"
 	/** Personal traffic, always published on a user topic. */
@@ -165,6 +183,29 @@ export function createUserRealtimeEnvelope<T>(
 		scope: "user",
 		organizationId,
 		userId,
+		data,
+	};
+}
+
+/**
+ * Build a workspace envelope.
+ *
+ * Carries no user id: the frame is addressed to every member, and the payload
+ * says whose presence changed. The topic is derived from `organizationId`, so a
+ * socket subscribed to workspace A can never receive workspace B's frame.
+ */
+export function createOrganizationRealtimeEnvelope<T>(
+	organizationId: string,
+	type: RealtimeEventType,
+	data: T,
+): RealtimeEnvelope<T> {
+	return {
+		v: REALTIME_PROTOCOL_VERSION,
+		id: randomUUID(),
+		type,
+		at: new Date().toISOString(),
+		scope: "organization",
+		organizationId,
 		data,
 	};
 }
@@ -285,9 +326,23 @@ export function parseRealtimeEnvelope(value: unknown): RealtimeEnvelope | null {
 	if (
 		record.scope !== undefined &&
 		record.scope !== "project" &&
-		record.scope !== "user"
+		record.scope !== "user" &&
+		record.scope !== "organization"
 	) {
 		return null;
+	}
+
+	// A workspace envelope needs only its organization: the topic is derived
+	// from it and every member of that workspace may receive it.
+	if (record.scope === "organization") {
+		if (
+			typeof record.organizationId !== "string" ||
+			record.organizationId.length === 0
+		) {
+			return null;
+		}
+
+		return record as RealtimeEnvelope;
 	}
 
 	if (record.scope === "user") {

@@ -19,6 +19,7 @@ import { disablePush } from "#/features/notifications/push";
 import { NotificationRealtimeProvider } from "#/features/notifications/realtime";
 import { decideActiveWorkspace } from "#/features/organization/active-workspace";
 import { resetOrganizationDialog } from "#/features/organization/store";
+import { PresenceProvider } from "#/features/presence/provider";
 
 export const Route = createFileRoute("/_app")({
 	component: AppLayout,
@@ -204,42 +205,49 @@ function AppLayout() {
 			userId={session.user.id}
 		>
 			{/*
-			 * Fixed shell height, scrollable content.
-			 *
-			 * Why: pages that fill the viewport (the members and invitations
-			 * tables) need a definite height to size their cards against. With the
-			 * old `min-h-svh` shell and a document scroll, `h-full` on a page
-			 * resolved against an auto parent, so a table simply grew with its
-			 * rows. The shell now owns the viewport height and the content div is
-			 * the scroll container, which gives `h-full` a real number to resolve
-			 * against.
+			 * Presence sits inside the notification provider on purpose: that
+			 * provider owns the one personal socket, and presence subscribes to
+			 * its events instead of opening a second connection.
 			 */}
-			<SidebarProvider className="h-svh overflow-hidden">
-				<AppSidebar
-					user={{
-						name: session.user.name ?? session.user.email,
-						email: session.user.email,
-						avatar: session.user.image ?? undefined,
-					}}
-					onSignOut={handleSignOut}
-				/>
-				<SidebarInset>
-					<AppHeader />
-					{/*
-					 * SidebarInset already renders the <main> landmark, so the
-					 * scrollable content area is a plain div. It is also the scroll
-					 * container for every app page, which keeps the header fixed.
-					 */}
-					<div
-						className={cn(
-							"min-h-0 min-w-0 flex-1 overflow-y-auto",
-							isProjectWorkspace ? "p-0" : "p-8",
-						)}
-					>
-						<Outlet />
-					</div>
-				</SidebarInset>
-			</SidebarProvider>
+			<PresenceProvider orgSlug={activeOrgSlug ?? ""}>
+				{/*
+				 * Fixed shell height, scrollable content.
+				 *
+				 * Why: pages that fill the viewport (the members and invitations
+				 * tables) need a definite height to size their cards against. With the
+				 * old `min-h-svh` shell and a document scroll, `h-full` on a page
+				 * resolved against an auto parent, so a table simply grew with its
+				 * rows. The shell now owns the viewport height and the content div is
+				 * the scroll container, which gives `h-full` a real number to resolve
+				 * against.
+				 */}
+				<SidebarProvider className="h-svh overflow-hidden">
+					<AppSidebar
+						user={{
+							name: session.user.name ?? session.user.email,
+							email: session.user.email,
+							avatar: session.user.image ?? undefined,
+						}}
+						onSignOut={handleSignOut}
+					/>
+					<SidebarInset>
+						<AppHeader />
+						{/*
+						 * SidebarInset already renders the <main> landmark, so the
+						 * scrollable content area is a plain div. It is also the scroll
+						 * container for every app page, which keeps the header fixed.
+						 */}
+						<div
+							className={cn(
+								"min-h-0 min-w-0 flex-1 overflow-y-auto",
+								isProjectWorkspace ? "p-0" : "p-8",
+							)}
+						>
+							<Outlet />
+						</div>
+					</SidebarInset>
+				</SidebarProvider>
+			</PresenceProvider>
 		</NotificationRealtimeProvider>
 	);
 }

@@ -32,6 +32,7 @@ import { notificationRoutes } from "./routes/notifications";
 import { organizationRoutes } from "./routes/organization";
 import { overviewRoutes } from "./routes/overview";
 import { peopleRoutes } from "./routes/people";
+import { presenceRoutes } from "./routes/presence";
 import { projectRoutes } from "./routes/projects";
 import { pushRoutes } from "./routes/push";
 import { uploadRoutes } from "./routes/uploads";
@@ -74,6 +75,9 @@ async function buildApp() {
 		.use(memberRoutes)
 		// One member's profile, read by hover cards and the profile page.
 		.use(peopleRoutes)
+		// Workspace presence: one snapshot of who is online and when the rest
+		// were last seen (tenant scoped).
+		.use(presenceRoutes)
 		// Project list, lifecycle and project membership (tenant scoped).
 		.use(projectRoutes)
 		// Milestones inside a project (tenant scoped).
@@ -161,6 +165,7 @@ export type {
 	MilestoneUpdatedPayload,
 	NotificationCreatedPayload,
 	NotificationReadPayload,
+	PresenceChangedPayload,
 	RealtimeChangeRequest,
 	RealtimeComment,
 	RealtimeConversationMessage,

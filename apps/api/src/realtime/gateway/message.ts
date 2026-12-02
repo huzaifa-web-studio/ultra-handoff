@@ -12,6 +12,7 @@ import { withTenant } from "../../db/tenant";
 import { realtimeEnv } from "../../lib/env";
 import { loadTypingTargets } from "../../services/conversation";
 import { milestoneExistsInProject } from "../../services/milestone";
+import { presenceHeartbeat } from "../../services/presence";
 import { publishRealtimeEvent, publishUserEvent } from "../bus";
 import { parseInboundMessage } from "../protocol";
 import { realtimeRegistry } from "../registry";
@@ -78,6 +79,14 @@ export async function handleMessage(
 					at: new Date().toISOString(),
 				});
 			} else {
+				/*
+				 * The personal ping is also the presence heartbeat. Piggybacking
+				 * on a frame the browser already sends means presence adds no
+				 * traffic and no timer of its own; the throttle inside the
+				 * service decides how often anything is actually written.
+				 */
+				presenceHeartbeat(connection.organizationId, connection.userId);
+
 				sendUserEnvelope(
 					ws,
 					connection.organizationId,

@@ -9,7 +9,8 @@
 
 import { randomUUID } from "node:crypto";
 import { realtimeEnv } from "../../lib/env";
-import { projectTopic, userTopic } from "../protocol";
+import { presenceConnected } from "../../services/presence";
+import { organizationTopic, projectTopic, userTopic } from "../protocol";
 import { type RealtimeConnection, realtimeRegistry } from "../registry";
 import { sendEnvelope, sendUserEnvelope } from "./connections";
 import type {
@@ -49,6 +50,9 @@ export function openConnection(
 		ws.subscribe(projectTopic(auth.projectId));
 	} else {
 		ws.subscribe(userTopic(auth.tenant.organizationId, auth.tenant.userId));
+		// Presence is workspace wide, so the personal socket also listens on
+		// the workspace topic. A project socket stays out of it on purpose.
+		ws.subscribe(organizationTopic(auth.tenant.organizationId));
 	}
 
 	// Stable for the life of this socket, unlike the wrapper Elysia creates
@@ -76,5 +80,12 @@ export function openConnection(
 				pingIntervalMs: realtimeEnv.pingIntervalMs,
 			},
 		);
+
+		/*
+		 * Mark the person online after the ready frame, never before. Presence
+		 * is an enhancement, and a slow Redis must not delay the frame that
+		 * tells the browser the stream works.
+		 */
+		presenceConnected(auth.tenant.organizationId, auth.tenant.userId);
 	}
 }

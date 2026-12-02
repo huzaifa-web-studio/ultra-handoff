@@ -235,4 +235,41 @@ describe("RealtimeRegistry", () => {
 		expect(retired).toEqual([{ code: 4403, reason: "membership revoked" }]);
 		expect(kept).toHaveLength(0);
 	});
+
+	/**
+	 * Presence asks this index two questions: "does this person still have a
+	 * tab open on this process" and "is that scoped to this workspace". Both
+	 * wrong answers are visible bugs, one as a flickering dot and the other as
+	 * one workspace seeing another's people.
+	 */
+	it("indexes personal sockets per person and workspace", () => {
+		const registry = createRealtimeRegistry();
+
+		registry.add(
+			createConnection({ id: "tab-1", userId: "user-1", projectId: undefined }),
+		);
+		registry.add(
+			createConnection({ id: "tab-2", userId: "user-1", projectId: undefined }),
+		);
+
+		expect(registry.presenceConnections("org-1", "user-1")).toHaveLength(2);
+		expect(registry.presenceConnections("org-2", "user-1")).toHaveLength(0);
+		expect(registry.presenceConnections("org-1", "user-2")).toHaveLength(0);
+
+		registry.remove("tab-1");
+
+		expect(registry.presenceConnections("org-1", "user-1")).toHaveLength(1);
+
+		registry.remove("tab-2");
+
+		expect(registry.presenceConnections("org-1", "user-1")).toHaveLength(0);
+	});
+
+	it("does not count a project socket as personal presence", () => {
+		const registry = createRealtimeRegistry();
+
+		registry.add(createConnection({ projectId: "project-1" }));
+
+		expect(registry.presenceConnections("org-1", "user-1")).toHaveLength(0);
+	});
 });

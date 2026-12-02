@@ -9,7 +9,9 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+	createOrganizationRealtimeEnvelope,
 	createRealtimeEnvelope,
+	organizationTopic,
 	parseInboundMessage,
 	parseRealtimeEnvelope,
 	projectTopic,
@@ -33,6 +35,26 @@ describe("realtime protocol", () => {
 	it("names one topic per project", () => {
 		expect(projectTopic("project-1")).toBe("project:project-1");
 		expect(projectTopic("project-1")).not.toBe(projectTopic("project-2"));
+	});
+
+	it("names one topic per workspace", () => {
+		expect(organizationTopic("org-1")).toBe("organization:org-1");
+		expect(organizationTopic("org-1")).not.toBe(organizationTopic("org-2"));
+	});
+
+	it("builds a workspace envelope with no recipient", () => {
+		const envelope = createOrganizationRealtimeEnvelope(
+			"org-1",
+			"presence.changed",
+			{ userId: "user-1", online: true, lastSeenAt: new Date(0).toISOString() },
+		);
+
+		expect(envelope.scope).toBe("organization");
+		expect(envelope.organizationId).toBe("org-1");
+		// A workspace frame is addressed to everybody, so naming one recipient
+		// would be a bug that a client might trust.
+		expect(envelope.userId).toBeUndefined();
+		expect(envelope.projectId).toBeUndefined();
 	});
 });
 
@@ -143,5 +165,37 @@ describe("parseRealtimeEnvelope", () => {
 		expect(parseRealtimeEnvelope(null)).toBeNull();
 		expect(parseRealtimeEnvelope("event")).toBeNull();
 		expect(parseRealtimeEnvelope([])).toBeNull();
+	});
+
+	it("accepts a workspace envelope with only an organization", () => {
+		const envelope: RealtimeEnvelope = {
+			v: REALTIME_PROTOCOL_VERSION,
+			id: "event-2",
+			type: "presence.changed",
+			at: new Date().toISOString(),
+			scope: "organization",
+			organizationId: "org-1",
+			data: {},
+		};
+
+		expect(parseRealtimeEnvelope(envelope)).toEqual(envelope);
+	});
+
+	it("rejects a workspace envelope without an organization", () => {
+		const envelope: RealtimeEnvelope = {
+			v: REALTIME_PROTOCOL_VERSION,
+			id: "event-3",
+			type: "presence.changed",
+			at: new Date().toISOString(),
+			scope: "organization",
+			organizationId: "",
+			data: {},
+		};
+
+		expect(parseRealtimeEnvelope(envelope)).toBeNull();
+	});
+
+	it("rejects an unknown scope", () => {
+		expect(parseRealtimeEnvelope({ ...valid, scope: "team" })).toBeNull();
 	});
 });

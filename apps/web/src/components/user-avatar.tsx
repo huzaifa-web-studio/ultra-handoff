@@ -11,6 +11,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@org/ui/components/avatar";
 import { cn } from "cn";
 
+import { PresenceDot } from "#/components/presence-dot";
 import { resolveAssetUrl } from "#/lib/files";
 import { initialsFor } from "#/lib/initials";
 
@@ -26,6 +27,12 @@ type UserAvatarProps = {
 	 */
 	shape?: "circle" | "square";
 	className?: string;
+	/** Person id. Required for the online dot, ignored for organizations. */
+	userId?: string | null;
+	/** Draw the online dot when this person is present. */
+	presence?: boolean;
+	/** Ring colour of the dot, to match the surface behind the avatar. */
+	presenceRingClassName?: string;
 };
 
 export function UserAvatar({
@@ -34,6 +41,9 @@ export function UserAvatar({
 	size = "default",
 	shape = "circle",
 	className,
+	userId,
+	presence = false,
+	presenceRingClassName,
 }: UserAvatarProps) {
 	const resolvedSrc = resolveAssetUrl(src);
 	const square = shape === "square";
@@ -58,6 +68,13 @@ export function UserAvatar({
 			<AvatarFallback className={square ? "rounded-none" : undefined}>
 				{initialsFor(name)}
 			</AvatarFallback>
+			{presence && (
+				<PresenceDot
+					userId={userId}
+					ringClassName={presenceRingClassName}
+					label
+				/>
+			)}
 		</Avatar>
 	);
 }

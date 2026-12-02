@@ -368,6 +368,11 @@ export function ConversationView({
 					color={conversation?.avatarColor}
 					scope={scope}
 					status={status}
+					presenceUserId={
+						scope === "direct" && !typingLabel
+							? (counterpart?.userId ?? null)
+							: null
+					}
 				/>
 
 				{scope === "group" && conversation && (

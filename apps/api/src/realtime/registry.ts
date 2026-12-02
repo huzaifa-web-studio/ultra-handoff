@@ -56,6 +56,11 @@ function milestoneKey(projectId: string, milestoneId: string): string {
 	return `${projectId}:${milestoneId}`;
 }
 
+/** Key for the personal presence index. */
+function presenceUserKey(organizationId: string, userId: string): string {
+	return `${organizationId}:${userId}`;
+}
+
 /**
  * Close code used when a membership change revokes a connection.
  *
@@ -68,6 +73,15 @@ export class RealtimeRegistry {
 	private readonly byId = new Map<string, RealtimeConnection>();
 	private readonly byProject = new Map<string, Set<string>>();
 	private readonly byMilestone = new Map<string, Set<string>>();
+	/**
+	 * Personal sockets per person per workspace.
+	 *
+	 * Why a second index: presence has to answer "does this process still hold a
+	 * socket for this person" in O(1), and that question is asked on every open
+	 * and every close. Project sockets are deliberately absent: one person can
+	 * have several project tabs, and presence is carried by the personal socket.
+	 */
+	private readonly byPresenceUser = new Map<string, Set<string>>();
 
 	/** Register a live connection and index it. */
 	add(connection: RealtimeConnection): void {
@@ -75,7 +89,13 @@ export class RealtimeRegistry {
 
 		// A personal socket has no project index. Presence and project fan-out
 		// must never see it.
-		if (!connection.projectId) return;
+		if (!connection.projectId) {
+			const key = presenceUserKey(connection.organizationId, connection.userId);
+			const sockets = this.byPresenceUser.get(key) ?? new Set();
+			sockets.add(connection.id);
+			this.byPresenceUser.set(key, sockets);
+			return;
+		}
 
 		const project = this.byProject.get(connection.projectId) ?? new Set();
 		project.add(connection.id);
@@ -100,6 +120,16 @@ export class RealtimeRegistry {
 				project.delete(id);
 
 				if (project.size === 0) this.byProject.delete(connection.projectId);
+			}
+		} else {
+			// Personal socket: drop it from the presence index.
+			const key = presenceUserKey(connection.organizationId, connection.userId);
+			const sockets = this.byPresenceUser.get(key);
+
+			if (sockets) {
+				sockets.delete(id);
+
+				if (sockets.size === 0) this.byPresenceUser.delete(key);
 			}
 		}
 
@@ -170,6 +200,34 @@ export class RealtimeRegistry {
 	/** Connections currently attached to one project. */
 	projectConnections(projectId: string): RealtimeConnection[] {
 		const ids = this.byProject.get(projectId);
+
+		if (!ids) return [];
+
+		const result: RealtimeConnection[] = [];
+
+		for (const id of ids) {
+			const connection = this.byId.get(id);
+
+			if (connection) result.push(connection);
+		}
+
+		return result;
+	}
+
+	/**
+	 * Personal sockets this process holds for one person in one workspace.
+	 *
+	 * Why the caller needs it: presence must not go offline while another tab is
+	 * open on this instance. Empty means the process has nothing left, which is
+	 * the only case where the Redis heartbeat decides.
+	 */
+	presenceConnections(
+		organizationId: string,
+		userId: string,
+	): RealtimeConnection[] {
+		const ids = this.byPresenceUser.get(
+			presenceUserKey(organizationId, userId),
+		);
 
 		if (!ids) return [];
 
@@ -291,6 +349,7 @@ export class RealtimeRegistry {
 		this.byId.clear();
 		this.byProject.clear();
 		this.byMilestone.clear();
+		this.byPresenceUser.clear();
 	}
 }
 

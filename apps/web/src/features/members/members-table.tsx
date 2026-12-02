@@ -226,6 +226,7 @@ export function MembersTable({
 							size="sm"
 							name={row.original.name}
 							src={row.original.image}
+							presence
 						/>
 						<div className="flex min-w-0 flex-col">
 							<span
@@ -497,5 +498,5 @@ function MemberStatus({ member }: { member: MemberRow }) {
 		return <Badge className="bg-warning-bg text-warning">Unverified</Badge>;
 	}
 
-	return <Badge className="bg-success-bg text-success">Active</Badge>;
+	return <Badge className="bg-success-bg text-success">Verified</Badge>;
 }

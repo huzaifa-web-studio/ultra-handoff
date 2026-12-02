@@ -17,6 +17,7 @@ import { authErrorMessage, readAuthErrorCode } from "../lib/auth-error";
 import type { BulkItemResult, BulkResult } from "../lib/bulk-result";
 import type { TenantContext } from "../middleware/tenant";
 import { publishMemberRevocation } from "../realtime/bus";
+import { deleteLastSeen, forgetPresence } from "./presence";
 import { syncOrganizationOwnerToProjects } from "./project";
 
 /**
@@ -456,6 +457,19 @@ export async function bulkRemoveMembers(
 				organizationId: tenant.organizationId,
 				userId: member.userId,
 			}).catch(() => undefined);
+
+			/*
+			 * Presence follows the membership. Clearing the live heartbeat hides
+			 * the dot immediately, and dropping the row keeps the snapshot from
+			 * reporting somebody who is no longer in the workspace. Both are
+			 * fire and forget: the removal already succeeded.
+			 */
+			void forgetPresence(tenant.organizationId, member.userId);
+			void deleteLastSeen(
+				tenant.organizationId,
+				member.userId,
+				tenant.userId,
+			).catch(() => undefined);
 
 			if (isOwnerRole(member.role)) {
 				ownersRemaining -= 1;

@@ -16,6 +16,7 @@ import { MessageSquareIcon } from "lucide-react";
 
 import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type { EntityAvatarKind } from "#/components/identity/types";
+import { PresenceDot, PresenceStatus } from "#/components/presence-dot";
 import { initialsFor } from "#/lib/initials";
 
 export function ConversationIdentity({
@@ -27,6 +28,7 @@ export function ConversationIdentity({
 	color,
 	scope,
 	status,
+	presenceUserId,
 }: {
 	name: string;
 	image: string | null;
@@ -36,6 +38,13 @@ export function ConversationIdentity({
 	color?: string | null;
 	scope: "direct" | "group" | "project";
 	status: string;
+	/**
+	 * The other person in a direct chat, when the header should show presence.
+	 *
+	 * The view passes this only while nothing more urgent is happening (typing
+	 * wins), so the header can render the live line without owning the state.
+	 */
+	presenceUserId?: string | null;
 }) {
 	return (
 		<>
@@ -56,10 +65,13 @@ export function ConversationIdentity({
 					<MessageSquareIcon aria-hidden className="size-4" />
 				</span>
 			) : (
-				<Avatar size="sm">
-					{image && <AvatarImage src={image} alt="" />}
-					<AvatarFallback>{initialsFor(name)}</AvatarFallback>
-				</Avatar>
+				<span className="relative inline-flex shrink-0">
+					<Avatar size="sm">
+						{image && <AvatarImage src={image} alt="" />}
+						<AvatarFallback>{initialsFor(name)}</AvatarFallback>
+					</Avatar>
+					<PresenceDot userId={presenceUserId} />
+				</span>
 			)}
 
 			<div className="flex min-w-0 flex-1 flex-col">
@@ -67,7 +79,11 @@ export function ConversationIdentity({
 					{scope === "group" ? `# ${name}` : name}
 				</p>
 				<p className="truncate text-xs text-app-text-muted" aria-live="polite">
-					{status}
+					{scope === "direct" && presenceUserId ? (
+						<PresenceStatus userId={presenceUserId} />
+					) : (
+						status
+					)}
 				</p>
 			</div>
 		</>

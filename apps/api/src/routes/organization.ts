@@ -21,6 +21,7 @@ import {
 	getOrganizationSlug,
 	resolveSignInOrganization,
 } from "../services/organization.service";
+import { deleteLastSeen, forgetPresence } from "../services/presence";
 import { deletePreviousOrgLogo } from "../services/upload.service";
 
 export const organizationRoutes = new Elysia()
@@ -51,6 +52,18 @@ export const organizationRoutes = new Elysia()
 				tenant.organizationId,
 				tenant.userId,
 			);
+
+			/*
+			 * Presence follows the membership here too. The leave endpoint has
+			 * no hook of its own, exactly like the channel cleanup above, so
+			 * both writes happen in this request.
+			 */
+			void forgetPresence(tenant.organizationId, tenant.userId);
+			void deleteLastSeen(
+				tenant.organizationId,
+				tenant.userId,
+				tenant.userId,
+			).catch(() => undefined);
 
 			return { status: "ok" as const };
 		},

@@ -43,4 +43,9 @@ export const TENANT_TABLES: readonly string[] = [
 	 * user-only policy in src/db/rls.ts instead of `tenantIsolation`.
 	 */
 	"push_subscription",
+	/**
+	 * One row per person per workspace, so "last seen" survives a restart.
+	 * The live online flag is Redis state and never a row.
+	 */
+	"user_presence",
 ];

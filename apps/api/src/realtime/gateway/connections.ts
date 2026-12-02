@@ -9,6 +9,7 @@
  */
 
 import { realtimeEnv } from "../../lib/env";
+import { presenceDisconnected } from "../../services/presence";
 import {
 	createRealtimeEnvelope,
 	createUserRealtimeEnvelope,
@@ -81,7 +82,14 @@ export function retire(
 	code: number,
 	reason: string,
 ): void {
+	// Presence must see the close after the index stops counting this socket.
+	const personal = connection.projectId === undefined;
+
 	realtimeRegistry.remove(connection.id);
+
+	if (personal) {
+		presenceDisconnected(connection.organizationId, connection.userId);
+	}
 
 	try {
 		connection.socket.close(code, reason);

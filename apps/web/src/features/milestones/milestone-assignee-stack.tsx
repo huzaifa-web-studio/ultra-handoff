@@ -68,6 +68,7 @@ export function MilestoneAssigneeStack({
 						name={assignee.name}
 						src={assignee.image}
 						className={avatarClass}
+						presence
 					/>
 				) : (
 					<UserAvatar
@@ -76,6 +77,8 @@ export function MilestoneAssigneeStack({
 						name={assignee.name}
 						src={assignee.image}
 						className={avatarClass}
+						userId={assignee.userId}
+						presence
 					/>
 				);
 			})}

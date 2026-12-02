@@ -21,8 +21,10 @@ import Redis from "ioredis";
 import { getRedis, redisConnectionOptions } from "../lib/redis";
 import { type MemberRevocation, REALTIME_CONTROL_CHANNEL } from "./control";
 import {
+	createOrganizationRealtimeEnvelope,
 	createRealtimeEnvelope,
 	createUserRealtimeEnvelope,
+	organizationTopic,
 	parseRealtimeEnvelope,
 	projectTopic,
 	REALTIME_CHANNEL,
@@ -103,6 +105,15 @@ function deliverLocally(raw: string): void {
 		if (!envelope.organizationId || !envelope.userId) return;
 
 		localPublisher(userTopic(envelope.organizationId, envelope.userId), raw);
+		return;
+	}
+
+	// A workspace envelope is addressed to every member. The topic is derived
+	// from the organization, which is also what keeps it tenant safe.
+	if (envelope.scope === "organization") {
+		if (!envelope.organizationId) return;
+
+		localPublisher(organizationTopic(envelope.organizationId), raw);
 		return;
 	}
 
@@ -207,6 +218,24 @@ export async function publishUserEvent<T>(
 	await publishRaw(
 		JSON.stringify(
 			createUserRealtimeEnvelope(organizationId, userId, type, data),
+		),
+	);
+}
+
+/**
+ * Publish one event to every member of one workspace.
+ *
+ * Same degraded rules as the other publishers: a Redis outage falls back to the
+ * local process, and a failed publish never fails the work that triggered it.
+ */
+export async function publishOrganizationEvent<T>(
+	organizationId: string,
+	type: RealtimeEventType,
+	data: T,
+): Promise<void> {
+	await publishRaw(
+		JSON.stringify(
+			createOrganizationRealtimeEnvelope(organizationId, type, data),
 		),
 	);
 }

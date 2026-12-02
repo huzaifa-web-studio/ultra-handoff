@@ -90,6 +90,15 @@
 
 	--color-success: var(--status-success);
 	--color-success-bg: var(--status-success-bg);
+	/*
+	 * Presence dot.
+	 *
+	 * Why its own token: `success` is tuned for text on a panel. The sidebar is
+	 * a fixed dark forest in both themes, so a dot drawn there needs a lighter
+	 * green to stay visible against it.
+	 */
+	--color-presence-online: var(--presence-online);
+	--color-presence-online-sidebar: var(--presence-online-sidebar);
 	--color-warning: var(--status-warning);
 	--color-warning-bg: var(--status-warning-bg);
 	--color-danger: var(--status-danger);
@@ -188,6 +197,10 @@
 	--status-neutral: #58645d;
 	--status-neutral-bg: #ebeee8;
 
+	/* Presence dot: readable on a light panel, and brighter on the sidebar. */
+	--presence-online: #2f7651;
+	--presence-online-sidebar: #8fd8ab;
+
 	/* Milestone statuses (AA contrast on their own background) */
 	--milestone-todo: #333f38;
 	--milestone-todo-bg: #e4e2d8;
@@ -273,6 +286,10 @@
 	--status-info-bg: #152f3a;
 	--status-neutral: #c3ccc6;
 	--status-neutral-bg: #253029;
+
+	/* Presence dot: both surfaces are dark here, so one light green works. */
+	--presence-online: #8fd8ab;
+	--presence-online-sidebar: #8fd8ab;
 
 	/* Milestone statuses (AA contrast on their own background) */
 	--milestone-todo: #cfd6cf;

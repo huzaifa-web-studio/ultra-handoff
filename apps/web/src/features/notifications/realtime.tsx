@@ -26,6 +26,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { messagesKey } from "#/features/messages/keys";
+import { presenceKey } from "#/features/presence/keys";
 import {
 	acquireUserRealtimeSocket,
 	type RealtimeStatus,
@@ -149,6 +150,11 @@ export function NotificationRealtimeProvider({
 			if (status === "open" && !wasOpen) {
 				void queryClient.invalidateQueries({
 					queryKey: notificationsKey(orgSlug),
+				});
+				// Presence frames are fire and forget, so a reconnect is the one
+				// moment a snapshot may be stale without an event coming.
+				void queryClient.invalidateQueries({
+					queryKey: presenceKey(orgSlug),
 				});
 			}
 		});

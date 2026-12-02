@@ -38,6 +38,7 @@ import {
 	type EntityIdentity,
 	toEntityIdentity,
 } from "#/components/identity/types";
+import { PresenceDot } from "#/components/presence-dot";
 import { authClient } from "#/features/auth/client";
 import { initialsFor } from "#/lib/initials";
 import type { ChannelSummary } from "./api";
@@ -687,12 +688,15 @@ function MembersCard({
 						key={participant.userId}
 						className="flex flex-wrap items-center gap-2 border-b border-app-border px-3 py-2 last:border-b-0"
 					>
-						<Avatar size="sm">
-							{participant.image && (
-								<AvatarImage src={participant.image} alt="" />
-							)}
-							<AvatarFallback>{initialsFor(participant.name)}</AvatarFallback>
-						</Avatar>
+						<span className="relative inline-flex shrink-0">
+							<Avatar size="sm">
+								{participant.image && (
+									<AvatarImage src={participant.image} alt="" />
+								)}
+								<AvatarFallback>{initialsFor(participant.name)}</AvatarFallback>
+							</Avatar>
+							<PresenceDot userId={participant.userId} />
+						</span>
 						<span className="min-w-0 flex-1">
 							<span className="block truncate text-sm text-app-text">
 								{participant.name}

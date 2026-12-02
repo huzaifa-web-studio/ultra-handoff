@@ -200,6 +200,57 @@ with `apps/web/public/sw.js` when the tab is closed. Push subscriptions live in
 `push_subscription`, which is personal data protected by a user-only policy and
 `withUser`, not the tenant policy.
 
+## Presence and Last Seen
+
+Presence answers two different questions, and they are stored apart on purpose.
+
+"Is this person in the app right now" lives in Redis, not in a row. Each
+workspace has one hash, `presence:online:<organizationId>`, mapping a person to
+the epoch ms of their last heartbeat. An entry counts as online while it is
+inside a 120 second window, so a crashed instance or a killed tab disappears on
+its own instead of leaving somebody green forever. The hash has a thirty minute
+safety expiry, refreshed by every heartbeat.
+
+"When was this person last around" lives in `user_presence`, one row per person
+per workspace with a unique `(organization_id, user_id)` index. It survives a
+restart and a deploy, which a Redis flush does not. The row is removed when the
+membership is removed or the person leaves, so a former member cannot linger in
+a snapshot.
+
+Writing is deliberately coarse:
+
+- opening a personal socket writes the heartbeat, upserts last seen and
+  publishes an online transition
+- the existing 20 second client `ping` is the heartbeat. It writes Redis at most
+  once per 45 seconds and Postgres at most once per 5 minutes per person
+- closing the last socket waits 20 seconds, then checks again. A reconnect
+  cancels the timer, another local tab keeps the person online, and a newer
+  Redis timestamp proves another replica is still holding a socket
+
+So presence adds no client frames, no client timers and at most about twelve
+Postgres writes per hour per active person, regardless of tab count.
+
+Reading is one snapshot and then deltas. `GET /orgs/:orgSlug/presence` merges
+the stored rows with the live Redis hash and caches the result for five seconds.
+The browser fetches it on load, then refreshes every five minutes while the tab
+is visible, on window focus and when the personal socket reconnects. It is never
+requested per avatar, per hover or per profile open.
+
+Transitions ride the personal socket through a third envelope scope,
+`organization`. A personal socket subscribes to its user topic and its workspace
+topic, so one publish reaches every member and a project socket never receives
+workspace traffic. The envelope carries no recipient; the payload names whose
+presence changed. The web store is an external `useSyncExternalStore` map with a
+per-user selector, so one person going offline repaints only the avatars that
+render that person.
+
+The UI shows a dot on direct message rows, the direct message header, the member
+hover card, the profile header, the members table, channel member lists and
+milestone assignee stacks. Every text surface reads "Online" or
+"Active 12 minutes ago", with the absolute day month year value in the hover
+title. A Redis outage degrades to offline with the stored last seen still shown;
+it never fails a socket frame or a page.
+
 ## Direct Messages
 
 Conversations are workspace scoped, not project scoped, and they are stored

@@ -39,6 +39,7 @@ import {
 import { Focusable } from "react-aria-components";
 
 import { useHoverCardSuppressed } from "#/components/hover-card-suppression";
+import { PresenceStatus } from "#/components/presence-dot";
 import { RoleChip } from "#/components/role-chip";
 import { UserAvatar } from "#/components/user-avatar";
 import { authClient } from "#/features/auth/client";
@@ -54,6 +55,10 @@ type MemberAvatarProps = {
 	size?: "sm" | "default" | "lg" | "xl";
 	shape?: "circle" | "square";
 	className?: string;
+	/** Draw the online dot. Opt in, so avatars in dense lists stay quiet. */
+	presence?: boolean;
+	/** Ring colour of the dot, to match the surface behind the avatar. */
+	presenceRingClassName?: string;
 };
 
 /** How long the pointer must rest before the card opens. */
@@ -69,6 +74,8 @@ export function MemberAvatar({
 	size = "default",
 	shape = "circle",
 	className,
+	presence = false,
+	presenceRingClassName,
 }: MemberAvatarProps) {
 	const { data: activeOrg } = authClient.useActiveOrganization();
 	const orgSlug = activeOrg?.slug ?? "";
@@ -80,6 +87,9 @@ export function MemberAvatar({
 			size={size}
 			shape={shape}
 			className={className}
+			userId={userId}
+			presence={presence}
+			presenceRingClassName={presenceRingClassName}
 		/>
 	);
 
@@ -291,7 +301,13 @@ function MemberProfileCard({
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-start gap-3">
-				<UserAvatar src={profile.image} name={profile.name} size="lg" />
+				<UserAvatar
+					src={profile.image}
+					name={profile.name}
+					size="lg"
+					userId={profile.userId}
+					presence
+				/>
 				<div className="min-w-0 flex-1">
 					<p className="truncate text-sm font-semibold text-app-text">
 						{profile.name}
@@ -301,8 +317,12 @@ function MemberProfileCard({
 							{profile.jobTitle}
 						</p>
 					)}
-					<div className="mt-1">
+					<div className="mt-1 flex flex-wrap items-center gap-2">
 						<RoleChip role={profile.role} />
+						<PresenceStatus
+							userId={profile.userId}
+							className="text-xs text-app-text-muted"
+						/>
 					</div>
 				</div>
 			</div>

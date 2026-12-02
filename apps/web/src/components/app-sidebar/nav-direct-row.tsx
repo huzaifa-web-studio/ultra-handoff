@@ -15,6 +15,7 @@ import { SidebarMenuButton, SidebarMenuItem } from "@org/ui/components/sidebar";
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import type * as React from "react";
+import { PresenceDot } from "#/components/presence-dot";
 import type { ConversationSummary } from "#/features/messages/api";
 import { formatCommentTime } from "#/lib/date";
 import {
@@ -88,6 +89,15 @@ export function NavDirectRow({
 						)}
 						<AvatarFallback>{initials(name)}</AvatarFallback>
 					</Avatar>
+					{/*
+					 * The sidebar is always the dark forest surface, so the dot
+					 * uses the brighter tone and a ring that matches the rail.
+					 */}
+					<PresenceDot
+						userId={conversation.counterpart?.userId}
+						ringClassName="ring-sidebar"
+						className="top-0 right-0 bottom-auto bg-presence-online-sidebar"
+					/>
 					{unread && (
 						<span
 							aria-hidden

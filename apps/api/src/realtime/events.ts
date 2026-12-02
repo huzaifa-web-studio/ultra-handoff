@@ -177,6 +177,15 @@ export type NotificationCreatedPayload = NotificationDelivery;
 /** A read action, so the same person's other tabs update their badge. */
 export type NotificationReadPayload = { unread: number };
 
+/**
+ * One workspace presence transition.
+ *
+ * Re-exported from the presence service so the web app can import every realtime
+ * payload from one module, exactly like the notification payloads. It carries no
+ * project: presence belongs to the workspace, not to a single project.
+ */
+export type { PresenceChangedPayload } from "../services/presence";
+
 /** A discussion cursor moved, so another tab refreshes its unread state. */
 export type CommentReadPayload = {
 	projectId: string;

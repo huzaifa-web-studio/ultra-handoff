@@ -262,10 +262,22 @@ export class RealtimeSocket {
 		// vice versa.
 		if (this.scope.kind === "project") {
 			if (record.scope === "user") return;
+			if (record.scope === "organization") return;
 			if (record.projectId !== this.scope.projectId) return;
 		} else {
-			if (record.scope !== "user") return;
-			if (record.userId !== this.scope.userId) return;
+			/*
+			 * A workspace envelope is accepted on a personal socket without an
+			 * id comparison. The server never sends one over a user topic: the
+			 * envelope is routed by its own `organizationId`, so a socket can
+			 * only receive the workspace it subscribed to. Presence is the only
+			 * event with this scope today.
+			 */
+			if (record.scope !== "user" && record.scope !== "organization") {
+				return;
+			}
+			if (record.scope === "user" && record.userId !== this.scope.userId) {
+				return;
+			}
 			if (
 				record.organizationId !== undefined &&
 				typeof record.organizationId !== "string"

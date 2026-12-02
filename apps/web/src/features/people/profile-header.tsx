@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
+import { PresenceStatus } from "#/components/presence-dot";
 import { RoleChip } from "#/components/role-chip";
 import { UserAvatar } from "#/components/user-avatar";
 import { formatDate } from "#/lib/date";
@@ -59,6 +60,8 @@ export function ProfileHeader({ profile }: { profile: MemberProfile }) {
 				size="xl"
 				src={profile.image}
 				name={profile.name}
+				userId={profile.userId}
+				presence
 				className="mx-auto sm:mx-0"
 			/>
 
@@ -80,6 +83,11 @@ export function ProfileHeader({ profile }: { profile: MemberProfile }) {
 								{profile.jobTitle}
 							</p>
 						)}
+
+						<PresenceStatus
+							userId={profile.userId}
+							className="mt-1 text-sm text-app-text-muted"
+						/>
 					</div>
 
 					{profile.isSelf && (
