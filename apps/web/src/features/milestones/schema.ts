@@ -82,6 +82,16 @@ export const MILESTONE_ESTIMATE_MAX = 60_000;
 /** Longest search text the API accepts. */
 export const MILESTONE_SEARCH_MAX = 100;
 
+/** Delivery phase bounds, mirrored from the API. */
+export const MILESTONE_PHASE_MIN = 1;
+export const MILESTONE_PHASE_MAX = 999;
+
+/** Longest version label, mirrored from the API. */
+export const MILESTONE_VERSION_MAX = 32;
+
+/** Version shape, mirrored from the API. */
+export const MILESTONE_VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+
 /**
  * How far before today a milestone date may be scheduled, in years.
  *
@@ -120,12 +130,25 @@ export type MilestoneFilters = {
 	mine: boolean;
 	due: MilestoneDueFilter;
 	locked: MilestoneLockedFilter;
+	/** Delivery phase numbers. Empty means no phase filter. */
+	phaseNumbers: number[];
+	/** Exact version labels. Empty means no version filter. */
+	versions: string[];
+	/** Project tag ids. Empty means no tag filter. */
+	tagIds: string[];
 };
 
 /** The filters the board honours. Status is the columns, so it is absent. */
 export type MilestoneBoardFilters = Pick<
 	MilestoneFilters,
-	"search" | "assigneeUserIds" | "mine" | "due" | "locked"
+	| "search"
+	| "assigneeUserIds"
+	| "mine"
+	| "due"
+	| "locked"
+	| "phaseNumbers"
+	| "versions"
+	| "tagIds"
 >;
 
 /** The neutral filter set, used by the memory and by Clear filters. */
@@ -139,6 +162,9 @@ export const EMPTY_MILESTONE_FILTERS: MilestoneFilters = {
 	mine: false,
 	due: "any",
 	locked: "any",
+	phaseNumbers: [],
+	versions: [],
+	tagIds: [],
 };
 
 /** True when a value is one of the five statuses. */

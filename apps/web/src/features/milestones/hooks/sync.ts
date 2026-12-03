@@ -190,7 +190,17 @@ export function applyMilestoneEvent(
 				: current,
 	);
 
-	if (event.changed.includes("status")) {
+	/*
+	 * A status change moves a card between columns, which the board reducer
+	 * already handles, so only the list refetches. Phase, version and tag
+	 * changes can remove a card from a filtered board entirely, so both
+	 * surfaces refetch.
+	 */
+	const filterFields = ["phaseNumber", "version", "tags"];
+	if (event.changed.some((field) => filterFields.includes(field))) {
+		void queryClient.invalidateQueries(listQuery);
+		void queryClient.invalidateQueries(boardQuery);
+	} else if (event.changed.includes("status")) {
 		void queryClient.invalidateQueries(listQuery);
 	}
 }

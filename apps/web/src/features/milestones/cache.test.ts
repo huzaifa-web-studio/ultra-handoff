@@ -23,6 +23,11 @@ function makeMilestone(
 	return {
 		id: "milestone-1",
 		projectId: "project-1",
+		reference: "HND-4KQ7M",
+		branchName: "hnd-4kq7m",
+		phaseNumber: null,
+		version: null,
+		tags: [],
 		title: "Design",
 		status: "todo",
 		startDate: "2026-01-01",
@@ -48,6 +53,11 @@ function makePage(ids: string[], page = 1) {
 	return {
 		organizationId: "org-1",
 		projectId: "project-1",
+		reference: "HND-4KQ7M",
+		branchName: "hnd-4kq7m",
+		phaseNumber: null,
+		version: null,
+		tags: [],
 		milestones: ids.map((id) => makeMilestone({ id })),
 		viewer: {
 			userId: "user-1",

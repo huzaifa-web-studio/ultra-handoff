@@ -149,6 +149,68 @@ export function validateProjectSlug(slug: string): string {
 	return slug;
 }
 
+/** Longest accepted project link. */
+export const PROJECT_URL_MAX = 500;
+
+/**
+ * Validate one optional project link.
+ *
+ * Only http and https are accepted. `javascript:`, `data:` and every other
+ * scheme are rejected before a value can reach an anchor tag. Embedded
+ * credentials are rejected as well: a link that carries a password would be
+ * rendered and copied by everyone who can see the project.
+ *
+ * The value is stored as typed, after trimming, instead of being replaced by
+ * `URL.href`. That keeps a trailing path exactly as the author wrote it instead
+ * of adding a slash to a bare host.
+ */
+export function validateProjectUrl(
+	value: string | null | undefined,
+	label: string,
+): string | null {
+	if (value == null) return null;
+
+	const trimmed = value.trim();
+
+	if (trimmed.length === 0) return null;
+
+	if (trimmed.length > PROJECT_URL_MAX) {
+		throw new APIError("BAD_REQUEST", {
+			message: `${label} must be ${PROJECT_URL_MAX} characters or fewer.`,
+		});
+	}
+
+	let parsed: URL;
+
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		throw new APIError("BAD_REQUEST", {
+			message: `${label} must be a full URL such as https://example.com.`,
+		});
+	}
+
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+		throw new APIError("BAD_REQUEST", {
+			message: `${label} must start with http:// or https://.`,
+		});
+	}
+
+	if (parsed.username.length > 0 || parsed.password.length > 0) {
+		throw new APIError("BAD_REQUEST", {
+			message: `${label} cannot contain a username or password.`,
+		});
+	}
+
+	if (parsed.hostname.length === 0) {
+		throw new APIError("BAD_REQUEST", {
+			message: `${label} must include a host.`,
+		});
+	}
+
+	return trimmed;
+}
+
 /** True when the organization role may create projects. */
 export function canCreateProject(organizationRole: string): boolean {
 	return parseRoleList(organizationRole).some(

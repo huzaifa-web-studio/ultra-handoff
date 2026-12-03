@@ -51,18 +51,18 @@ export function MilestonePhaseCard({ phase }: { phase: MilestonePhase }) {
 
 	return (
 		<section
-			aria-label="Time in phases"
+			aria-label="Status history"
 			className="flex flex-col border border-app-border bg-app-panel-subtle"
 		>
 			<div className="flex items-center justify-between gap-2 px-3 py-2">
 				<div className="flex min-w-0 flex-col gap-0.5">
 					<span className="flex items-center gap-1.5 text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
 						<ClockIcon className="size-3.5" aria-hidden />
-						Time in phases
+						Status history
 					</span>
 					<span className="text-xs text-app-text">
 						{current
-							? `${formatDuration(current.durationSeconds)} in this phase`
+							? `${formatDuration(current.durationSeconds)} in this status`
 							: `${formatDuration(totalSeconds)} recorded`}
 					</span>
 				</div>

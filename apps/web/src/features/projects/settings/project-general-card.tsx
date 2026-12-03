@@ -14,6 +14,7 @@
 import { EntityAvatar } from "#/components/identity/entity-avatar";
 import type { ProjectDetailResponse, ProjectRow } from "../api";
 import { ProjectGeneralForm } from "../project-general-form";
+import { ProjectLinksList } from "../project-links";
 
 export function ProjectGeneralCard({
 	orgSlug,
@@ -36,7 +37,8 @@ export function ProjectGeneralCard({
 			<header className="border-b border-app-border p-4">
 				<h2 className="text-sm font-semibold text-app-text">General</h2>
 				<p className="mt-1 text-sm text-app-text-muted">
-					Update the project name, address, description and avatar.
+					Update the project name, address, description, avatar and delivery
+					links.
 				</p>
 			</header>
 
@@ -99,6 +101,13 @@ function ProjectGeneralSummary({
 			<p className="text-sm text-app-text-muted">
 				{project.description || "No description yet."}
 			</p>
+
+			<div className="border-t border-app-border pt-3">
+				<h3 className="mb-2 text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
+					Repository and deployments
+				</h3>
+				<ProjectLinksList project={project} />
+			</div>
 
 			<p className="text-xs text-app-text-muted">
 				{canEdit

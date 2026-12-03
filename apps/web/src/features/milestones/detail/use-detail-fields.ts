@@ -28,6 +28,11 @@ import {
 	useToggleMilestoneChecklist,
 	useUpdateMilestone,
 } from "../hooks";
+import {
+	parseBranchName,
+	parsePhaseNumber,
+	parseVersion,
+} from "../milestone-metadata-input";
 import type { MilestoneReasonStatus } from "../milestone-status-reason-dialog";
 import { type MilestoneStatus, normalizeDay } from "../schema";
 import type { SaveState } from "./atoms";
@@ -57,6 +62,12 @@ export function useDetailFields({
 	const [assigneeIds, setAssigneeIds] = useState(
 		milestone.assignees.map((assignee) => assignee.userId),
 	);
+	const [branchName, setBranchName] = useState(milestone.branchName ?? "");
+	const [phaseInput, setPhaseInput] = useState(
+		milestone.phaseNumber?.toString() ?? "",
+	);
+	const [versionInput, setVersionInput] = useState(milestone.version ?? "");
+	const [metadataError, setMetadataError] = useState<string | null>(null);
 	/*
 	 * The initial scope draft lives here, not inside the editor, so closing the
 	 * baseline tab keeps the text and its pending save alive. It is a ref on
@@ -101,6 +112,18 @@ export function useDetailFields({
 	useEffect(() => {
 		setAssigneeIds(milestone.assignees.map((assignee) => assignee.userId));
 	}, [milestone.assignees]);
+
+	useEffect(() => {
+		setBranchName(milestone.branchName ?? "");
+	}, [milestone.branchName]);
+
+	useEffect(() => {
+		setPhaseInput(milestone.phaseNumber?.toString() ?? "");
+	}, [milestone.phaseNumber]);
+
+	useEffect(() => {
+		setVersionInput(milestone.version ?? "");
+	}, [milestone.version]);
 
 	/**
 	 * Run one save and keep the indicator honest.
@@ -244,6 +267,85 @@ export function useDetailFields({
 		);
 	}
 
+	/** Save the branch after a blur or Enter, reverting an invalid value. */
+	function commitBranch(): void {
+		const parsed = parseBranchName(branchName);
+
+		if (!parsed.ok) {
+			setMetadataError(parsed.message);
+			return;
+		}
+
+		setMetadataError(null);
+
+		if (parsed.value === milestone.branchName) return;
+
+		void save(() =>
+			update.mutateAsync({
+				milestoneId: milestone.id,
+				patch: { branchName: parsed.value },
+			}),
+		).then((ok) => {
+			if (!ok) setBranchName(milestone.branchName ?? "");
+		});
+	}
+
+	/** Save the phase after a blur or Enter. */
+	function commitPhase(): void {
+		const parsed = parsePhaseNumber(phaseInput);
+
+		if (!parsed.ok) {
+			setMetadataError(parsed.message);
+			return;
+		}
+
+		setMetadataError(null);
+
+		if (parsed.value === milestone.phaseNumber) return;
+
+		void save(() =>
+			update.mutateAsync({
+				milestoneId: milestone.id,
+				patch: { phaseNumber: parsed.value },
+			}),
+		).then((ok) => {
+			if (!ok) setPhaseInput(milestone.phaseNumber?.toString() ?? "");
+		});
+	}
+
+	/** Save the version after a blur or Enter. */
+	function commitVersion(): void {
+		const parsed = parseVersion(versionInput);
+
+		if (!parsed.ok) {
+			setMetadataError(parsed.message);
+			return;
+		}
+
+		setMetadataError(null);
+
+		if (parsed.value === milestone.version) return;
+
+		void save(() =>
+			update.mutateAsync({
+				milestoneId: milestone.id,
+				patch: { version: parsed.value },
+			}),
+		).then((ok) => {
+			if (!ok) setVersionInput(milestone.version ?? "");
+		});
+	}
+
+	/** Replace the tag set on the milestone. */
+	function changeTags(tagIds: string[]): void {
+		void save(() =>
+			update.mutateAsync({
+				milestoneId: milestone.id,
+				patch: { tagIds },
+			}),
+		);
+	}
+
 	/** Lock or unlock the milestone. The cache is patched by the mutation. */
 	function toggleLock() {
 		setLock.mutate({ milestoneId: milestone.id, locked: !locked });
@@ -282,6 +384,17 @@ export function useDetailFields({
 		assigneeIds,
 		changeAssignees,
 		changeEstimate,
+		branchName,
+		setBranchName,
+		commitBranch,
+		phaseInput,
+		setPhaseInput,
+		commitPhase,
+		versionInput,
+		setVersionInput,
+		commitVersion,
+		changeTags,
+		metadataError,
 		locked,
 		toggleLock,
 		lockPending: setLock.isPending,

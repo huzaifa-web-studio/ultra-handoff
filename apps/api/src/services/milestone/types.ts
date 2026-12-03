@@ -29,11 +29,28 @@ export type MilestoneAssigneeRow = {
 	image: string | null;
 };
 
+/** One project tag as it appears on a milestone. */
+export type MilestoneTagRow = {
+	id: string;
+	name: string;
+	color: string;
+};
+
 /** One row the milestone list renders. Deliberately without the full body. */
 export type MilestoneSummary = {
 	id: string;
 	projectId: string;
 	title: string;
+	/** Short human reference, for example `HND-4KQ7M`. */
+	reference: string | null;
+	/** Git branch this milestone is delivered on. */
+	branchName: string | null;
+	/** Optional delivery phase number. */
+	phaseNumber: number | null;
+	/** Optional release version label. */
+	version: string | null;
+	/** Project scoped tags attached to this milestone. */
+	tags: MilestoneTagRow[];
 	status: MilestoneStatus;
 	startDate: string | null;
 	dueDate: string | null;
@@ -218,6 +235,12 @@ export type MilestoneScopeFilters = {
 	due: MilestoneDueFilter;
 	/** Null means "either"; true and false filter on the lock state. */
 	locked: boolean | null;
+	/** Delivery phase numbers to match. Empty means no phase filter. */
+	phaseNumbers: number[];
+	/** Exact version labels to match. Empty means no version filter. */
+	versions: string[];
+	/** Tag ids to match. Empty means no tag filter. */
+	tagIds: string[];
 };
 
 /** Normalised list filters, parsed and clamped by the route. */
@@ -255,6 +278,20 @@ export type MilestoneBoardResult = {
 	columnLimit: number;
 };
 
+/**
+ * Distinct phase and version values currently present in one project.
+ *
+ * The toolbar reads them so a person filters on a value that exists instead of
+ * typing a version with a typo. The tag catalog is a separate read because tags
+ * are editable records, not just values.
+ */
+export type MilestoneFacets = {
+	phases: number[];
+	versions: string[];
+	/** True when the version list hit the safety cap. */
+	versionsTruncated: boolean;
+};
+
 /** Public create input. */
 export type CreateMilestoneInput = {
 	title: string;
@@ -266,6 +303,9 @@ export type CreateMilestoneInput = {
 	dueDate?: string | null;
 	estimateMinutes?: number | null;
 	assigneeUserIds?: string[];
+	phaseNumber?: number | null;
+	version?: string | null;
+	tagIds?: string[];
 };
 
 /** Public update input. Every field is optional, which is what autosave sends. */
@@ -279,6 +319,12 @@ export type UpdateMilestoneInput = {
 	dueDate?: string | null;
 	estimateMinutes?: number | null;
 	assigneeUserIds?: string[];
+	/** Operational metadata, editable while the milestone is locked. */
+	branchName?: string;
+	phaseNumber?: number | null;
+	version?: string | null;
+	/** Replaces the whole tag set on this milestone. */
+	tagIds?: string[];
 };
 
 /** One scope checklist tick. */

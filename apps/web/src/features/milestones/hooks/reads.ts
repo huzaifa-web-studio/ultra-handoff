@@ -16,6 +16,7 @@ import {
 import {
 	fetchMilestone,
 	fetchMilestoneBoard,
+	fetchMilestoneFacets,
 	fetchMilestonePreview,
 	fetchMilestones,
 } from "../api";
@@ -24,11 +25,14 @@ import {
 	type MilestoneBoardFilters,
 	type MilestoneFilters,
 } from "../schema";
+import { fetchProjectTags } from "../tags-api";
 import {
 	boardKey,
 	listKey,
 	milestoneDetailKey,
+	milestoneFacetsKey,
 	milestonePreviewKey,
+	projectTagsKey,
 	retryMilestoneQuery,
 } from "./keys";
 
@@ -80,6 +84,34 @@ export function useMilestoneBoard(
 		// so the columns never flash empty.
 		placeholderData: keepPreviousData,
 		staleTime: 15_000,
+		retry: retryMilestoneQuery,
+	});
+}
+
+/**
+ * The distinct phase and version values for the toolbar.
+ *
+ * Cached longer than a page read: the list of versions in a project changes
+ * only when someone edits a milestone, and every one of those invalidates the
+ * milestone prefix, so the facets are refreshed with it.
+ */
+export function useMilestoneFacets(orgSlug: string, projectId: string) {
+	return useQuery({
+		queryKey: milestoneFacetsKey(orgSlug, projectId),
+		queryFn: () => fetchMilestoneFacets(orgSlug, projectId),
+		enabled: Boolean(orgSlug) && Boolean(projectId),
+		staleTime: 60_000,
+		retry: retryMilestoneQuery,
+	});
+}
+
+/** The project tag catalog, shared by the filter and the picker. */
+export function useProjectTags(orgSlug: string, projectId: string) {
+	return useQuery({
+		queryKey: projectTagsKey(orgSlug, projectId),
+		queryFn: () => fetchProjectTags(orgSlug, projectId),
+		enabled: Boolean(orgSlug) && Boolean(projectId),
+		staleTime: 60_000,
 		retry: retryMilestoneQuery,
 	});
 }

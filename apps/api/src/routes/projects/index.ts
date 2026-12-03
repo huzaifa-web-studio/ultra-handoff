@@ -42,10 +42,12 @@ import {
 	projectQuery,
 	projectSlugParams,
 } from "./schemas";
+import { projectTagRoutes } from "./tags";
 
 export const projectRoutes = new Elysia({ name: "projects" })
 	.use(tenantPlugin)
 	.use(projectMessageRoutes)
+	.use(projectTagRoutes)
 	/** The projects page: rows, filter counts and the caller's capabilities. */
 	.get(
 		"/orgs/:orgSlug/projects",
@@ -111,6 +113,10 @@ export const projectRoutes = new Elysia({ name: "projects" })
 				avatarColor: t.Optional(
 					t.Union([t.String({ maxLength: 7 }), t.Null()]),
 				),
+				repositoryUrl: t.Optional(t.String({ maxLength: 500 })),
+				developmentUrl: t.Optional(t.String({ maxLength: 500 })),
+				stagingUrl: t.Optional(t.String({ maxLength: 500 })),
+				productionUrl: t.Optional(t.String({ maxLength: 500 })),
 			}),
 		},
 	)
@@ -203,6 +209,10 @@ export const projectRoutes = new Elysia({ name: "projects" })
 				avatarColor: t.Optional(
 					t.Union([t.String({ maxLength: 7 }), t.Null()]),
 				),
+				repositoryUrl: t.Optional(t.String({ maxLength: 500 })),
+				developmentUrl: t.Optional(t.String({ maxLength: 500 })),
+				stagingUrl: t.Optional(t.String({ maxLength: 500 })),
+				productionUrl: t.Optional(t.String({ maxLength: 500 })),
 			}),
 		},
 	)

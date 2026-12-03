@@ -7,7 +7,16 @@
  * Used by: `routes/milestones/index.ts`.
  */
 
-import { MILESTONE_ASSIGNEE_FILTER_MAX } from "../../auth/milestone-permissions";
+import {
+	MILESTONE_ASSIGNEE_FILTER_MAX,
+	MILESTONE_PHASE_FILTER_MAX,
+	MILESTONE_PHASE_MAX,
+	MILESTONE_PHASE_MIN,
+	MILESTONE_TAG_FILTER_MAX,
+	MILESTONE_VERSION_FILTER_MAX,
+	MILESTONE_VERSION_MAX,
+	MILESTONE_VERSION_PATTERN,
+} from "../../auth/milestone-permissions";
 import { publishRealtimeEvent } from "../../realtime";
 import {
 	type CommentRealtimePayload,
@@ -15,6 +24,7 @@ import {
 	type MilestoneCreatedPayload,
 	type MilestoneDeletedPayload,
 	type MilestoneScopeChangedPayload,
+	type MilestoneTagsChangedPayload,
 	type MilestoneUpdatedPayload,
 	toRealtimeMilestone,
 } from "../../realtime/events";
@@ -39,6 +49,12 @@ type MilestoneFilterQuery = {
 	mine?: string;
 	due?: string;
 	locked?: string;
+	/** Comma separated delivery phase numbers. */
+	phase?: string;
+	/** Comma separated exact version labels. */
+	version?: string;
+	/** Comma separated project tag ids. */
+	tag?: string;
 };
 
 /**
@@ -66,12 +82,58 @@ function parseScopeFilters(query: MilestoneFilterQuery): MilestoneScopeFilters {
 	const locked =
 		query.locked === "true" ? true : query.locked === "false" ? false : null;
 
+	// Phase values are whole numbers in the product range. Anything else is
+	// ignored instead of turning into a SQL cast error.
+	const phaseNumbers = [
+		...new Set(
+			(query.phase ?? "")
+				.split(",")
+				.map((value) => value.trim())
+				.filter((value) => /^\d+$/.test(value))
+				.map((value) => Number.parseInt(value, 10))
+				.filter(
+					(value) =>
+						Number.isInteger(value) &&
+						value >= MILESTONE_PHASE_MIN &&
+						value <= MILESTONE_PHASE_MAX,
+				),
+		),
+	].slice(0, MILESTONE_PHASE_FILTER_MAX);
+
+	// Versions are exact labels. The same shape the write validator accepts is
+	// used here, so a hand edited URL cannot smuggle in an arbitrary string.
+	const versions = [
+		...new Set(
+			(query.version ?? "")
+				.split(",")
+				.map((value) => value.trim())
+				.filter(
+					(value) =>
+						value.length > 0 &&
+						value.length <= MILESTONE_VERSION_MAX &&
+						MILESTONE_VERSION_PATTERN.test(value),
+				),
+		),
+	].slice(0, MILESTONE_VERSION_FILTER_MAX);
+
+	const tagIds = [
+		...new Set(
+			(query.tag ?? "")
+				.split(",")
+				.map((id) => id.trim())
+				.filter((id) => id.length > 0 && id.length <= 64),
+		),
+	].slice(0, MILESTONE_TAG_FILTER_MAX);
+
 	return {
 		search: (query.search ?? "").slice(0, 100),
 		assigneeUserIds,
 		mine: query.mine === "true",
 		due,
 		locked,
+		phaseNumbers,
+		versions,
+		tagIds,
 	};
 }
 
@@ -191,6 +253,21 @@ export function publishMilestoneDeleted(
 	const payload: MilestoneDeletedPayload = { milestoneId };
 
 	void publishRealtimeEvent(projectId, "milestone.deleted", payload).catch(
+		() => undefined,
+	);
+}
+
+/**
+ * Tell open milestone surfaces that the project tag catalog changed.
+ *
+ * Deliberately one project scoped frame with no tag payload: the client
+ * refetches the catalog and the milestone rows, so a rename, recolour and
+ * delete all converge on the canonical state.
+ */
+export function publishMilestoneTagsChanged(projectId: string): void {
+	const payload: MilestoneTagsChangedPayload = { projectId };
+
+	void publishRealtimeEvent(projectId, "milestone.tags.changed", payload).catch(
 		() => undefined,
 	);
 }

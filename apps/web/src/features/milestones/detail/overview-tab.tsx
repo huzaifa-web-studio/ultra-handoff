@@ -12,8 +12,10 @@
  */
 
 import { Button } from "@org/ui/components/button";
+import { Input } from "@org/ui/components/input";
 import { ScrollArea } from "@org/ui/components/scroll-area";
 import { AlertTriangleIcon } from "lucide-react";
+import { CopyButton } from "#/components/copy-button";
 import { UserAvatar } from "#/components/user-avatar";
 import { formatDate } from "#/lib/date";
 import type { MilestoneDetail, MilestoneScopeEntrySummary } from "../api";
@@ -24,6 +26,7 @@ import { MilestoneDateRangeField } from "../milestone-date-range-field";
 import { MilestoneEstimateField } from "../milestone-estimate-field";
 import { MilestonePhaseCard } from "../milestone-phase-card";
 import { MilestoneStatusSelect } from "../milestone-status-select";
+import { MilestoneTagPicker } from "../milestone-tag-picker";
 import type { MilestoneStatus } from "../schema";
 import { isCurrentScopeEntry } from "../scope/permissions";
 import { ScopeIndexRow } from "../scope/scope-index-row";
@@ -38,6 +41,18 @@ export function MilestoneOverviewTab({
 	changeStatus,
 	milestone,
 	canEditFields,
+	canEditMetadata,
+	branchName,
+	setBranchName,
+	commitBranch,
+	phaseInput,
+	setPhaseInput,
+	commitPhase,
+	versionInput,
+	setVersionInput,
+	commitVersion,
+	changeTags,
+	metadataError,
 	changeEstimate,
 	dates,
 	changeDates,
@@ -64,6 +79,19 @@ export function MilestoneOverviewTab({
 	changeStatus: (next: MilestoneStatus) => void;
 	milestone: MilestoneDetail;
 	canEditFields: boolean;
+	/** Branch, phase, version and tags stay editable while the document is locked. */
+	canEditMetadata: boolean;
+	branchName: string;
+	setBranchName: (value: string) => void;
+	commitBranch: () => void;
+	phaseInput: string;
+	setPhaseInput: (value: string) => void;
+	commitPhase: () => void;
+	versionInput: string;
+	setVersionInput: (value: string) => void;
+	commitVersion: () => void;
+	changeTags: (tagIds: string[]) => void;
+	metadataError: string | null;
 	changeEstimate: (minutes: number | null) => void;
 	dates: { startDate: string | null; dueDate: string | null };
 	changeDates: (next: {
@@ -105,6 +133,116 @@ export function MilestoneOverviewTab({
 							</Button>
 						</div>
 					)}
+
+					{/*
+					 * Delivery metadata. This is how the work is identified and
+					 * released, so it stays editable while the agreed document
+					 * is locked. Only an archived project or a read only role
+					 * turns it off.
+					 */}
+					<section className="flex flex-col gap-3">
+						<h3 className="text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
+							Delivery
+						</h3>
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<MetaField label="Reference">
+								<div className="flex items-center gap-2">
+									<span className="font-mono text-sm font-semibold text-app-text">
+										{milestone.reference ?? "Not generated"}
+									</span>
+									{milestone.reference && (
+										<CopyButton
+											value={milestone.reference}
+											label="milestone reference"
+										/>
+									)}
+								</div>
+							</MetaField>
+
+							<MetaField label="Branch">
+								<div className="flex items-center gap-1">
+									<Input
+										value={branchName}
+										disabled={!canEditMetadata}
+										aria-label="Milestone branch name"
+										className="font-mono"
+										onChange={(event) => setBranchName(event.target.value)}
+										onBlur={commitBranch}
+										onKeyDown={(event) => {
+											if (event.key === "Enter") {
+												event.preventDefault();
+												commitBranch();
+											}
+										}}
+									/>
+									{branchName && (
+										<CopyButton
+											value={branchName}
+											label="branch name"
+											className="shrink-0"
+										/>
+									)}
+								</div>
+							</MetaField>
+
+							<MetaField label="Phase">
+								<Input
+									type="number"
+									min={1}
+									max={999}
+									inputMode="numeric"
+									value={phaseInput}
+									disabled={!canEditMetadata}
+									aria-label="Delivery phase number"
+									placeholder="No phase"
+									onChange={(event) => setPhaseInput(event.target.value)}
+									onBlur={commitPhase}
+									onKeyDown={(event) => {
+										if (event.key === "Enter") {
+											event.preventDefault();
+											commitPhase();
+										}
+									}}
+								/>
+							</MetaField>
+
+							<MetaField label="Version">
+								<Input
+									value={versionInput}
+									disabled={!canEditMetadata}
+									aria-label="Release version"
+									placeholder="1.2.0, MVP"
+									maxLength={32}
+									onChange={(event) => setVersionInput(event.target.value)}
+									onBlur={commitVersion}
+									onKeyDown={(event) => {
+										if (event.key === "Enter") {
+											event.preventDefault();
+											commitVersion();
+										}
+									}}
+								/>
+							</MetaField>
+
+							<MetaField label="Tags" className="sm:col-span-2">
+								<MilestoneTagPicker
+									orgSlug={orgSlug}
+									projectId={projectId}
+									selectedTags={milestone.tags ?? []}
+									selectedIds={(milestone.tags ?? []).map((tag) => tag.id)}
+									onChange={changeTags}
+									readOnly={!canEditMetadata}
+								/>
+							</MetaField>
+						</div>
+
+						{metadataError && (
+							<p role="alert" className="text-xs text-danger">
+								{metadataError}
+							</p>
+						)}
+					</section>
 
 					{/* Metadata */}
 					<div className="grid gap-4 sm:grid-cols-2">

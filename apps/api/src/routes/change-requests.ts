@@ -85,6 +85,16 @@ const assigneeField = t.Optional(
 	}),
 );
 
+const phaseField = t.Optional(
+	t.Union([t.Integer({ minimum: 1, maximum: 999 }), t.Null()]),
+);
+const versionField = t.Optional(
+	t.Union([t.String({ maxLength: 32 }), t.Null()]),
+);
+const tagIdsField = t.Optional(
+	t.Array(t.String({ minLength: 1, maxLength: 64 }), { maxItems: 20 }),
+);
+
 /**
  * One optional decision status.
  *
@@ -359,6 +369,9 @@ export const changeRequestRoutes = new Elysia({ name: "change-requests" })
 				dueDate: dateField,
 				estimateMinutes: estimateField,
 				assigneeUserIds: assigneeField,
+				phaseNumber: phaseField,
+				version: versionField,
+				tagIds: tagIdsField,
 			}),
 		},
 	);

@@ -37,6 +37,7 @@ export {
 	getProjectDetailBySlug,
 	searchUserProfiles,
 } from "./detail";
+export { isUniqueViolation } from "./errors";
 export {
 	createProject,
 	setProjectArchived,

@@ -25,11 +25,17 @@ import {
 	isNull,
 	lt,
 	lte,
+	or,
 	sql,
 } from "drizzle-orm";
 
 import { ACTIVE_MILESTONE_STATUSES } from "../../auth/milestone-permissions";
-import { milestone, milestoneAssignee, projectMember } from "../../db/schema";
+import {
+	milestone,
+	milestoneAssignee,
+	milestoneTagAssignment,
+	projectMember,
+} from "../../db/schema";
 import type { TenantTx } from "../../db/tenant";
 import { escapeLike } from "../../lib/query";
 import type { TenantContext } from "../../middleware/tenant";
@@ -72,9 +78,17 @@ export function milestoneFilterConditions(
 	const search = filters.search.trim();
 
 	if (search.length > 0) {
-		// Title only. Descriptions are long, project scoped and not worth a
-		// trigram index for a list search, so they are not matched here.
-		conditions.push(ilike(milestone.title, `%${escapeLike(search)}%`));
+		/*
+		 * Title and reference. Descriptions are long, project scoped and not
+		 * worth a trigram index for a list search, so they are not matched
+		 * here. Matching the reference is what makes the short id useful: a
+		 * pasted `HND-4KQ7M` finds its milestone immediately.
+		 */
+		const pattern = `%${escapeLike(search)}%`;
+		const titleMatch = ilike(milestone.title, pattern);
+		const referenceMatch = ilike(milestone.reference, pattern);
+
+		conditions.push(or(titleMatch, referenceMatch) ?? titleMatch);
 	}
 
 	/*
@@ -130,6 +144,35 @@ export function milestoneFilterConditions(
 
 	if (filters.locked === true) conditions.push(isNotNull(milestone.lockedAt));
 	if (filters.locked === false) conditions.push(isNull(milestone.lockedAt));
+
+	// One selected phase matches any of the selected numbers.
+	if (filters.phaseNumbers.length > 0) {
+		conditions.push(inArray(milestone.phaseNumber, filters.phaseNumbers));
+	}
+
+	// Versions are exact labels, chosen from the project facets.
+	if (filters.versions.length > 0) {
+		conditions.push(inArray(milestone.version, filters.versions));
+	}
+
+	// Tags use a correlated exists, exactly like assignees, so a milestone
+	// with several matching tags is never duplicated in the outer select.
+	if (filters.tagIds.length > 0) {
+		conditions.push(
+			exists(
+				tx
+					.select({ one: sql`1` })
+					.from(milestoneTagAssignment)
+					.where(
+						and(
+							eq(milestoneTagAssignment.organizationId, tenant.organizationId),
+							eq(milestoneTagAssignment.milestoneId, milestone.id),
+							inArray(milestoneTagAssignment.tagId, filters.tagIds),
+						),
+					),
+			),
+		);
+	}
 
 	return conditions;
 }

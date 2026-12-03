@@ -34,6 +34,7 @@ import {
 
 import type { MilestoneSummary } from "../api";
 import { MilestoneAssigneeStack } from "../milestone-assignee-stack";
+import { MilestoneMetaChips } from "../milestone-meta-chips";
 import {
 	MILESTONE_STATUS_ICONS,
 	MILESTONE_STATUS_TEXT_CLASSES,
@@ -65,6 +66,12 @@ function BoardCardBody({ milestone }: { milestone: MilestoneSummary }) {
 					MILESTONE_STATUS_TEXT_CLASSES[milestone.status],
 				)}
 				aria-hidden
+			/>
+
+			<MilestoneMetaChips
+				milestone={milestone}
+				maxTags={2}
+				className="mb-1.5"
 			/>
 
 			<span className="line-clamp-3 text-sm font-medium text-app-text">

@@ -36,6 +36,28 @@ export const milestone = pgTable(
 			.notNull()
 			.references(() => project.id, { onDelete: "cascade" }),
 		title: text("title").notNull(),
+		/**
+		 * The short human reference, for example `HND-4KQ7M`.
+		 *
+		 * Why a column instead of deriving it on read: it is copied into branch
+		 * names, commit messages and chat, so it must never change after the
+		 * milestone was created. It is generated once from the project initials
+		 * plus random Crockford characters and is unique inside the workspace.
+		 * Null is only possible for a row that predates the backfill.
+		 */
+		reference: text("reference"),
+		/**
+		 * The Git branch this milestone is delivered on.
+		 *
+		 * Defaults to the lowercased reference and can be changed without
+		 * touching the reference. It is operational metadata, so the milestone
+		 * lock does not freeze it.
+		 */
+		branchName: text("branch_name"),
+		/** Optional delivery phase number, for grouping and filtering. */
+		phaseNumber: integer("phase_number"),
+		/** Optional release version, free text such as `1.2.0` or `MVP`. */
+		version: text("version"),
 		/** Plate value. Always an array; the service validates before writing. */
 		description: jsonb("description")
 			.$type<unknown[]>()
@@ -81,6 +103,25 @@ export const milestone = pgTable(
 			table.dueDate,
 		),
 		index("milestone_organization_idx").on(table.organizationId),
+		/*
+		 * The short reference is unique per workspace. Partial because a row
+		 * that predates the backfill is null until the script fills it, and
+		 * Postgres would otherwise allow only one such row.
+		 */
+		uniqueIndex("milestone_organization_reference_idx")
+			.on(table.organizationId, table.reference)
+			.where(sql`${table.reference} is not null`),
+		/*
+		 * Search by reference. The list search is a contains match, so the
+		 * btree unique index cannot serve it. The reference is short, so the
+		 * trigram index stays small.
+		 */
+		index("milestone_reference_trgm_idx")
+			.using("gin", sql`${table.reference} gin_trgm_ops`)
+			.where(sql`${table.reference} is not null`),
+		// Facets and the phase filter read these two columns per project.
+		index("milestone_project_phase_idx").on(table.projectId, table.phaseNumber),
+		index("milestone_project_version_idx").on(table.projectId, table.version),
 		/**
 		 * The reminder sweep reads one workspace's milestones by due date.
 		 *
@@ -107,6 +148,29 @@ export const milestone = pgTable(
 		check(
 			"milestone_estimate_check",
 			sql`${table.estimateMinutes} is null or (${table.estimateMinutes} > 0 and ${table.estimateMinutes} <= 60000)`,
+		),
+		/*
+		 * Reference shape: two or three uppercase initials, a hyphen and five
+		 * Crockford Base32 characters. Crockford omits I, L, O and U so a
+		 * copy cannot be confused by look-alike letters.
+		 */
+		check(
+			"milestone_reference_check",
+			sql`${table.reference} is null or ${table.reference} ~ '^[A-Z0-9]{2,3}-[0-9A-HJKMNP-TV-Z]{5}$'`,
+		),
+		// Branch names are validated in the service. The database keeps the
+		// bound and rejects whitespace, which no Git ref may contain.
+		check(
+			"milestone_branch_name_check",
+			sql`${table.branchName} is null or (char_length(${table.branchName}) between 1 and 120 and ${table.branchName} !~ '[[:space:]]')`,
+		),
+		check(
+			"milestone_phase_number_check",
+			sql`${table.phaseNumber} is null or (${table.phaseNumber} >= 1 and ${table.phaseNumber} <= 999)`,
+		),
+		check(
+			"milestone_version_check",
+			sql`${table.version} is null or (char_length(${table.version}) between 1 and 32 and ${table.version} ~ '^[A-Za-z0-9][A-Za-z0-9._+-]*$')`,
 		),
 		// The API validates the range too. This keeps an inverted range out even
 		// if a future code path forgets to call the validator.

@@ -25,6 +25,7 @@ import {
 	createMilestone,
 	deleteMilestone,
 	getMilestone,
+	getMilestoneFacets,
 	getMilestonePreview,
 	listMilestoneBoard,
 	listMilestones,
@@ -49,6 +50,7 @@ import {
 } from "./events";
 import {
 	assigneeField,
+	branchField,
 	dateField,
 	descriptionField,
 	estimateField,
@@ -56,9 +58,12 @@ import {
 	milestoneParams,
 	milestoneQuery,
 	noteField,
+	phaseField,
 	projectParams,
 	scopeEntryParams,
 	statusField,
+	tagIdsField,
+	versionField,
 } from "./schemas";
 
 export const milestoneRoutes = new Elysia({ name: "milestones" })
@@ -105,6 +110,26 @@ export const milestoneRoutes = new Elysia({ name: "milestones" })
 		},
 		{ tenant: true, params: projectParams, query: milestoneBoardQuery },
 	)
+	/**
+	 * Distinct phase and version values for the toolbar.
+	 *
+	 * Registered before the `:milestoneId` detail route so "facets" is never
+	 * read as an id. Any project member may read it, because the toolbar is
+	 * shown to clients too.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/milestones/facets",
+		async ({ tenant, status, params }) => {
+			try {
+				return await getMilestoneFacets(tenant, params.projectId);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not load the filters."),
+				});
+			}
+		},
+		{ tenant: true, params: projectParams },
+	)
 	/** Create a milestone. Owners, admins and members only. */
 	.post(
 		"/orgs/:orgSlug/projects/:projectId/milestones",
@@ -138,6 +163,9 @@ export const milestoneRoutes = new Elysia({ name: "milestones" })
 				dueDate: dateField,
 				estimateMinutes: estimateField,
 				assigneeUserIds: assigneeField,
+				phaseNumber: phaseField,
+				version: versionField,
+				tagIds: tagIdsField,
 			}),
 		},
 	)
@@ -235,6 +263,10 @@ export const milestoneRoutes = new Elysia({ name: "milestones" })
 				dueDate: dateField,
 				estimateMinutes: estimateField,
 				assigneeUserIds: assigneeField,
+				branchName: branchField,
+				phaseNumber: phaseField,
+				version: versionField,
+				tagIds: tagIdsField,
 			}),
 		},
 	)

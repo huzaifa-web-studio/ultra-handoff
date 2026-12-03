@@ -22,6 +22,7 @@ import {
 import { useState } from "react";
 
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
+import { ProjectLinksCard } from "#/features/projects/project-links";
 import { ProjectMembersDialog } from "#/features/projects/project-members-dialog";
 import { BentoGrid } from "../bento";
 import { CardError } from "../card-error";
@@ -188,6 +189,19 @@ export function ProjectOverview({
 						/>
 					</>
 				)}
+
+				{/*
+				 * Links are project data that is already loaded, so the card is
+				 * independent of the overview extras. It renders in every state
+				 * and returns null when the viewer has nothing to see.
+				 */}
+				<ProjectLinksCard
+					orgSlug={orgSlug}
+					projectSlug={projectSlug}
+					project={project}
+					canEdit={viewer.canEdit && !viewer.locked}
+					className={PROJECT_OVERVIEW_SPAN.links}
+				/>
 			</BentoGrid>
 
 			<ProjectMembersDialog

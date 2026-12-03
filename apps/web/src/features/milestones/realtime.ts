@@ -25,6 +25,8 @@ import {
 	type MilestoneRealtimeEvent,
 	milestoneDetailKey,
 	milestoneScopeEntryKey,
+	milestonesKey,
+	projectTagsKey,
 } from "./hooks";
 
 /** Every field name the server may report as changed. */
@@ -36,6 +38,10 @@ const CHANGED_FIELDS: readonly MilestoneChangedField[] = [
 	"dueDate",
 	"estimateMinutes",
 	"assignees",
+	"branchName",
+	"phaseNumber",
+	"version",
+	"tags",
 	"lock",
 	"checklist",
 ];
@@ -122,6 +128,21 @@ export function useRealtimeMilestones({
 
 	useRealtimeEvent((event) => {
 		if (!projectId) return;
+
+		/*
+		 * A tag rename, recolour or delete changes chips on every milestone.
+		 * The frame carries no tag payload, so both the catalog and the
+		 * milestone rows are refetched and converge on the server state.
+		 */
+		if (event.type === "milestone.tags.changed") {
+			void queryClient.invalidateQueries({
+				queryKey: projectTagsKey(orgSlug, projectId),
+			});
+			void queryClient.invalidateQueries({
+				queryKey: milestonesKey(orgSlug, projectId),
+			});
+			return;
+		}
 
 		const payload = readMilestonePayload(event);
 

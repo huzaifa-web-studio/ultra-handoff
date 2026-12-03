@@ -60,6 +60,19 @@ export const project = pgTable(
 		 * is rendered through an inline style rather than a design token.
 		 */
 		avatarColor: text("avatar_color"),
+		/**
+		 * Optional delivery links for the project.
+		 *
+		 * Why four separate columns instead of a JSON blob: each link has a
+		 * fixed meaning and its own label, and a typed column lets the form
+		 * patch one without replacing the others. They are validated as http
+		 * or https on write and are never fetched by the server, so a stored
+		 * value cannot become an SSRF target.
+		 */
+		repositoryUrl: text("repository_url"),
+		developmentUrl: text("development_url"),
+		stagingUrl: text("staging_url"),
+		productionUrl: text("production_url"),
 		archivedAt: timestamp("archived_at"),
 		/**
 		 * Keep an archived project visible to its clients.
@@ -144,6 +157,29 @@ export const project = pgTable(
 		check(
 			"project_avatar_color_check",
 			sql`${table.avatarColor} is null or ${table.avatarColor} ~ '^#[0-9a-f]{6}$'`,
+		),
+		/*
+		 * Link guards.
+		 *
+		 * The service is the authority on what a URL may contain. These checks
+		 * are the database backstop: an unknown scheme must never reach the
+		 * renderer even if a future code path forgets the validator.
+		 */
+		check(
+			"project_repository_url_check",
+			sql`${table.repositoryUrl} is null or (${table.repositoryUrl} ~* '^https?://' and char_length(${table.repositoryUrl}) <= 500)`,
+		),
+		check(
+			"project_development_url_check",
+			sql`${table.developmentUrl} is null or (${table.developmentUrl} ~* '^https?://' and char_length(${table.developmentUrl}) <= 500)`,
+		),
+		check(
+			"project_staging_url_check",
+			sql`${table.stagingUrl} is null or (${table.stagingUrl} ~* '^https?://' and char_length(${table.stagingUrl}) <= 500)`,
+		),
+		check(
+			"project_production_url_check",
+			sql`${table.productionUrl} is null or (${table.productionUrl} ~* '^https?://' and char_length(${table.productionUrl}) <= 500)`,
 		),
 		tenantIsolation(table.organizationId),
 	],

@@ -15,6 +15,8 @@
 import { APIError } from "better-auth/api";
 import { canEditProject, effectiveProjectRole } from "./project-permissions";
 
+export * from "./milestone-metadata-permissions";
+
 /**
  * The states a milestone can be in.
  *

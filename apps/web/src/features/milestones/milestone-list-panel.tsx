@@ -116,7 +116,7 @@ export function MilestoneListPanel({
 						<p className="text-xs text-app-text-muted">
 							{noMilestonesAtAll
 								? "Break the work into small, checkable pieces so everyone knows what is next."
-								: "Try a different status, assignee or due date, or clear the search."}
+								: "Try a different filter, or clear the search."}
 						</p>
 
 						{noMilestonesAtAll && canWrite ? (

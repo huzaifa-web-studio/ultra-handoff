@@ -99,6 +99,8 @@ export type RealtimeEventType =
 	| "milestone.updated"
 	| "milestone.deleted"
 	| "milestone.scope.changed"
+	/** A project tag was created, renamed, recoloured or deleted. */
+	| "milestone.tags.changed"
 	| "change_request.created"
 	| "change_request.updated"
 	| "conversation.message.created"

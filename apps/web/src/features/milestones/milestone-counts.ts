@@ -100,6 +100,9 @@ export function hasActiveFilters(filters: MilestoneFilters): boolean {
 		filters.assigneeUserIds.length > 0 ||
 		filters.mine ||
 		filters.due !== "any" ||
-		filters.locked !== "any"
+		filters.locked !== "any" ||
+		filters.phaseNumbers.length > 0 ||
+		filters.versions.length > 0 ||
+		filters.tagIds.length > 0
 	);
 }

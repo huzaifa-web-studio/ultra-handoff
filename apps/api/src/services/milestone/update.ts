@@ -24,8 +24,10 @@ import {
 	validateMilestoneDateRange,
 	validateMilestoneEstimate,
 	validateMilestoneNote,
+	validateMilestonePhaseNumber,
 	validateMilestoneStatus,
 	validateMilestoneTitle,
+	validateMilestoneVersion,
 } from "../../auth/milestone-permissions";
 import { milestone } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
@@ -34,6 +36,7 @@ import {
 	buildEstimateEvent,
 	type MilestoneEventDraft,
 } from "../../lib/milestone-events";
+import { validateMilestoneBranchName } from "../../lib/milestone-identity";
 import { sanitizeRichText } from "../../lib/rich-text";
 import type { TenantContext } from "../../middleware/tenant";
 import type { MilestoneChangedField } from "../../realtime/events";
@@ -41,6 +44,7 @@ import { queueDocumentPreviews } from "../link-preview.service";
 import { assertCommentMentions } from "../mention.service";
 import { resolveMentionMedia, sameMentionBody } from "../mention-media.service";
 import { createPhaseRoundEntry } from "../milestone/scope";
+import { loadMilestoneTags, replaceMilestoneTags } from "../milestone/tags";
 import {
 	closeOpenStatusPeriod,
 	openStatusPeriod,
@@ -130,7 +134,11 @@ export async function updateMilestone(
 				input.startDate !== undefined ||
 				input.dueDate !== undefined ||
 				input.estimateMinutes !== undefined ||
-				input.assigneeUserIds !== undefined;
+				input.assigneeUserIds !== undefined ||
+				input.branchName !== undefined ||
+				input.phaseNumber !== undefined ||
+				input.version !== undefined ||
+				input.tagIds !== undefined;
 
 			if (!hasRecognisedField) {
 				const detail = await loadDetail(
@@ -308,13 +316,47 @@ export async function updateMilestone(
 				}
 			}
 
+			/*
+			 * Branch, phase, version and tags are operational metadata. They do
+			 * not take part in the lock, because they describe how the work is
+			 * delivered rather than changing the agreed scope.
+			 */
+			if (input.branchName !== undefined) {
+				const branchName = validateMilestoneBranchName(input.branchName);
+
+				if (!branchName) {
+					throw new APIError("BAD_REQUEST", {
+						message: "A milestone needs a branch name.",
+					});
+				}
+
+				patch.branchName = branchName;
+
+				if (branchName !== record.branchName) changed.push("branchName");
+			}
+
+			if (input.phaseNumber !== undefined) {
+				const phaseNumber = validateMilestonePhaseNumber(input.phaseNumber);
+				patch.phaseNumber = phaseNumber;
+
+				if (phaseNumber !== record.phaseNumber) changed.push("phaseNumber");
+			}
+
+			if (input.version !== undefined) {
+				const version = validateMilestoneVersion(input.version);
+				patch.version = version;
+
+				if (version !== record.version) changed.push("version");
+			}
+
 			// A PATCH that names fields but changes none of them is also a no-op.
 			// Assignees are excluded because their set is replaced even when the
 			// derived event list is empty, so that path still has to run.
 			if (
 				changed.length === 0 &&
 				events.length === 0 &&
-				input.assigneeUserIds === undefined
+				input.assigneeUserIds === undefined &&
+				input.tagIds === undefined
 			) {
 				const detail = await loadDetail(
 					tx,
@@ -368,6 +410,34 @@ export async function updateMilestone(
 					events.push(...assigneeEvents);
 					changed.push("assignees");
 				}
+			}
+
+			// Tags are replaced as a set. The comparison is against the stored
+			// set so a repeated save that sends the same tags does not mark the
+			// milestone as changed.
+			if (input.tagIds !== undefined) {
+				const previousTags =
+					(await loadMilestoneTags(tx, tenant, [milestoneId])).get(
+						milestoneId,
+					) ?? [];
+				const previousIds = new Set(previousTags.map((tag) => tag.id));
+				const nextIds = new Set(
+					input.tagIds.map((id) => id.trim()).filter((id) => id.length > 0),
+				);
+
+				await replaceMilestoneTags(
+					tx,
+					tenant,
+					projectId,
+					milestoneId,
+					input.tagIds,
+				);
+
+				const sameSet =
+					previousIds.size === nextIds.size &&
+					[...nextIds].every((id) => previousIds.has(id));
+
+				if (!sameSet) changed.push("tags");
 			}
 
 			// Recorded last so an assignee change made in the same PATCH is part

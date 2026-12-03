@@ -50,7 +50,7 @@ import { useState } from "react";
 
 import { UserAvatar } from "#/components/user-avatar";
 import { useMediaQuery } from "#/hooks/use-media-query";
-import type { MilestoneCounts } from "./api";
+import type { MilestoneCounts, MilestoneFacets } from "./api";
 import type { AssignableMember } from "./milestone-assignee-field";
 import {
 	countForFilter,
@@ -60,6 +60,7 @@ import {
 	SORT_OPTIONS,
 	STATUS_FILTER_OPTIONS,
 } from "./milestone-counts";
+import { MilestoneMetadataFilters } from "./milestone-metadata-filters";
 import {
 	MILESTONE_STATUS_FILTER_ICONS,
 	milestoneStatusTextClass,
@@ -73,6 +74,7 @@ import {
 	type MilestoneStatusFilter,
 	type MilestoneView,
 } from "./schema";
+import type { MilestoneTag } from "./tags-api";
 
 export function MilestoneToolbar({
 	filters,
@@ -80,6 +82,8 @@ export function MilestoneToolbar({
 	view,
 	onViewChange,
 	members,
+	facets,
+	tags,
 	counts,
 	shown,
 	total,
@@ -89,6 +93,10 @@ export function MilestoneToolbar({
 	view: MilestoneView;
 	onViewChange: (view: MilestoneView) => void;
 	members: AssignableMember[];
+	/** Distinct phase and version values, when they are loaded. */
+	facets: MilestoneFacets | undefined;
+	/** The project tag catalog, when it is loaded. */
+	tags: MilestoneTag[];
 	counts: MilestoneCounts | null;
 	/** How many rows or cards are on screen. */
 	shown: number;
@@ -118,7 +126,10 @@ export function MilestoneToolbar({
 		(filters.assigneeUserIds.length > 0 ? 1 : 0) +
 		(filters.mine ? 1 : 0) +
 		(filters.due !== "any" ? 1 : 0) +
-		(filters.locked !== "any" ? 1 : 0);
+		(filters.locked !== "any" ? 1 : 0) +
+		(filters.phaseNumbers.length > 0 ? 1 : 0) +
+		(filters.versions.length > 0 ? 1 : 0) +
+		(filters.tagIds.length > 0 ? 1 : 0);
 
 	const assigneeOptions: MultiSelectOption[] = members.map((member) => ({
 		value: member.userId,
@@ -206,6 +217,13 @@ export function MilestoneToolbar({
 				</SelectContent>
 			</Select>
 
+			<MilestoneMetadataFilters
+				filters={filters}
+				onFiltersChange={onFiltersChange}
+				facets={facets}
+				tags={tags}
+			/>
+
 			{/* Sort only applies to the list. The board sorts each column. */}
 			{view === "list" && (
 				<>
@@ -271,7 +289,7 @@ export function MilestoneToolbar({
 						onChange={(event) =>
 							onFiltersChange({ search: event.target.value })
 						}
-						placeholder="Search milestones"
+						placeholder="Search title or reference"
 						aria-label="Search milestones"
 						className="h-9 pl-8 text-sm"
 					/>

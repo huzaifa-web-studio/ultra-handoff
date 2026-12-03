@@ -136,6 +136,9 @@ export async function moveChangeRequestToMilestone(
 		dueDate?: string | null;
 		estimateMinutes?: number | null;
 		assigneeUserIds?: string[];
+		phaseNumber?: number | null;
+		version?: string | null;
+		tagIds?: string[];
 	},
 ) {
 	const response = await api

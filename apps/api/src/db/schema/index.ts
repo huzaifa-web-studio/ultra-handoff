@@ -32,6 +32,7 @@ export {
 	milestoneAssignee,
 	milestoneStatusPeriod,
 } from "./milestone";
+export { milestoneTag, milestoneTagAssignment } from "./milestone-tag";
 export { notification } from "./notification";
 export { project, projectMember, projectPin } from "./project";
 export { pushSubscription } from "./push-subscription";

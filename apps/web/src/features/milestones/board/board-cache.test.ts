@@ -30,6 +30,11 @@ function makeMilestone(
 	return {
 		id,
 		projectId: "project-1",
+		reference: "HND-4KQ7M",
+		branchName: "hnd-4kq7m",
+		phaseNumber: null,
+		version: null,
+		tags: [],
 		title: id,
 		status,
 		startDate: null,

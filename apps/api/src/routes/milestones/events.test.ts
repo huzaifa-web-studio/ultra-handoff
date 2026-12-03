@@ -26,7 +26,34 @@ describe("parseMilestoneQuery", () => {
 			mine: false,
 			due: "any",
 			locked: null,
+			phaseNumbers: [],
+			versions: [],
+			tagIds: [],
 		});
+	});
+
+	it("parses and de-duplicates phase, version and tag filters", () => {
+		const query = parseMilestoneQuery({
+			phase: "1, 2,2,abc,0,1000",
+			version: "1.0.0, MVP,1.0.0,bad version",
+			tag: "tag-1, tag-2 ,tag-1",
+		});
+
+		expect(query.phaseNumbers).toEqual([1, 2]);
+		expect(query.versions).toEqual(["1.0.0", "MVP"]);
+		expect(query.tagIds).toEqual(["tag-1", "tag-2"]);
+	});
+
+	it("caps the metadata filters", () => {
+		const query = parseMilestoneQuery({
+			phase: Array.from({ length: 30 }, (_, index) => index + 1).join(","),
+			version: Array.from({ length: 20 }, (_, index) => `v${index}`).join(","),
+			tag: Array.from({ length: 20 }, (_, index) => `tag-${index}`).join(","),
+		});
+
+		expect(query.phaseNumbers).toHaveLength(20);
+		expect(query.versions).toHaveLength(10);
+		expect(query.tagIds).toHaveLength(10);
 	});
 
 	it("splits, trims and de-duplicates the assignee list", () => {

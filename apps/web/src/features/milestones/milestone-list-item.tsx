@@ -25,6 +25,7 @@ import type * as React from "react";
 
 import type { MilestoneSummary } from "./api";
 import { MilestoneAssigneeStack } from "./milestone-assignee-stack";
+import { MilestoneMetaChips } from "./milestone-meta-chips";
 import { MilestoneStatusSelect } from "./milestone-status-select";
 import { MILESTONE_STATUS_SURFACE_CLASSES } from "./milestone-status-style";
 import {
@@ -75,6 +76,12 @@ export function MilestoneListItem({
 				onClick={onSelect}
 				className="flex w-full cursor-pointer flex-col gap-2 p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 			>
+				<MilestoneMetaChips
+					milestone={milestone}
+					maxTags={3}
+					className="mb-1 pr-16 sm:pr-40"
+				/>
+
 				{/*
 				 * The right padding keeps the title clear of the status control.
 				 * At `sm` and up the widest badge ("In development") is 148 px

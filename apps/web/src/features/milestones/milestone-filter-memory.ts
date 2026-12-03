@@ -17,13 +17,17 @@
  * Used by: `milestone-page.tsx`.
  */
 
-import type {
-	MilestoneDueFilter,
-	MilestoneFilters,
-	MilestoneLockedFilter,
-	MilestoneSort,
-	MilestoneStatusFilter,
-	MilestoneView,
+import {
+	MILESTONE_PHASE_MAX,
+	MILESTONE_PHASE_MIN,
+	MILESTONE_VERSION_MAX,
+	MILESTONE_VERSION_PATTERN,
+	type MilestoneDueFilter,
+	type MilestoneFilters,
+	type MilestoneLockedFilter,
+	type MilestoneSort,
+	type MilestoneStatusFilter,
+	type MilestoneView,
 } from "./schema";
 
 const STORAGE_KEY = "handoff:milestone-filters";
@@ -158,6 +162,55 @@ function readAssignees(value: unknown): string[] {
 	].slice(0, 10);
 }
 
+/** Narrow a stored value to whole phase numbers inside the product range. */
+function readPhases(value: unknown): number[] {
+	if (!Array.isArray(value)) return [];
+
+	const phases = value
+		.map((item) =>
+			typeof item === "number"
+				? item
+				: typeof item === "string"
+					? Number.parseInt(item, 10)
+					: Number.NaN,
+		)
+		.filter(
+			(item) =>
+				Number.isInteger(item) &&
+				item >= MILESTONE_PHASE_MIN &&
+				item <= MILESTONE_PHASE_MAX,
+		);
+
+	return [...new Set(phases)].slice(0, 20);
+}
+
+/** Narrow a stored value to exact version labels. */
+function readVersions(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+
+	const versions = value.filter(
+		(item): item is string =>
+			typeof item === "string" &&
+			item.length > 0 &&
+			item.length <= MILESTONE_VERSION_MAX &&
+			MILESTONE_VERSION_PATTERN.test(item),
+	);
+
+	return [...new Set(versions)].slice(0, 10);
+}
+
+/** Narrow a stored value to plausible tag ids. */
+function readTagIds(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+
+	const tags = value
+		.filter((item): item is string => typeof item === "string")
+		.map((item) => item.trim())
+		.filter((item) => item.length > 0 && item.length <= 64);
+
+	return [...new Set(tags)].slice(0, 10);
+}
+
 /**
  * Read the remembered filters and view for one project.
  *
@@ -181,6 +234,9 @@ export function readMilestoneFilters(
 			mine: entry.mine === true,
 			due: readDue(entry.due),
 			locked: readLocked(entry.locked),
+			phaseNumbers: readPhases(entry.phaseNumbers),
+			versions: readVersions(entry.versions),
+			tagIds: readTagIds(entry.tagIds),
 		},
 		view: entry.view === "board" ? "board" : "list",
 	};
@@ -203,6 +259,9 @@ export function writeMilestoneFilters(
 		mine: filters.mine,
 		due: filters.due,
 		locked: filters.locked,
+		phaseNumbers: filters.phaseNumbers,
+		versions: filters.versions,
+		tagIds: filters.tagIds,
 		view,
 		updatedAt: Date.now(),
 	};

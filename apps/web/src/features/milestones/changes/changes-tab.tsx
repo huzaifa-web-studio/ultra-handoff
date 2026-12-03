@@ -399,6 +399,9 @@ export function ChangesTab({
 								dueDate: input.dueDate,
 								estimateMinutes: input.estimateMinutes,
 								assigneeUserIds: input.assigneeUserIds,
+								phaseNumber: input.phaseNumber,
+								version: input.version,
+								tagIds: input.tagIds,
 								...(unchangedBody || input.description === undefined
 									? {}
 									: { description: input.description }),

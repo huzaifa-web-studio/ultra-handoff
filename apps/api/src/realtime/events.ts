@@ -71,6 +71,10 @@ export type MilestoneChangedField =
 	| "dueDate"
 	| "estimateMinutes"
 	| "assignees"
+	| "branchName"
+	| "phaseNumber"
+	| "version"
+	| "tags"
 	| "lock"
 	| "checklist";
 
@@ -89,6 +93,15 @@ export type MilestoneUpdatedPayload = {
 };
 
 export type MilestoneDeletedPayload = { milestoneId: string };
+
+/**
+ * The project tag catalog changed.
+ *
+ * A tag rename or colour change updates chips on every milestone, and a delete
+ * removes them. Sending the project id lets each open milestone surface refetch
+ * its catalog and rows without guessing which tag was affected.
+ */
+export type MilestoneTagsChangedPayload = { projectId: string };
 
 /**
  * A scope section changed.
@@ -118,6 +131,11 @@ export function toRealtimeMilestone(
 		id: milestone.id,
 		projectId: milestone.projectId,
 		title: milestone.title,
+		reference: milestone.reference,
+		branchName: milestone.branchName,
+		phaseNumber: milestone.phaseNumber,
+		version: milestone.version,
+		tags: milestone.tags,
 		status: milestone.status,
 		startDate: milestone.startDate,
 		dueDate: milestone.dueDate,

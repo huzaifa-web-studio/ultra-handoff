@@ -30,11 +30,14 @@ import { toFieldErrors } from "#/lib/form-errors";
 import { slugify } from "#/lib/slug";
 import type { ProjectDetailResponse, ProjectRow } from "./api";
 import { useCreateProject, useUpdateProject } from "./hooks";
+import { ProjectLinksFields } from "./project-links-fields";
 import {
 	PROJECT_DESCRIPTION_MAX,
 	PROJECT_NAME_MAX,
 	PROJECT_SLUG_MAX,
 	PROJECT_SLUG_MIN,
+	type ProjectLinksValues,
+	projectLinksSchema,
 	projectSchema,
 } from "./schema";
 
@@ -86,6 +89,12 @@ export function ProjectGeneralForm({
 		}),
 	);
 	const [slugTouched, setSlugTouched] = useState(mode === "edit");
+	const [links, setLinks] = useState<ProjectLinksValues>(() => ({
+		repositoryUrl: project?.repositoryUrl ?? "",
+		developmentUrl: project?.developmentUrl ?? "",
+		stagingUrl: project?.stagingUrl ?? "",
+		productionUrl: project?.productionUrl ?? "",
+	}));
 	const [error, setError] = useState<string | null>(null);
 	const [submittingForm, setSubmittingForm] = useState(false);
 
@@ -115,6 +124,15 @@ export function ProjectGeneralForm({
 			const name = value.name.trim();
 			const slug = value.slug.trim();
 			const description = value.description.trim();
+			const parsedLinks = projectLinksSchema.safeParse(links);
+
+			if (!parsedLinks.success) {
+				setError(
+					parsedLinks.error.issues[0]?.message ?? "Check the delivery links.",
+				);
+				setSubmittingForm(false);
+				return;
+			}
 
 			try {
 				if (mode === "create") {
@@ -127,6 +145,10 @@ export function ProjectGeneralForm({
 						avatarIcon: identity.icon,
 						avatarEmoji: identity.emoji,
 						avatarColor: identity.color,
+						repositoryUrl: parsedLinks.data.repositoryUrl || undefined,
+						developmentUrl: parsedLinks.data.developmentUrl || undefined,
+						stagingUrl: parsedLinks.data.stagingUrl || undefined,
+						productionUrl: parsedLinks.data.productionUrl || undefined,
 					});
 					toast.success(`${name} was created.`);
 					onCreated?.();
@@ -136,6 +158,10 @@ export function ProjectGeneralForm({
 						name,
 						slug,
 						description,
+						repositoryUrl: parsedLinks.data.repositoryUrl,
+						developmentUrl: parsedLinks.data.developmentUrl,
+						stagingUrl: parsedLinks.data.stagingUrl,
+						productionUrl: parsedLinks.data.productionUrl,
 						// On the settings page the appearance has its own queue, so
 						// the form must not re-send it and race that write. The
 						// dialog has no queue and submits the draft here.
@@ -175,6 +201,13 @@ export function ProjectGeneralForm({
 			name: project?.name ?? "",
 			slug: project?.slug ?? "",
 			description: project?.description ?? "",
+		});
+
+		setLinks({
+			repositoryUrl: project?.repositoryUrl ?? "",
+			developmentUrl: project?.developmentUrl ?? "",
+			stagingUrl: project?.stagingUrl ?? "",
+			productionUrl: project?.productionUrl ?? "",
 		});
 
 		const next = toEntityIdentity({
@@ -385,6 +418,13 @@ export function ProjectGeneralForm({
 				)}
 			</form.Field>
 
+			<ProjectLinksFields
+				value={links}
+				onChange={setLinks}
+				disabled={isSubmitting}
+				resetKey={project?.id ?? "create"}
+			/>
+
 			{error && (
 				<p role="alert" className="text-sm text-danger">
 					{error}
@@ -394,7 +434,7 @@ export function ProjectGeneralForm({
 			{saveAppearanceImmediately && mode === "edit" && (
 				<p className="text-xs text-app-text-muted">
 					The avatar saves as you change it. This button saves the name,
-					description and slug.
+					description, slug and delivery links.
 				</p>
 			)}
 

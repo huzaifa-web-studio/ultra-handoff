@@ -66,23 +66,29 @@ export function ProjectDialog({
 				</DialogDescription>
 			</DialogHeader>
 
-			<ProjectGeneralForm
-				orgSlug={orgSlug}
-				organizationId={organizationId}
-				mode={mode}
-				project={project}
-				onCancel={() => onOpenChange(false)}
-				onCreated={() => {
-					onCreated?.();
-					onOpenChange(false);
-				}}
-				onSaved={(updated) => {
-					onUpdated?.(updated);
-					onOpenChange(false);
-				}}
-				onSubmittingChange={setIsSubmitting}
-				confirmImageRemoval={false}
-			/>
+			{/*
+			 * The form grew a delivery links group, so it scrolls inside the
+			 * dialog instead of pushing the actions off a short screen.
+			 */}
+			<div className="max-h-[75svh] overflow-y-auto pr-1">
+				<ProjectGeneralForm
+					orgSlug={orgSlug}
+					organizationId={organizationId}
+					mode={mode}
+					project={project}
+					onCancel={() => onOpenChange(false)}
+					onCreated={() => {
+						onCreated?.();
+						onOpenChange(false);
+					}}
+					onSaved={(updated) => {
+						onUpdated?.(updated);
+						onOpenChange(false);
+					}}
+					onSubmittingChange={setIsSubmitting}
+					confirmImageRemoval={false}
+				/>
+			</div>
 		</Dialog>
 	);
 }

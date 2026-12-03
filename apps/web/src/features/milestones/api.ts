@@ -31,7 +31,43 @@ export type MilestonePatch = {
 	dueDate?: string | null;
 	estimateMinutes?: number | null;
 	assigneeUserIds?: string[];
+	branchName?: string;
+	phaseNumber?: number | null;
+	version?: string | null;
+	/** Replaces the whole tag set on this milestone. */
+	tagIds?: string[];
 };
+
+/** Distinct phase and version values for the filter controls. */
+export type MilestoneFacets = {
+	phases: number[];
+	versions: string[];
+	versionsTruncated: boolean;
+};
+
+/** Read the project facets used by the milestone toolbar. */
+export async function fetchMilestoneFacets(
+	orgSlug: string,
+	projectId: string,
+): Promise<MilestoneFacets> {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.milestones.facets.get();
+
+	if (response.error) {
+		throw new ApiRequestError(
+			readApiError(response.error, "Could not load the milestone filters."),
+			readApiErrorStatus(response.error) ?? 0,
+		);
+	}
+
+	if (!response.data) {
+		throw new ApiRequestError("Could not load the milestone filters.", 0);
+	}
+
+	return response.data;
+}
 
 /**
  * Turn the toolbar filters into the query the API accepts.
@@ -52,6 +88,13 @@ function filterQuery(filters: MilestoneBoardFilters) {
 		...(filters.locked !== "any"
 			? { locked: filters.locked === "locked" ? "true" : "false" }
 			: {}),
+		...(filters.phaseNumbers.length > 0
+			? { phase: filters.phaseNumbers.join(",") }
+			: {}),
+		...(filters.versions.length > 0
+			? { version: filters.versions.join(",") }
+			: {}),
+		...(filters.tagIds.length > 0 ? { tag: filters.tagIds.join(",") } : {}),
 	};
 }
 

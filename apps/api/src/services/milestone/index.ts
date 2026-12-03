@@ -26,10 +26,18 @@ export {
 } from "./counts";
 export { createMilestone, insertMilestone } from "./create";
 export { deleteMilestone } from "./delete";
+export { getMilestoneFacets } from "./facets";
 export { getMilestone, getMilestonePreview, listMilestones } from "./list";
 export { lockMilestone, unlockMilestone } from "./lock";
 export { toSummaries } from "./payload";
 export { setMilestoneAssignees } from "./set-assignees";
+export {
+	createProjectTag,
+	deleteProjectTag,
+	listProjectTags,
+	type MilestoneTag,
+	updateProjectTag,
+} from "./tags";
 export { recordMilestoneEvents, toMilestoneTimeline } from "./timeline";
 export type {
 	CommentRecord,
@@ -42,12 +50,14 @@ export type {
 	MilestoneDetail,
 	MilestoneDetailResult,
 	MilestoneDueFilter,
+	MilestoneFacets,
 	MilestoneListQuery,
 	MilestoneListResult,
 	MilestonePreviewResult,
 	MilestoneRecord,
 	MilestoneScopeFilters,
 	MilestoneSummary,
+	MilestoneTagRow,
 	MilestoneTimelineComment,
 	MilestoneUpdateResult,
 	MilestoneViewer,

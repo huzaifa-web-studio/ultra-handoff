@@ -209,6 +209,10 @@ export async function createProject(
 		avatarIcon?: string | null;
 		avatarEmoji?: string | null;
 		avatarColor?: string | null;
+		repositoryUrl?: string;
+		developmentUrl?: string;
+		stagingUrl?: string;
+		productionUrl?: string;
 	},
 ): Promise<ProjectDetailResponse> {
 	const response = await api.orgs({ orgSlug }).projects.post({
@@ -224,6 +228,10 @@ export async function createProject(
 		...(input.avatarColor !== undefined
 			? { avatarColor: input.avatarColor }
 			: {}),
+		...(input.repositoryUrl ? { repositoryUrl: input.repositoryUrl } : {}),
+		...(input.developmentUrl ? { developmentUrl: input.developmentUrl } : {}),
+		...(input.stagingUrl ? { stagingUrl: input.stagingUrl } : {}),
+		...(input.productionUrl ? { productionUrl: input.productionUrl } : {}),
 	});
 
 	if (response.error) {
@@ -253,6 +261,10 @@ export async function updateProject(
 		avatarIcon?: string | null;
 		avatarEmoji?: string | null;
 		avatarColor?: string | null;
+		repositoryUrl?: string;
+		developmentUrl?: string;
+		stagingUrl?: string;
+		productionUrl?: string;
 	},
 ): Promise<ProjectDetailResponse> {
 	const body: {
@@ -264,6 +276,10 @@ export async function updateProject(
 		avatarIcon?: string | null;
 		avatarEmoji?: string | null;
 		avatarColor?: string | null;
+		repositoryUrl?: string;
+		developmentUrl?: string;
+		stagingUrl?: string;
+		productionUrl?: string;
 	} = {};
 
 	if (input.name !== undefined) body.name = input.name;
@@ -276,6 +292,13 @@ export async function updateProject(
 	if (input.avatarIcon !== undefined) body.avatarIcon = input.avatarIcon;
 	if (input.avatarEmoji !== undefined) body.avatarEmoji = input.avatarEmoji;
 	if (input.avatarColor !== undefined) body.avatarColor = input.avatarColor;
+	if (input.repositoryUrl !== undefined)
+		body.repositoryUrl = input.repositoryUrl;
+	if (input.developmentUrl !== undefined)
+		body.developmentUrl = input.developmentUrl;
+	if (input.stagingUrl !== undefined) body.stagingUrl = input.stagingUrl;
+	if (input.productionUrl !== undefined)
+		body.productionUrl = input.productionUrl;
 
 	const response = await api
 		.orgs({ orgSlug })

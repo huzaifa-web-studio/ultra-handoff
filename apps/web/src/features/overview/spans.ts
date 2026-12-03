@@ -38,6 +38,8 @@ export const PROJECT_OVERVIEW_SPAN = {
 	comments: "md:col-span-2 xl:col-span-8",
 	team: "md:col-span-1 xl:col-span-6",
 	details: "md:col-span-1 xl:col-span-6",
+	/** Full width below the two column facts row. */
+	links: "md:col-span-2 xl:col-span-12",
 	/** Error state keeps the two surviving cards balanced. */
 	errorHalf: "md:col-span-2 xl:col-span-6",
 } as const;

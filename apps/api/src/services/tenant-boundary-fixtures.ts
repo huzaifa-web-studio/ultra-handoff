@@ -162,6 +162,9 @@ export const milestoneQuery = {
 	mine: false,
 	due: "any" as const,
 	locked: null,
+	phaseNumbers: [],
+	versions: [],
+	tagIds: [],
 };
 
 /** One user row, enough for the service lookups. */

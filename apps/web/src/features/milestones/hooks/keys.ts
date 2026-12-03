@@ -15,6 +15,22 @@ export function milestonesKey(orgSlug: string, projectId: string) {
 	return ["organization", orgSlug, "milestones", projectId] as const;
 }
 
+/** The distinct phase and version values used by the toolbar. */
+export function milestoneFacetsKey(orgSlug: string, projectId: string) {
+	return [...milestonesKey(orgSlug, projectId), "facets"] as const;
+}
+
+/**
+ * The project tag catalog.
+ *
+ * Deliberately outside the milestone prefix: one tag change has to refresh
+ * every milestone chip in the project, while a milestone update has no reason
+ * to refetch the catalog.
+ */
+export function projectTagsKey(orgSlug: string, projectId: string) {
+	return ["organization", orgSlug, "project-tags", projectId] as const;
+}
+
 /** One filtered page set. */
 export function listKey(
 	orgSlug: string,

@@ -86,7 +86,17 @@ export function useUpdateMilestone(orgSlug: string, projectId: string) {
 				data.viewer,
 			);
 
-			if (variables.patch.status !== undefined) {
+			/*
+			 * Status and the three filterable metadata fields can move a row
+			 * out of the current filter, so the list and board refetch. A
+			 * title or date edit is patched in place and stays quiet.
+			 */
+			if (
+				variables.patch.status !== undefined ||
+				variables.patch.phaseNumber !== undefined ||
+				variables.patch.version !== undefined ||
+				variables.patch.tagIds !== undefined
+			) {
 				void invalidateList();
 			}
 		},

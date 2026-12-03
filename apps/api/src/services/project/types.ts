@@ -31,6 +31,14 @@ export type ProjectRow = {
 	avatarEmoji: string | null;
 	/** Background colour for an icon or emoji tile, as `#rrggbb`. */
 	avatarColor: string | null;
+	/** Optional repository link. Hidden from clients. */
+	repositoryUrl: string | null;
+	/** Optional development deployment link. Hidden from clients. */
+	developmentUrl: string | null;
+	/** Optional staging deployment link. Hidden from clients. */
+	stagingUrl: string | null;
+	/** Optional production deployment link. Visible to every member. */
+	productionUrl: string | null;
 	status: ProjectStatus;
 	myRole: ProjectRole;
 	memberCount: number;
@@ -175,6 +183,10 @@ export type CreateProjectInput = {
 	avatarIcon?: string | null;
 	avatarEmoji?: string | null;
 	avatarColor?: string | null;
+	repositoryUrl?: string;
+	developmentUrl?: string;
+	stagingUrl?: string;
+	productionUrl?: string;
 };
 
 export type UpdateProjectInput = {
@@ -192,6 +204,11 @@ export type UpdateProjectInput = {
 	avatarEmoji?: string | null;
 	/** Null or an empty string clears it. */
 	avatarColor?: string | null;
+	/** An empty string clears the link, undefined leaves it untouched. */
+	repositoryUrl?: string;
+	developmentUrl?: string;
+	stagingUrl?: string;
+	productionUrl?: string;
 };
 
 /**
@@ -212,6 +229,10 @@ export type ProjectAccess = {
 		avatarIcon: string | null;
 		avatarEmoji: string | null;
 		avatarColor: string | null;
+		repositoryUrl: string | null;
+		developmentUrl: string | null;
+		stagingUrl: string | null;
+		productionUrl: string | null;
 		archivedAt: Date | null;
 		archiveVisibleToClient: boolean;
 		createdAt: Date;

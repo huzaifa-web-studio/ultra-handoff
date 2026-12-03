@@ -79,6 +79,16 @@ export function toProjectRow(
 		avatarIcon: row.avatarIcon,
 		avatarEmoji: row.avatarEmoji,
 		avatarColor: row.avatarColor,
+		/*
+		 * Internal environments are staff information. A client sees the live
+		 * site but not the repository, development or staging links. Filtering
+		 * here means the browser never receives a value it may not render, so a
+		 * hidden link cannot be read from the network response.
+		 */
+		repositoryUrl: role === "client" ? null : row.repositoryUrl,
+		developmentUrl: role === "client" ? null : row.developmentUrl,
+		stagingUrl: role === "client" ? null : row.stagingUrl,
+		productionUrl: row.productionUrl,
 		status: row.archivedAt ? "archived" : "active",
 		myRole: role,
 		memberCount: Number(row.memberCount ?? 0),

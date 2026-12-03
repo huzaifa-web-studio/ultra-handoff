@@ -355,6 +355,10 @@ export function useCreateProject(orgSlug: string) {
 			avatarIcon?: string | null;
 			avatarEmoji?: string | null;
 			avatarColor?: string | null;
+			repositoryUrl?: string;
+			developmentUrl?: string;
+			stagingUrl?: string;
+			productionUrl?: string;
 		}) => createProject(orgSlug, input),
 		onSuccess: invalidate,
 	});
@@ -378,6 +382,10 @@ export function useUpdateProject(orgSlug: string) {
 			avatarIcon?: string | null;
 			avatarEmoji?: string | null;
 			avatarColor?: string | null;
+			repositoryUrl?: string;
+			developmentUrl?: string;
+			stagingUrl?: string;
+			productionUrl?: string;
 		}) => updateProject(orgSlug, projectId, input),
 		onSuccess: (data, variables) => {
 			/*
@@ -390,7 +398,11 @@ export function useUpdateProject(orgSlug: string) {
 			const appearanceOnly =
 				variables.name === undefined &&
 				variables.slug === undefined &&
-				variables.description === undefined;
+				variables.description === undefined &&
+				variables.repositoryUrl === undefined &&
+				variables.developmentUrl === undefined &&
+				variables.stagingUrl === undefined &&
+				variables.productionUrl === undefined;
 
 			if (appearanceOnly) {
 				patchProjectCaches(queryClient, orgSlug, data.project);

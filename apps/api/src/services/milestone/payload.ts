@@ -28,11 +28,13 @@ import type { ProjectAccess } from "../project";
 import { loadUserMap } from "../project";
 import { requireMilestoneRecord, toViewer } from "./access";
 import { loadAssignees } from "./assignees";
+import { loadMilestoneTags } from "./tags";
 import type {
 	MilestoneAssigneeRow,
 	MilestoneDetailResult,
 	MilestoneRecord,
 	MilestoneSummary,
+	MilestoneTagRow,
 } from "./types";
 
 /**
@@ -93,6 +95,7 @@ async function loadEditorNames(
 function toSummary(
 	record: MilestoneRecord,
 	assignees: MilestoneAssigneeRow[],
+	tags: MilestoneTagRow[],
 	names: Map<string, string>,
 	openChangeRequestCount: number,
 ): MilestoneSummary {
@@ -100,6 +103,11 @@ function toSummary(
 		id: record.id,
 		projectId: record.projectId,
 		title: record.title,
+		reference: record.reference,
+		branchName: record.branchName,
+		phaseNumber: record.phaseNumber,
+		version: record.version,
+		tags,
 		status: record.status as MilestoneStatus,
 		startDate: toIsoDay(record.startDate),
 		dueDate: toIsoDay(record.dueDate),
@@ -161,8 +169,9 @@ export async function toSummaries(
 	records: MilestoneRecord[],
 ): Promise<MilestoneSummary[]> {
 	const milestoneIds = records.map((record) => record.id);
-	const [assignees, names, openCounts] = await Promise.all([
+	const [assignees, tags, names, openCounts] = await Promise.all([
 		loadAssignees(tx, tenant, milestoneIds),
+		loadMilestoneTags(tx, tenant, milestoneIds),
 		loadEditorNames(records),
 		loadOpenChangeRequestCounts(tx, tenant, milestoneIds),
 	]);
@@ -171,6 +180,7 @@ export async function toSummaries(
 		toSummary(
 			record,
 			assignees.get(record.id) ?? [],
+			tags.get(record.id) ?? [],
 			names,
 			openCounts.get(record.id) ?? 0,
 		),

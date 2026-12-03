@@ -36,7 +36,9 @@ import {
 } from "./milestone-assignee-field";
 import { MilestoneDateRangeField } from "./milestone-date-range-field";
 import { MilestoneEstimateInput } from "./milestone-estimate-input";
+import { parsePhaseNumber, parseVersion } from "./milestone-metadata-input";
 import { MilestoneStatusSelect } from "./milestone-status-select";
+import { MilestoneTagPicker } from "./milestone-tag-picker";
 import {
 	estimateHint,
 	estimateInputValue,
@@ -78,6 +80,9 @@ export function MilestoneCreateDialog({
 		dueDate?: string | null;
 		estimateMinutes?: number | null;
 		assigneeUserIds?: string[];
+		phaseNumber?: number | null;
+		version?: string | null;
+		tagIds?: string[];
 	};
 	/**
 	 * Replaces the create call. The move flow supplies its own endpoint so the
@@ -92,6 +97,9 @@ export function MilestoneCreateDialog({
 		dueDate: string | null;
 		estimateMinutes: number | null;
 		assigneeUserIds: string[];
+		phaseNumber: number | null;
+		version: string | null;
+		tagIds: string[];
 	}) => Promise<{ milestone: MilestoneDetail }>;
 	submitLabel?: string;
 	dialogTitle?: string;
@@ -116,6 +124,11 @@ export function MilestoneCreateDialog({
 	const [assigneeIds, setAssigneeIds] = useState<string[]>(
 		initialValues?.assigneeUserIds ?? [],
 	);
+	const [phase, setPhase] = useState(
+		initialValues?.phaseNumber?.toString() ?? "",
+	);
+	const [version, setVersion] = useState(initialValues?.version ?? "");
+	const [tagIds, setTagIds] = useState<string[]>(initialValues?.tagIds ?? []);
 	const [statusNote, setStatusNote] = useState(initialValues?.statusNote ?? "");
 	const [error, setError] = useState<string | null>(null);
 	const [submitting, setSubmitting] = useState(false);
@@ -148,6 +161,19 @@ export function MilestoneCreateDialog({
 			return;
 		}
 
+		const parsedPhase = parsePhaseNumber(phase);
+		const parsedVersion = parseVersion(version);
+
+		if (!parsedPhase.ok) {
+			setError(parsedPhase.message);
+			return;
+		}
+
+		if (!parsedVersion.ok) {
+			setError(parsedVersion.message);
+			return;
+		}
+
 		if (blockedNeedsNote) {
 			setError("Say why this milestone is blocked.");
 			return;
@@ -167,6 +193,9 @@ export function MilestoneCreateDialog({
 			dueDate: normalizeDay(dates.dueDate),
 			estimateMinutes: parsedEstimate.minutes,
 			assigneeUserIds: assigneeIds,
+			phaseNumber: parsedPhase.value,
+			version: parsedVersion.value,
+			tagIds,
 			...(descriptionRef.current.length > 0
 				? { description: descriptionRef.current }
 				: {}),
@@ -272,6 +301,43 @@ export function MilestoneCreateDialog({
 						</div>
 					</div>
 
+					<div className="grid gap-4 sm:grid-cols-2">
+						<div className="flex flex-col gap-1">
+							<label
+								htmlFor="new-milestone-phase"
+								className="text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase"
+							>
+								Phase (optional)
+							</label>
+							<Input
+								id="new-milestone-phase"
+								type="number"
+								min={1}
+								max={999}
+								inputMode="numeric"
+								value={phase}
+								placeholder="1"
+								onChange={(event) => setPhase(event.target.value)}
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1">
+							<label
+								htmlFor="new-milestone-version"
+								className="text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase"
+							>
+								Version (optional)
+							</label>
+							<Input
+								id="new-milestone-version"
+								value={version}
+								maxLength={32}
+								placeholder="1.2.0"
+								onChange={(event) => setVersion(event.target.value)}
+							/>
+						</div>
+					</div>
+
 					{/*
 					 * Blocked and cancelled are the two statuses that accept a
 					 * reason. Blocked requires one; cancelled is optional, so
@@ -322,6 +388,18 @@ export function MilestoneCreateDialog({
 							selected={assigneeIds}
 							assignees={[]}
 							onChange={setAssigneeIds}
+						/>
+					</div>
+
+					<div className="flex flex-col gap-1">
+						<span className="text-[0.65rem] font-semibold tracking-widest text-app-text-muted uppercase">
+							Tags
+						</span>
+						<MilestoneTagPicker
+							orgSlug={orgSlug}
+							projectId={projectId}
+							selectedIds={tagIds}
+							onChange={setTagIds}
 						/>
 					</div>
 

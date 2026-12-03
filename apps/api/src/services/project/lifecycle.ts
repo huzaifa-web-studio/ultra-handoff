@@ -18,6 +18,7 @@ import {
 	validateProjectDescription,
 	validateProjectName,
 	validateProjectSlug,
+	validateProjectUrl,
 } from "../../auth/project-permissions";
 import { project, projectMember } from "../../db/schema";
 import { withTenant } from "../../db/tenant";
@@ -76,6 +77,19 @@ export async function createProject(
 	const avatarIcon = normalizeAvatarIcon(input.avatarIcon);
 	const avatarEmoji = normalizeAvatarEmoji(input.avatarEmoji);
 	const avatarColor = normalizeAvatarColor(input.avatarColor);
+	const repositoryUrl = validateProjectUrl(
+		input.repositoryUrl,
+		"The repository link",
+	);
+	const developmentUrl = validateProjectUrl(
+		input.developmentUrl,
+		"The development link",
+	);
+	const stagingUrl = validateProjectUrl(input.stagingUrl, "The staging link");
+	const productionUrl = validateProjectUrl(
+		input.productionUrl,
+		"The production link",
+	);
 
 	// Owners are read before the transaction: they are Better Auth rows and
 	// belong on the privileged client, not inside a tenant query.
@@ -105,6 +119,10 @@ export async function createProject(
 					avatarIcon,
 					avatarEmoji,
 					avatarColor,
+					repositoryUrl,
+					developmentUrl,
+					stagingUrl,
+					productionUrl,
 					createdBy: tenant.userId,
 				});
 
@@ -175,6 +193,10 @@ export async function updateProject(
 				avatarIcon?: string | null;
 				avatarEmoji?: string | null;
 				avatarColor?: string | null;
+				repositoryUrl?: string | null;
+				developmentUrl?: string | null;
+				stagingUrl?: string | null;
+				productionUrl?: string | null;
 			} = {};
 
 			if (input.name !== undefined) {
@@ -207,6 +229,34 @@ export async function updateProject(
 
 			if (input.avatarColor !== undefined) {
 				patch.avatarColor = normalizeAvatarColor(input.avatarColor);
+			}
+
+			if (input.repositoryUrl !== undefined) {
+				patch.repositoryUrl = validateProjectUrl(
+					input.repositoryUrl,
+					"The repository link",
+				);
+			}
+
+			if (input.developmentUrl !== undefined) {
+				patch.developmentUrl = validateProjectUrl(
+					input.developmentUrl,
+					"The development link",
+				);
+			}
+
+			if (input.stagingUrl !== undefined) {
+				patch.stagingUrl = validateProjectUrl(
+					input.stagingUrl,
+					"The staging link",
+				);
+			}
+
+			if (input.productionUrl !== undefined) {
+				patch.productionUrl = validateProjectUrl(
+					input.productionUrl,
+					"The production link",
+				);
 			}
 
 			if (Object.keys(patch).length === 0) {

@@ -561,6 +561,45 @@ moves it when its status changed. A successful drag does not invalidate the
 board: the card already sits in its column with the counts adjusted, so
 refetching every column after every drop would only cause flicker.
 
+## Milestone Identity, Delivery Metadata and Tags
+
+Every milestone carries a short human reference such as `HND-4KQ7M`. The prefix
+comes from the project name (or the slug when the name has no Latin letters),
+and the five character suffix is Crockford Base32, which omits `I`, `L`, `O`
+and `U`. The reference is generated once, is unique per workspace and never
+changes. The UUID stays the internal id used by routes and joins, so copyable
+identity and database identity are separate concerns.
+
+`branch_name` defaults to the lowercased reference and can be edited
+independently. It is validated against the Git ref rules and stays editable
+while the milestone is locked, because it describes how the work is delivered
+rather than changing the agreed scope. `phase_number` is an optional integer
+grouping and `version` is an optional free text release label. Both are
+operational metadata for the same reason.
+
+Tags are project scoped records with a name and a `#rrggbb` colour. The
+`milestone_tag` catalog is unique per project by lowercased name, and
+`milestone_tag_assignment` is a many to many join with a unique pair and
+cascading deletes. A tag created anywhere in a project is immediately
+selectable on every milestone in that project. Assignment is a replace set
+inside the milestone write transaction, and every id is checked against the
+same project before it is written.
+
+Projects carry four optional links: repository, development, staging and
+production. They accept `http` and `https` only, reject embedded credentials
+and are never fetched by the server. Clients receive the production link only;
+the repository and the two internal environments are staff information. The
+filtering happens in the project row mapper, so a hidden link never reaches the
+browser.
+
+The milestone toolbar filters by tags, phase numbers and exact version values.
+Values come from `GET /milestones/facets` and the tag catalog, so a reader
+picks a value that exists instead of typing a version with a typo. Tags and
+phases are OR within their own filter and AND across filter types. A remembered
+filter value that no longer exists is pruned when the options load. Changing a
+phase, version or tag can move a row out of a filtered list or board, so those
+edits invalidate both surfaces instead of patching a row in place.
+
 ## Mention Chips and Previews
 
 A mention chip stores a snapshot: the display name, the project slug, the

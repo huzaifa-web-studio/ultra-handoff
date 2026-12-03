@@ -87,6 +87,9 @@ export async function moveChangeRequestToMilestone(
 					dueDate: input.dueDate,
 					estimateMinutes: input.estimateMinutes,
 					assigneeUserIds: input.assigneeUserIds,
+					phaseNumber: input.phaseNumber,
+					version: input.version,
+					tagIds: input.tagIds,
 				},
 				// A body copied from the request was validated when it was
 				// stored. A body edited in the move dialog is new and is checked.

@@ -37,39 +37,30 @@ import {
 import { Sheet } from "@org/ui/components/sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { HoverCardSuppressor } from "#/components/hover-card-suppression";
 import { useProjectDetailBySlug } from "#/features/projects/hooks";
 import { useProjectActions } from "#/features/projects/project-actions";
-import { useDebouncedValue } from "#/hooks/use-debounced-value";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { MilestoneBoardView } from "./board/board-view";
-import { milestonesKey, useMilestoneBoard, useMilestones } from "./hooks";
+import {
+	milestonesKey,
+	useMilestoneBoard,
+	useMilestoneFacets,
+	useMilestones,
+	useProjectTags,
+} from "./hooks";
 import { hasActiveFilters } from "./milestone-counts";
 import { MilestoneDetailPanel } from "./milestone-detail-panel";
-import {
-	readMilestoneFilters,
-	writeMilestoneFilters,
-} from "./milestone-filter-memory";
 import { MilestoneListPanel } from "./milestone-list-panel";
 import { MilestoneStatusReasonDialog } from "./milestone-status-reason-dialog";
 import { MilestoneToolbar } from "./milestone-toolbar";
 import { useRealtimeMilestones } from "./realtime";
-import {
-	EMPTY_MILESTONE_FILTERS,
-	MILESTONE_PAGE_SIZE,
-	type MilestoneBoardFilters,
-	type MilestoneDueFilter,
-	type MilestoneFilters,
-	type MilestoneLockedFilter,
-	type MilestoneSort,
-	type MilestoneStatus,
-	type MilestoneStatusFilter,
-	type MilestoneView,
-} from "./schema";
+import { EMPTY_MILESTONE_FILTERS, type MilestoneStatus } from "./schema";
 import { forgetMilestone } from "./selection-memory";
 import type { MilestoneTabKey } from "./tabs";
+import { useMilestoneFilterState } from "./use-milestone-filter-state";
 import { useMilestoneStatusChange } from "./use-milestone-status-change";
 
 /** Selection setters supplied by the route, which owns the URL. */
@@ -102,69 +93,21 @@ export function MilestonePage({
 	const queryClient = useQueryClient();
 	const { openCreateMilestone } = useProjectActions();
 
-	// The remembered filters and view, read once per mounted project.
-	const memory = useMemo(
-		() => readMilestoneFilters(orgSlug, projectSlug),
-		[orgSlug, projectSlug],
-	);
-
-	// Filters. The search input stays immediate while the request waits for the
-	// debounced value, so typing never feels laggy.
-	const [search, setSearch] = useState("");
-	const debouncedSearch = useDebouncedValue(search, 300);
-	const [status, setStatus] = useState<MilestoneStatusFilter>(
-		memory.filters.status ?? EMPTY_MILESTONE_FILTERS.status,
-	);
-	const [sort, setSort] = useState<MilestoneSort>(
-		memory.filters.sort ?? EMPTY_MILESTONE_FILTERS.sort,
-	);
-	const [direction, setDirection] = useState<"asc" | "desc">(
-		memory.filters.direction ?? EMPTY_MILESTONE_FILTERS.direction,
-	);
-	const [assigneeUserIds, setAssigneeUserIds] = useState<string[]>(
-		memory.filters.assigneeUserIds ?? [],
-	);
-	const [mine, setMine] = useState(memory.filters.mine ?? false);
-	const [due, setDue] = useState<MilestoneDueFilter>(
-		memory.filters.due ?? EMPTY_MILESTONE_FILTERS.due,
-	);
-	const [locked, setLocked] = useState<MilestoneLockedFilter>(
-		memory.filters.locked ?? EMPTY_MILESTONE_FILTERS.locked,
-	);
-	const [view, setView] = useState<MilestoneView>(memory.view);
+	const {
+		filters,
+		boardFilters,
+		view,
+		setView,
+		setStatus,
+		updateFilters,
+		prunePhases,
+		pruneVersions,
+		pruneTags,
+	} = useMilestoneFilterState(orgSlug, projectSlug);
 
 	// Bumped by the external update banner to remount the detail pane. A
 	// remount is the only reliable way to drop the editor draft and history.
 	const [detailVersion, setDetailVersion] = useState(0);
-
-	const filters = useMemo<MilestoneFilters>(
-		() => ({
-			search: debouncedSearch,
-			status,
-			sort,
-			direction,
-			pageSize: MILESTONE_PAGE_SIZE,
-			assigneeUserIds,
-			mine,
-			due,
-			locked,
-		}),
-		[
-			debouncedSearch,
-			status,
-			sort,
-			direction,
-			assigneeUserIds,
-			mine,
-			due,
-			locked,
-		],
-	);
-
-	const boardFilters = useMemo<MilestoneBoardFilters>(
-		() => ({ search: debouncedSearch, assigneeUserIds, mine, due, locked }),
-		[debouncedSearch, assigneeUserIds, mine, due, locked],
-	);
 
 	// Only the active view fetches. A list reader does not pay for the board
 	// request and a board reader does not page a list it cannot see.
@@ -176,10 +119,30 @@ export function MilestonePage({
 		view === "board",
 	);
 
-	// Remember the filters and the view so leaving the tab does not reset them.
+	const facetsQuery = useMilestoneFacets(orgSlug, projectId);
+	const tagsQuery = useProjectTags(orgSlug, projectId);
+	const facets = facetsQuery.data;
+	const tags = tagsQuery.data?.tags ?? [];
+
+	/*
+	 * A remembered filter is only useful while its value still exists. Once
+	 * the facets or the tag catalog arrive, drop anything that was deleted or
+	 * renamed, so the page never hides every row without a visible reason.
+	 */
+	// biome-ignore lint/correctness/useExhaustiveDependencies: prune only when the options change
 	useEffect(() => {
-		writeMilestoneFilters(orgSlug, projectSlug, filters, view);
-	}, [orgSlug, projectSlug, filters, view]);
+		if (!facets) return;
+
+		prunePhases(facets.phases);
+		pruneVersions(facets.versions);
+	}, [facets]);
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: prune only when the catalog changes
+	useEffect(() => {
+		if (!tagsQuery.data) return;
+
+		pruneTags(tagsQuery.data.tags.map((tag) => tag.id));
+	}, [tagsQuery.data]);
 
 	/*
 	 * One subscription for the list, the board and the open detail. A milestone
@@ -252,18 +215,6 @@ export function MilestonePage({
 		} else {
 			rowRefs.current.delete(id);
 		}
-	}
-
-	function handleFiltersChange(next: Partial<MilestoneFilters>) {
-		if (next.search !== undefined) setSearch(next.search);
-		if (next.status !== undefined) setStatus(next.status);
-		if (next.sort !== undefined) setSort(next.sort);
-		if (next.direction !== undefined) setDirection(next.direction);
-		if (next.assigneeUserIds !== undefined)
-			setAssigneeUserIds(next.assigneeUserIds);
-		if (next.mine !== undefined) setMine(next.mine);
-		if (next.due !== undefined) setDue(next.due);
-		if (next.locked !== undefined) setLocked(next.locked);
 	}
 
 	/**
@@ -347,10 +298,12 @@ export function MilestonePage({
 		<div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
 			<MilestoneToolbar
 				filters={filters}
-				onFiltersChange={handleFiltersChange}
+				onFiltersChange={updateFilters}
 				view={view}
 				onViewChange={setView}
 				members={members}
+				facets={facets}
+				tags={tags}
 				counts={counts}
 				shown={shown}
 				total={total}
@@ -400,7 +353,7 @@ export function MilestonePage({
 							</p>
 							<p className="max-w-sm text-xs text-app-text-muted">
 								{boardHasFilters
-									? "Try a different assignee or due date, or clear the search."
+									? "Try a different filter, or clear the search."
 									: "Break the work into small, checkable pieces so everyone knows what is next."}
 							</p>
 
@@ -408,9 +361,7 @@ export function MilestonePage({
 								<Button
 									size="sm"
 									variant="outline"
-									onPress={() =>
-										handleFiltersChange({ ...EMPTY_MILESTONE_FILTERS })
-									}
+									onPress={() => updateFilters({ ...EMPTY_MILESTONE_FILTERS })}
 								>
 									Clear filters
 								</Button>

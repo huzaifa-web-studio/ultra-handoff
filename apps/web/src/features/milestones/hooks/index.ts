@@ -10,8 +10,10 @@
 
 export {
 	milestoneDetailKey,
+	milestoneFacetsKey,
 	milestonePreviewKey,
 	milestonesKey,
+	projectTagsKey,
 } from "./keys";
 export {
 	useCreateMilestone,
@@ -25,8 +27,10 @@ export {
 export {
 	useMilestoneBoard,
 	useMilestoneDetail,
+	useMilestoneFacets,
 	useMilestonePreview,
 	useMilestones,
+	useProjectTags,
 } from "./reads";
 export {
 	milestoneScopeEntryKey,
@@ -34,3 +38,8 @@ export {
 	useUpdateMilestoneScopeEntry,
 } from "./scope";
 export { applyMilestoneEvent, type MilestoneRealtimeEvent } from "./sync";
+export {
+	useCreateProjectTag,
+	useDeleteProjectTag,
+	useUpdateProjectTag,
+} from "./tag-mutations";

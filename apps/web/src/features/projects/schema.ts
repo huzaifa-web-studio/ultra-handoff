@@ -25,6 +25,40 @@ export const RESERVED_PROJECT_SLUGS = new Set([
 	"archived",
 ]);
 
+/** Longest accepted project link. Mirrors the API. */
+export const PROJECT_URL_MAX = 500;
+
+/**
+ * One optional project link.
+ *
+ * The API is the authority. This copy exists so the form can show the error
+ * before a request is made. Only http and https are accepted, exactly like the
+ * server, so a `javascript:` value never appears to be valid.
+ */
+const optionalUrl = z
+	.string()
+	.trim()
+	.max(PROJECT_URL_MAX, `Links must be ${PROJECT_URL_MAX} characters or fewer`)
+	.refine(
+		(value) => {
+			if (value.length === 0) return true;
+
+			try {
+				const parsed = new URL(value);
+
+				return (
+					(parsed.protocol === "http:" || parsed.protocol === "https:") &&
+					parsed.username.length === 0 &&
+					parsed.password.length === 0 &&
+					parsed.hostname.length > 0
+				);
+			} catch {
+				return false;
+			}
+		},
+		{ message: "Use a full http or https URL, without a username or password" },
+	);
+
 export const projectSchema = z.object({
 	name: z
 		.string()
@@ -60,5 +94,21 @@ export const projectSchema = z.object({
 			`Description must be ${PROJECT_DESCRIPTION_MAX} characters or fewer`,
 		),
 });
+
+/**
+ * The optional delivery links.
+ *
+ * Kept separate from the identity schema because the shared form submits the
+ * links through their own fieldset and state. A quick create can leave them
+ * empty, and the validation still runs before the request.
+ */
+export const projectLinksSchema = z.object({
+	repositoryUrl: optionalUrl,
+	developmentUrl: optionalUrl,
+	stagingUrl: optionalUrl,
+	productionUrl: optionalUrl,
+});
+
+export type ProjectLinksValues = z.infer<typeof projectLinksSchema>;
 
 export type ProjectFormValues = z.infer<typeof projectSchema>;
