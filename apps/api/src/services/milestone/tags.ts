@@ -41,7 +41,7 @@ export type MilestoneTag = {
 };
 
 /** Normalise and de-duplicate a tag id set from a request. */
-function normalizeTagIds(tagIds: string[]): string[] {
+export function normalizeTagIds(tagIds: string[]): string[] {
 	const unique = [
 		...new Set(
 			tagIds

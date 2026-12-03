@@ -21,6 +21,7 @@ describe("validateMilestonePhaseNumber", () => {
 		expect(validateMilestonePhaseNumber(1)).toBe(1);
 		expect(validateMilestonePhaseNumber(999)).toBe(999);
 		expect(validateMilestonePhaseNumber("3")).toBe(3);
+		expect(validateMilestonePhaseNumber(" 003 ")).toBe(3);
 	});
 
 	test("treats null and an empty string as no phase", () => {
@@ -30,6 +31,12 @@ describe("validateMilestonePhaseNumber", () => {
 
 	test("rejects zero, out of range and fractions", () => {
 		for (const value of [0, 1000, 2.5, "abc"]) {
+			expect(() => validateMilestonePhaseNumber(value)).toThrow();
+		}
+	});
+
+	test("rejects numeric strings that are not plain decimals", () => {
+		for (const value of ["0x10", "1e2", "5.0", "+5", "-5"]) {
 			expect(() => validateMilestonePhaseNumber(value)).toThrow();
 		}
 	});

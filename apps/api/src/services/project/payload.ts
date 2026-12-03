@@ -67,7 +67,12 @@ export function toProjectRow(
 	row: ProjectAccess["row"],
 	tenant: TenantContext,
 ): ProjectRow {
-	const role = effectiveProjectRole(tenant.role, row.myRole) ?? "member";
+	/*
+	 * Least privilege on an unresolved role. A caller with no effective project
+	 * role should never receive staff-only links, so the fallback is the role
+	 * that hides them rather than the role with the widest access.
+	 */
+	const role = effectiveProjectRole(tenant.role, row.myRole) ?? "client";
 
 	return {
 		id: row.id,

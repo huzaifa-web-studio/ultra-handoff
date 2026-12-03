@@ -28,6 +28,7 @@ import {
 } from "../src/lib/milestone-identity";
 import { adminClient, adminDb } from "../src/db";
 import { milestone, project } from "../src/db/schema";
+import { isUniqueViolation } from "../src/services/project/errors";
 
 async function main(): Promise<void> {
 	const rows = await adminDb
@@ -73,40 +74,67 @@ async function main(): Promise<void> {
 
 	for (const row of rows) {
 		let reference = row.reference;
+		let wrote = false;
 
-		if (!reference) {
-			const set = used.get(row.organizationId) ?? new Set<string>();
-			used.set(row.organizationId, set);
-
-			for (let attempt = 0; attempt < 20; attempt += 1) {
-				const candidate = generateMilestoneReference(
-					row.projectName,
-					row.projectSlug,
-				);
-
-				if (!set.has(candidate)) {
-					reference = candidate;
-					break;
-				}
-			}
-
+		/*
+		 * A concurrent create can take a generated reference after the used set
+		 * was loaded. The unique index then rejects this row, so generate a new
+		 * candidate and retry that row instead of aborting the whole script.
+		 */
+		for (let attempt = 0; attempt < 5; attempt += 1) {
 			if (!reference) {
-				process.stdout.write(
-					`[backfill] could not allocate a reference for ${row.id}, skipped\n`,
-				);
-				continue;
+				const set = used.get(row.organizationId) ?? new Set<string>();
+				used.set(row.organizationId, set);
+
+				for (let generated = 0; generated < 20; generated += 1) {
+					const candidate = generateMilestoneReference(
+						row.projectName,
+						row.projectSlug,
+					);
+
+					if (!set.has(candidate)) {
+						reference = candidate;
+						break;
+					}
+				}
+
+				if (!reference) break;
+
+				// Keep the candidate reserved even if the write below loses the
+				// race, because the competing row now owns it.
+				set.add(reference);
 			}
 
-			set.add(reference);
+			try {
+				await adminDb
+					.update(milestone)
+					.set({
+						reference,
+						branchName: row.branchName ?? defaultMilestoneBranch(reference),
+					})
+					.where(eq(milestone.id, row.id));
+
+				wrote = true;
+				break;
+			} catch (error) {
+				if (
+					row.reference === null &&
+					isUniqueViolation(error, "milestone_organization_reference_idx")
+				) {
+					reference = null;
+					continue;
+				}
+
+				throw error;
+			}
 		}
 
-		await adminDb
-			.update(milestone)
-			.set({
-				reference,
-				branchName: row.branchName ?? defaultMilestoneBranch(reference),
-			})
-			.where(eq(milestone.id, row.id));
+		if (!wrote) {
+			process.stdout.write(
+				`[backfill] could not allocate a reference for ${row.id}, skipped\n`,
+			);
+			continue;
+		}
 
 		updated += 1;
 	}

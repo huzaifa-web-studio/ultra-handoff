@@ -156,6 +156,14 @@
 	--brand-graphite: #29332f;
 	--brand-sage: #a4b4a7;
 
+	/*
+	 * Last resort inks for a user chosen background where neither brand ink
+	 * clears 4.5:1. Pure black and white always include an accessible choice,
+	 * so custom tag colours can never make their text unreadable.
+	 */
+	--contrast-ink-dark: #000000;
+	--contrast-ink-light: #ffffff;
+
 	/* App (light workspace) */
 	--app-canvas: #f5f2e9;
 	--app-panel: #ffffff;

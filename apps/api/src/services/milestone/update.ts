@@ -44,7 +44,11 @@ import { queueDocumentPreviews } from "../link-preview.service";
 import { assertCommentMentions } from "../mention.service";
 import { resolveMentionMedia, sameMentionBody } from "../mention-media.service";
 import { createPhaseRoundEntry } from "../milestone/scope";
-import { loadMilestoneTags, replaceMilestoneTags } from "../milestone/tags";
+import {
+	loadMilestoneTags,
+	normalizeTagIds,
+	replaceMilestoneTags,
+} from "../milestone/tags";
 import {
 	closeOpenStatusPeriod,
 	openStatusPeriod,
@@ -349,6 +353,32 @@ export async function updateMilestone(
 				if (version !== record.version) changed.push("version");
 			}
 
+			/*
+			 * Tags are replaced as a set, so compare before the write instead of
+			 * after it. When the set is unchanged there is nothing to replace,
+			 * and treating that as a real change would move `updatedAt` and
+			 * delete and re-insert every assignment for no reason.
+			 */
+			let tagIdsToReplace: string[] | null = null;
+
+			if (input.tagIds !== undefined) {
+				const nextTagIds = normalizeTagIds(input.tagIds);
+				const previousTags =
+					(await loadMilestoneTags(tx, tenant, [milestoneId])).get(
+						milestoneId,
+					) ?? [];
+				const previousIds = new Set(previousTags.map((tag) => tag.id));
+				const nextIds = new Set(nextTagIds);
+				const sameSet =
+					previousIds.size === nextIds.size &&
+					[...nextIds].every((id) => previousIds.has(id));
+
+				if (!sameSet) {
+					tagIdsToReplace = nextTagIds;
+					changed.push("tags");
+				}
+			}
+
 			// A PATCH that names fields but changes none of them is also a no-op.
 			// Assignees are excluded because their set is replaced even when the
 			// derived event list is empty, so that path still has to run.
@@ -356,7 +386,7 @@ export async function updateMilestone(
 				changed.length === 0 &&
 				events.length === 0 &&
 				input.assigneeUserIds === undefined &&
-				input.tagIds === undefined
+				tagIdsToReplace === null
 			) {
 				const detail = await loadDetail(
 					tx,
@@ -412,32 +442,16 @@ export async function updateMilestone(
 				}
 			}
 
-			// Tags are replaced as a set. The comparison is against the stored
-			// set so a repeated save that sends the same tags does not mark the
-			// milestone as changed.
-			if (input.tagIds !== undefined) {
-				const previousTags =
-					(await loadMilestoneTags(tx, tenant, [milestoneId])).get(
-						milestoneId,
-					) ?? [];
-				const previousIds = new Set(previousTags.map((tag) => tag.id));
-				const nextIds = new Set(
-					input.tagIds.map((id) => id.trim()).filter((id) => id.length > 0),
-				);
-
+			// Only a genuinely different set is written. A repeated save of the
+			// same tags skips the delete and re-insert entirely.
+			if (tagIdsToReplace !== null) {
 				await replaceMilestoneTags(
 					tx,
 					tenant,
 					projectId,
 					milestoneId,
-					input.tagIds,
+					tagIdsToReplace,
 				);
-
-				const sameSet =
-					previousIds.size === nextIds.size &&
-					[...nextIds].every((id) => previousIds.has(id));
-
-				if (!sameSet) changed.push("tags");
 			}
 
 			// Recorded last so an assignee change made in the same PATCH is part

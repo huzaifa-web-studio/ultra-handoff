@@ -99,8 +99,9 @@ Legend for Result:
 | TAG-22 | Assignment cap | Code review: 20 tags per milestone | Schema and picker cap at 20 | PASS (code) |
 | TAG-23 | Tag filter options after rename | Rename a tag while it is in the filter list | Filter menu shows the new name | PASS |
 | TAG-24 | Tag filter options after delete | Delete a tag that is selected in the filter | Filter option disappears and the selection is pruned | PASS |
-| TAG-25 | Chip text contrast | Measure contrast for custom colours | At least 4.5:1 for the small chip text | **FAIL** (see report QA-01) |
+| TAG-25 | Chip text contrast | Measure contrast for custom colours | At least 4.5:1 for the small chip text | PASS (fixed; see report section 13) |
 | TAG-26 | Chip overflow | Code review: long names | Name truncates, full value in the title attribute | PASS (code) |
+| TAG-27 | Reset colour with null | PATCH a tag with `{"color": null}` | 200; the tag returns to the default `#19382d` | PASS (fixed; see report section 13) |
 
 ## E. Phase and version
 
@@ -117,11 +118,11 @@ Legend for Result:
 | PV-09 | Clear version | Detail: clear version and blur | Database null; version chip disappears | PASS |
 | PV-10 | Version punctuation | Unit: unicode, spaces, leading dot | Rejected | PASS |
 | PV-11 | Editable while locked | Lock, then change phase and version by UI and API | Saves succeed | PASS |
-| PV-12 | Numeric coercion leniency | Unit: `0x10`, `1e2`, `5.0` | Accepted as 16, 100, 5 | PASS (documented as QA-04) |
+| PV-12 | Numeric coercion leniency | Unit: `0x10`, `1e2`, `5.0`, `+5`, `-5` | Rejected as non-decimal strings | PASS (fixed; see report section 13) |
 | PV-13 | Phase facet refresh | Change phase from 2 to 3, then 5 | Old phase disappears from the filter; the current value appears | PASS |
 | PV-14 | Version facet refresh | Change version from `v1.0.0-qa` to `v1.1.0-qa` | Old version disappears; the current value appears | PASS |
 | PV-15 | Status history naming | Open the detail | The old "Time in phases" card is labelled "Status history" | PASS |
-| PV-16 | Out of range in the create dialog | Type 1000 and click Create | The request is blocked | PASS (native block; see QA-03) |
+| PV-16 | Out of range in the create dialog | Type 1000 and click Create | Inline "The phase must be between 1 and 999." and no request | PASS (fixed; see report section 13) |
 
 ## F. Filters
 
@@ -194,12 +195,13 @@ Legend for Result:
 | REG-02 | Backfill completeness | SQL over the dev database | 73 of 73 rows have reference and branch | PASS |
 | REG-03 | Backfill idempotence | Run the script again | "every milestone already has a reference", no writes | PASS |
 | REG-04 | Reference uniqueness in the database | Unique partial index | Insert collision is rejected | PASS (code + index) |
-| REG-05 | API unit suite | `bun test` in `apps/api` | 656 pass, 207 skipped, 0 fail | PASS |
-| REG-06 | API integration suite | `bun run test:db -- --drop` | 827 pass, 0 fail | PASS |
-| REG-07 | Web suite | `bun test` in `apps/web` | 270 pass, 0 fail | PASS |
+| REG-05 | API unit suite | `bun test` in `apps/api` | 660 pass, 208 skipped, 0 fail | PASS |
+| REG-06 | API integration suite | `bun run test:db -- --drop` | 832 pass, 0 fail | PASS |
+| REG-07 | Web suite | `bun test` in `apps/web` | 277 pass, 0 fail | PASS |
 | REG-08 | Types and builds | tsc, API compile, web production build | All pass | PASS |
 | REG-09 | Lint and format | `bun run check`, `bun run format` | Clean | PASS |
 | REG-10 | Change request to milestone | Code review of `move.ts` | Phase, version and tags are carried into the new milestone | PASS (code) |
 | REG-11 | Project create with links | Browser: create a project with a repository and production link | Stored and rendered; same validator as edit | PASS |
 | REG-12 | Archived project writes | Code review of `assertWritable` | Tag and milestone writes rejected while archived | PASS (code) |
+| REG-13 | Delete confirmation case | Unit: exact, uppercase and spaced project names | Matches case-insensitively; a different name is rejected | PASS (fixed; see report section 13) |
 | REG-13 | Existing milestone behaviour | Full suites plus browser pass | No regression in status, dates, assignees, comments or lock | PASS |

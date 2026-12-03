@@ -63,7 +63,8 @@ export const projectTagRoutes = new Elysia({ name: "project-tags" })
 			params: projectParams,
 			body: t.Object({
 				name: t.String({ minLength: 1, maxLength: 40 }),
-				color: t.Optional(t.String({ maxLength: 7 })),
+				// Null resets the colour to the project default.
+				color: t.Optional(t.Union([t.String({ maxLength: 7 }), t.Null()])),
 			}),
 		},
 	)
@@ -92,7 +93,8 @@ export const projectTagRoutes = new Elysia({ name: "project-tags" })
 			params: tagParams,
 			body: t.Object({
 				name: t.Optional(t.String({ minLength: 1, maxLength: 40 })),
-				color: t.Optional(t.String({ maxLength: 7 })),
+				// Null resets the colour to the project default.
+				color: t.Optional(t.Union([t.String({ maxLength: 7 }), t.Null()])),
 			}),
 		},
 	)

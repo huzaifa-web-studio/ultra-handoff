@@ -51,14 +51,14 @@ export async function fetchProjectTags(
 export async function createProjectTag(
 	orgSlug: string,
 	projectId: string,
-	input: { name: string; color?: string },
+	input: { name: string; color?: string | null },
 ): Promise<MilestoneTag> {
 	const response = await api
 		.orgs({ orgSlug })
 		.projects({ projectId })
 		.tags.post({
 			name: input.name,
-			...(input.color ? { color: input.color } : {}),
+			...(input.color !== undefined ? { color: input.color } : {}),
 		});
 
 	if (response.error) {
@@ -80,7 +80,7 @@ export async function updateProjectTag(
 	orgSlug: string,
 	projectId: string,
 	tagId: string,
-	input: { name?: string; color?: string },
+	input: { name?: string; color?: string | null },
 ): Promise<MilestoneTag> {
 	const response = await api
 		.orgs({ orgSlug })

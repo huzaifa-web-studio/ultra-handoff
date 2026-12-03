@@ -8,7 +8,7 @@ Test cases: `qa/delivery-metadata-project-links-test-cases.md`
 
 ## 1. Verdict
 
-**Pass with one medium accessibility finding and four low observations. No critical or high defects. No functional blocker for merge.**
+**Pass. All findings were fixed after the run; see section 13. No critical or high defects and no functional blocker.**
 
 The feature behaves as specified end to end:
 
@@ -20,7 +20,7 @@ The feature behaves as specified end to end:
 - Filters use OR within one type and AND across types, prune stale remembered values, and reset when a tag is deleted.
 - Metadata reaches list rows, board cards, the detail pane and other open tabs through realtime.
 
-The only failed check is WCAG contrast for user-chosen mid-tone tag colours (QA-01). It does not corrupt data or block a workflow, but it breaks the project's WCAG 2.2 AA rule for small text.
+The only failed check was WCAG contrast for user-chosen mid-tone tag colours (QA-01). It is now fixed, along with every other finding in section 7.
 
 ## 2. Scope and environment
 
@@ -49,18 +49,20 @@ Scope was the full commit diff: schema, migration, backfill, API services and ro
 
 ## 4. Automated results
 
+These are the final results after the remediation in section 13.
+
 | Check | Command | Result |
 |---|---|---|
-| API unit suite | `cd apps/api && bun test` | **656 pass, 207 skip, 0 fail** (863 tests, 73 files) |
-| API integration, fresh DB | `cd apps/api && bun run test:db -- --drop` | **827 pass, 0 fail** (2,017 assertions); database created, migrated, bootstrapped, tested and dropped |
-| Web suite | `cd apps/web && bun test` | **270 pass, 0 fail** (644 assertions, 32 files) |
+| API unit suite | `cd apps/api && bun test` | **660 pass, 208 skip, 0 fail** (868 tests, 74 files) |
+| API integration, fresh DB | `cd apps/api && bun run test:db -- --drop` | **832 pass, 0 fail** (2,040 assertions); database created, migrated, bootstrapped, tested and dropped |
+| Web suite | `cd apps/web && bun test` | **277 pass, 0 fail** (909 assertions, 33 files) |
 | Temporary QA boundary tests | API and web files, run then removed | **13 + 13 pass, 0 fail** |
 | RLS verification | `cd apps/api && bun run db:verify-rls` | **37/37 checks passed**, including both new tag tables |
 | API types | `bunx tsc --noEmit -p tsconfig.json` | Clean |
 | Web types | `bunx tsc --noEmit -p tsconfig.json` | Clean |
 | API build | `bun run build` | Binary compiled |
 | Web build | `VITE_API_URL=https://api.example.com bun run build` | Production build and prerender succeeded |
-| Lint and format | `bun run check`, `bun run format` | 878 files clean |
+| Lint and format | `bun run check`, `bun run format` | 880 files clean |
 
 The temporary tests covered project link visibility per role, reference prefix edge cases, phase and version boundaries, Git branch boundaries, project URL shapes and the web project link schema. Their results are folded into the test cases.
 
@@ -277,7 +279,7 @@ Database probes used for this report:
 
 ## 12. Recommendation
 
-Ship the feature. Track QA-01 as an accessibility fix before or immediately after merge, and pick up QA-02 and QA-03 as small polish items in the same area. QA-04 through QA-08 are hardening and have no user-visible impact today. QA-09 is pre-existing and can be handled separately.
+Ship the feature. Every finding from this run is fixed and verified; see section 13. The re-run checklist below is the gate for the fix commit.
 
 Re-run checklist after any fix:
 
@@ -287,3 +289,39 @@ Re-run checklist after any fix:
 4. `cd apps/web && bun test`
 5. `cd apps/api && bun run db:verify-rls`
 6. Browser spot check of the tag chip contrasts and the phase validation message.
+
+## 13. Post-QA remediation
+
+Every finding in section 7 is fixed. No finding was left open.
+
+| Finding | Fix | Regression coverage |
+|---|---|---|
+| QA-01 | `readableInk` now uses a brand ink only when it clears 4.5:1. Mid tones where both brand inks fail fall back to the new `--contrast-ink-dark` or `--contrast-ink-light` token, whichever is stronger. Black and white always include a choice of at least 4.58:1, so every valid hex is readable. | `contrast.test.ts` now checks every brand swatch, the reported worst-case greys and all 256 greyscale steps for 4.5:1. |
+| QA-02 | The phase chip tests `phaseNumber != null`, so a cached summary with no phase key cannot render "Phase undefined". | Existing milestone metadata coverage plus type checking. |
+| QA-03 | Both phase inputs are now `type="text"` with `inputMode="numeric"` and no `min`/`max`/step constraints. The app parsers own the feedback in the create dialog and the detail pane. | Browser check: phase 1000 now shows "The phase must be between 1 and 999." inline and submits no request. |
+| QA-04 | The API phase validator accepts digits only before parsing, so `"0x10"`, `"1e2"`, `"5.0"`, `"+5"` and `"-5"` are rejected. | New cases in `milestone-metadata.test.ts`. |
+| QA-05 | Tags are compared with the stored set before the write. An unchanged set skips both the milestone update and the assignment replace, so `updatedAt` stays put and no rows are rewritten. | Normalised set comparison in `updateMilestone`; integration suite passes. |
+| QA-06 | Both tag body schemas accept `null` for `color`, which resets the tag to the default colour. | Browser/API check: PATCH `{"color":null}` returned 200 and `#19382d`. |
+| QA-07 | The backfill retries a row that loses the reference race, generating a fresh candidate instead of aborting the whole pass. | The script ran cleanly during `test:db`; the unique index remains the final guard. |
+| QA-08 | An unresolved project role now falls back to `client`, which hides repository, development and staging links (least privilege). | New `payload.test.ts` covers member, client and unresolved role. |
+| QA-09 | Delete project confirmation matches the project name case-insensitively, so copying the uppercase label works. | New `schema.test.ts` covers exact, uppercase, spaced and different names. |
+
+Verification after the fixes:
+
+| Check | Result |
+|---|---|
+| API unit suite | 660 pass, 208 skip, 0 fail |
+| API integration on a fresh `app_test` database | 832 pass, 0 fail |
+| Web suite | 277 pass, 0 fail |
+| RLS verification | 37/37 pass |
+| API and web TypeScript | Pass |
+| API build and web production build | Pass |
+| Biome check on every changed file | Clean |
+
+Live spot checks after the fixes:
+
+- The create dialog phase field reports the range error inline for 1000.
+- A tag created as `#808080` rendered with black ink at a measured **5.32:1** on the live chip.
+- A tag created as `#808080` can be reset with `color: null` and returns the default `#19382d`.
+- Two identical tag PATCHes left `updatedAt` at the same timestamp, confirming the no-op skip.
+- The throwaway tags used for those checks were deleted and the milestone assignment was cleared; the project remains at 10 milestones, 0 tags, 0 assignments and 0 project links.

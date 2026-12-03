@@ -311,10 +311,9 @@ export function MilestoneCreateDialog({
 							</label>
 							<Input
 								id="new-milestone-phase"
-								type="number"
-								min={1}
-								max={999}
+								type="text"
 								inputMode="numeric"
+								autoComplete="off"
 								value={phase}
 								placeholder="1"
 								onChange={(event) => setPhase(event.target.value)}

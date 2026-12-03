@@ -188,10 +188,9 @@ export function MilestoneOverviewTab({
 
 							<MetaField label="Phase">
 								<Input
-									type="number"
-									min={1}
-									max={999}
+									type="text"
 									inputMode="numeric"
+									autoComplete="off"
 									value={phaseInput}
 									disabled={!canEditMetadata}
 									aria-label="Delivery phase number"

@@ -11,7 +11,9 @@ import { createMilestoneComment, listMilestoneComments } from "./comment";
 
 import {
 	createMilestone,
+	createProjectTag,
 	deleteMilestone,
+	deleteProjectTag,
 	getMilestone,
 	getMilestonePreview,
 	listMilestones,
@@ -167,6 +169,42 @@ suite("tenant boundary milestones", () => {
 			expect(result.milestone.assignees.map((row) => row.userId)).toEqual([
 				ids.adminA,
 			]);
+		});
+
+		test("re-saving the same tag set does not touch updatedAt", async () => {
+			const created = await createMilestone(tenantMemberA(), ids.pVisibleA, {
+				title: "Tag no-op",
+			});
+			const milestoneId = created.milestone.id;
+			const tag = await createProjectTag(tenantMemberA(), ids.pVisibleA, {
+				name: "No-op tag",
+				color: "#808080",
+			});
+
+			try {
+				const first = await updateMilestone(
+					tenantMemberA(),
+					ids.pVisibleA,
+					milestoneId,
+					{ tagIds: [tag.id] },
+				);
+
+				await Bun.sleep(50);
+
+				const second = await updateMilestone(
+					tenantMemberA(),
+					ids.pVisibleA,
+					milestoneId,
+					{ tagIds: [tag.id] },
+				);
+
+				expect(second.changed).toEqual([]);
+				expect(second.milestone.updatedAt).toBe(first.milestone.updatedAt);
+				expect(second.milestone.tags.map((row) => row.id)).toEqual([tag.id]);
+			} finally {
+				await deleteProjectTag(tenantMemberA(), ids.pVisibleA, tag.id);
+				await deleteMilestone(tenantMemberA(), ids.pVisibleA, milestoneId);
+			}
 		});
 
 		test("a date range with the start after the due date is rejected", async () => {

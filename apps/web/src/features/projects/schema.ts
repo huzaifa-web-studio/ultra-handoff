@@ -5,7 +5,7 @@
  * This copy exists so the user gets an inline error before a request is made,
  * and so the slug suggestion is trustworthy while typing.
  *
- * Used by: project-dialog.tsx.
+ * Used by: `project-dialog.tsx` and `delete-project-dialog.tsx`.
  */
 
 import { z } from "zod";
@@ -112,3 +112,18 @@ export const projectLinksSchema = z.object({
 export type ProjectLinksValues = z.infer<typeof projectLinksSchema>;
 
 export type ProjectFormValues = z.infer<typeof projectSchema>;
+
+/**
+ * Whether the typed delete confirmation names the project.
+ *
+ * The label is rendered uppercase by the surrounding field styles, so a user
+ * copying it exactly cannot reproduce the project name's real casing. Matching
+ * case-insensitively keeps the deliberate speed bump without punishing someone
+ * for following the label.
+ */
+export function matchesProjectName(
+	confirmation: string,
+	projectName: string,
+): boolean {
+	return confirmation.trim().toLowerCase() === projectName.trim().toLowerCase();
+}

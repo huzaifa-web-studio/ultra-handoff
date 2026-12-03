@@ -68,15 +68,33 @@ export const MILESTONE_FACET_MAX = 200;
  * Null, undefined and an empty string all mean "no phase". Zero and negatives
  * are rejected because "no phase" already has a representation and a phase
  * starts at one.
+ *
+ * Strings must be plain decimal digits. `Number()` alone would also accept
+ * `"0x10"`, `"1e2"` and `"5.0"`, which the browser cannot produce and which do
+ * not match the web parser, so the shape is checked before parsing.
  */
 export function validateMilestonePhaseNumber(
 	value: number | string | null | undefined,
 ): number | null {
 	if (value == null) return null;
 
-	if (typeof value === "string" && value.trim().length === 0) return null;
+	let phase: number;
 
-	const phase = typeof value === "number" ? value : Number(value);
+	if (typeof value === "number") {
+		phase = value;
+	} else {
+		const raw = value.trim();
+
+		if (raw.length === 0) return null;
+
+		if (!/^\d+$/.test(raw)) {
+			throw new APIError("BAD_REQUEST", {
+				message: `The phase must be a whole number between ${MILESTONE_PHASE_MIN} and ${MILESTONE_PHASE_MAX}.`,
+			});
+		}
+
+		phase = Number.parseInt(raw, 10);
+	}
 
 	if (
 		!Number.isInteger(phase) ||

@@ -23,7 +23,7 @@ import { toast } from "sonner";
 
 import type { ProjectRow } from "./api";
 import { useDeleteProject } from "./hooks";
-import { PROJECT_NAME_MAX } from "./schema";
+import { matchesProjectName, PROJECT_NAME_MAX } from "./schema";
 
 type DeleteProjectDialogProps = {
 	orgSlug: string;
@@ -50,7 +50,9 @@ export function DeleteProjectDialog({
 		setError(null);
 	}, [isOpen]);
 
-	const matches = project ? confirmation.trim() === project.name : false;
+	const matches = project
+		? matchesProjectName(confirmation, project.name)
+		: false;
 
 	async function handleDelete() {
 		if (!project || !matches) return;

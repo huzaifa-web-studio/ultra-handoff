@@ -2,8 +2,9 @@
  * One coloured milestone tag chip.
  *
  * Why the ink is computed from the stored colour: tags are user data, so a pale
- * yellow and a deep forest must both stay readable. `readableInk` picks the
- * higher contrast of the two theme inks, exactly like the avatar tiles do.
+ * yellow, a deep forest and a mid grey must all stay readable. `readableInk`
+ * guarantees at least 4.5:1 for every valid hex, falling back to black or white
+ * when neither brand ink clears the AA threshold.
  *
  * Used by: the list and board mini cards, the detail header and the tag picker.
  */

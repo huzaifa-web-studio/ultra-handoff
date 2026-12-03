@@ -9,12 +9,20 @@
  * A single luminance threshold is not enough: graphite and ivory cross over at
  * about 0.223 luminance, so any cut-off above that gives pale ink to a colour
  * that graphite would read far better on. Comparing the two ratios removes the
- * guesswork and keeps every curated and custom colour above the WCAG minimum.
+ * guesswork.
  *
- * The two returned values are CSS custom properties from `global.css`, not
- * literal colours, so the rule stays inside the design system.
+ * Neither brand ink can reach 4.5:1 on every possible custom colour, though.
+ * Around the crossover both ratios sit below AA, which is exactly what QA found
+ * on mid greys such as `#808080`. The brand ink is therefore used only when it
+ * already clears 4.5:1; otherwise the ink falls back to pure black or white.
+ * Those two always include a choice of at least 4.58:1, so no valid hex can
+ * produce unreadable chip text.
  *
- * Used by: `components/identity/entity-avatar.tsx`.
+ * The returned values are CSS custom properties from `global.css`, not literal
+ * colours, so the rule stays inside the design system.
+ *
+ * Used by: `components/identity/entity-avatar.tsx`,
+ * `features/milestones/milestone-tag-chip.tsx` and the mention avatar.
  */
 
 /** Brand graphite, the dark ink. Matches `--brand-graphite` in `global.css`. */
@@ -22,6 +30,15 @@ const GRAPHITE: [number, number, number] = [41, 51, 47];
 
 /** Brand ivory, the light ink. Matches `--brand-ivory` in `global.css`. */
 const IVORY: [number, number, number] = [245, 242, 233];
+
+/** Pure black, the last resort ink for a mid-tone background. */
+const BLACK: [number, number, number] = [0, 0, 0];
+
+/** Pure white, the last resort ink for a mid-tone background. */
+const WHITE: [number, number, number] = [255, 255, 255];
+
+/** WCAG AA threshold for normal sized text. */
+const NORMAL_TEXT_CONTRAST = 4.5;
 
 /** Parse `#rrggbb` into its three channels, or null for a malformed value. */
 function readRgb(color: string): [number, number, number] | null {
@@ -71,9 +88,11 @@ function contrastRatio(
 /**
  * The readable ink for a background.
  *
- * Returns the graphite or ivory brand token, whichever has the higher contrast
- * against the background. A malformed value falls back to the muted ink so a
- * bad stored colour cannot make a tile unreadable.
+ * Returns the graphite or ivory brand token when that token already clears
+ * 4.5:1 against the background. Mid tones where neither brand ink is readable
+ * fall back to pure black or white, whichever is stronger, so every valid hex
+ * clears WCAG AA. A malformed value falls back to the muted ink so a bad stored
+ * colour cannot make a tile unreadable.
  */
 export function readableInk(color: string | null | undefined): string {
 	if (!color) return "var(--app-text-muted)";
@@ -84,7 +103,18 @@ export function readableInk(color: string | null | undefined): string {
 	const graphiteContrast = contrastRatio(rgb, GRAPHITE);
 	const ivoryContrast = contrastRatio(rgb, IVORY);
 
-	return graphiteContrast >= ivoryContrast
-		? "var(--brand-graphite)"
-		: "var(--brand-ivory)";
+	// Prefer the brand inks because they match the rest of the UI.
+	if (graphiteContrast >= NORMAL_TEXT_CONTRAST) {
+		return "var(--brand-graphite)";
+	}
+
+	if (ivoryContrast >= NORMAL_TEXT_CONTRAST) {
+		return "var(--brand-ivory)";
+	}
+
+	// Neither brand ink is readable here. Black and white always include a
+	// choice of at least 4.58:1, so this branch is safe for any valid hex.
+	return contrastRatio(rgb, BLACK) >= contrastRatio(rgb, WHITE)
+		? "var(--contrast-ink-dark)"
+		: "var(--contrast-ink-light)";
 }

@@ -44,7 +44,8 @@ export function MilestoneMetaChips({
 					</span>
 				)}
 
-				{milestone.phaseNumber !== null && (
+				{/* `!= null` also covers a cached summary with no phase key at all. */}
+				{milestone.phaseNumber != null && (
 					<span className={CHIP_CLASS}>Phase {milestone.phaseNumber}</span>
 				)}
 
