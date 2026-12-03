@@ -135,6 +135,13 @@ export const environmentVariable = pgTable(
 		valueIv: text("value_iv").notNull(),
 		valueTag: text("value_tag").notNull(),
 		valueLength: integer("value_length").notNull(),
+		/**
+		 * False for a placeholder created by a multi-environment add or the
+		 * missing-keys action. The row still holds an encrypted empty string so
+		 * every read path can decrypt it, but the UI shows "Not set" and export,
+		 * copy and reveal skip it until a real value is written.
+		 */
+		valueSet: boolean("value_set").notNull().default(true),
 		/** Data key version used to encrypt this row. */
 		keyVersion: integer("key_version").notNull(),
 		/** Algorithm version, for a future cipher change. */
@@ -269,6 +276,8 @@ export const environmentVariableRevision = pgTable(
 		valueCiphertext: text("value_ciphertext").notNull(),
 		valueIv: text("value_iv").notNull(),
 		valueTag: text("value_tag").notNull(),
+		/** Mirrors the variable at snapshot time, so history can say Not set. */
+		valueSet: boolean("value_set").notNull().default(true),
 		keyVersion: integer("key_version").notNull(),
 		cryptoVersion: integer("crypto_version").notNull().default(1),
 		restricted: boolean("restricted").notNull().default(false),

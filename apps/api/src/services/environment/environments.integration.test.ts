@@ -34,8 +34,11 @@ import { closeTenantDb } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
 import {
 	commitEnvironmentImport,
+	compareEnvironments,
 	createEnvironment,
+	createPlaceholders,
 	createVariable,
+	createVariableMulti,
 	deleteEnvironment,
 	deleteVariable,
 	exportEnvironment,
@@ -43,6 +46,7 @@ import {
 	listDeletedEnvironments,
 	listEnvironmentAudit,
 	listEnvironments,
+	listMissingKeys,
 	listVariableHistory,
 	listVariables,
 	previewEnvironmentImport,
@@ -1815,6 +1819,192 @@ suite("environments: trash and lifecycle", () => {
 
 		expect(second.slug).toBe("same-name");
 		expect(first.slug).toBe("same-name");
+	});
+});
+
+suite("environments: cross environment", () => {
+	it("TC-ENV-090 creates a placeholder in another environment and skips it on reveal and export", async () => {
+		const projectId = projects.cross;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const result = await createVariableMulti(
+			ctx("member"),
+			projectId,
+			development.id,
+			{
+				key: "SHARED_KEY",
+				value: "dev-value",
+				targetEnvironmentIds: [staging.id],
+			},
+		);
+
+		expect(result.variable.valueSet).toBe(true);
+		expect(result.created.map((target) => target.id)).toEqual([staging.id]);
+		expect(result.skipped).toEqual([]);
+
+		const stagingList = await listVariables(
+			ctx("member"),
+			projectId,
+			staging.id,
+		);
+		const placeholder = stagingList.variables.find(
+			(variable) => variable.key === "SHARED_KEY",
+		);
+
+		expect(placeholder?.valueSet).toBe(false);
+		expect(placeholder?.canReveal).toBe(false);
+
+		if (!placeholder) throw new Error("placeholder missing");
+
+		await expectApiError(
+			() =>
+				revealVariable(ctx("member"), projectId, staging.id, placeholder.id),
+			/no value yet/i,
+		);
+
+		const exported = await exportEnvironment(
+			ctx("member"),
+			projectId,
+			staging.id,
+			"dotenv",
+		);
+
+		expect(exported.count).toBe(0);
+		expect(exported.unset).toBe(1);
+
+		const revealed = await revealEnvironment(
+			ctx("member"),
+			projectId,
+			staging.id,
+		);
+
+		expect(revealed.variables.some((row) => row.key === "SHARED_KEY")).toBe(
+			false,
+		);
+		expect(revealed.unset).toBe(1);
+
+		const updated = await updateVariable(
+			ctx("member"),
+			projectId,
+			staging.id,
+			placeholder.id,
+			{ version: placeholder.version, value: "stage-value" },
+		);
+
+		expect(updated.valueSet).toBe(true);
+
+		const value = await revealVariable(
+			ctx("member"),
+			projectId,
+			staging.id,
+			placeholder.id,
+		);
+
+		expect(value.value).toBe("stage-value");
+	});
+
+	it("TC-ENV-091 skips a protected environment for a member and reports why", async () => {
+		const projectId = projects.cross;
+		const { development, production } = await defaultsFor(projectId);
+
+		if (!development || !production) throw new Error("defaults missing");
+
+		const result = await createVariableMulti(
+			ctx("member"),
+			projectId,
+			development.id,
+			{
+				key: "MULTI_SKIP",
+				value: "x",
+				targetEnvironmentIds: [production.id],
+			},
+		);
+
+		expect(result.created).toEqual([]);
+		expect(result.skipped[0]?.id).toBe(production.id);
+		expect(result.skipped[0]?.reason).toMatch(/access|protected/i);
+	});
+
+	it("TC-ENV-092 lists missing keys and creates placeholders, skipping duplicates and restricted keys", async () => {
+		const projectId = projects.cross;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		await createVariable(ctx("member"), projectId, development.id, {
+			key: "MISSING_KEY",
+			value: "v",
+		});
+
+		const missing = await listMissingKeys(ctx("member"), projectId, staging.id);
+		const entry = missing.keys.find((item) => item.key === "MISSING_KEY");
+
+		expect(
+			entry?.environments.some((target) => target.id === development.id),
+		).toBe(true);
+
+		const first = await createPlaceholders(
+			ctx("member"),
+			projectId,
+			staging.id,
+			{ keys: ["MISSING_KEY", "MISSING_KEY"] },
+		);
+
+		expect(first.created).toEqual(["MISSING_KEY"]);
+
+		const second = await createPlaceholders(
+			ctx("member"),
+			projectId,
+			staging.id,
+			{ keys: ["MISSING_KEY"] },
+		);
+
+		expect(second.created).toEqual([]);
+		expect(second.skipped[0]?.reason).toMatch(/already exists/i);
+
+		await makeVariable(
+			projectId,
+			development.id,
+			"RESTRICTED_MISSING",
+			"secret",
+			{ restricted: true, as: "admin" },
+		);
+
+		const restricted = await createPlaceholders(
+			ctx("member"),
+			projectId,
+			staging.id,
+			{ keys: ["RESTRICTED_MISSING"] },
+		);
+
+		expect(restricted.created).toEqual([]);
+		expect(restricted.skipped[0]?.reason).toMatch(/restricted/i);
+	});
+
+	it("TC-ENV-093 compares key presence across environments without decrypting", async () => {
+		const projectId = projects.cross;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		await createVariable(ctx("member"), projectId, development.id, {
+			key: "COMPARE_ONLY_DEV",
+			value: "v",
+		});
+
+		const compare = await compareEnvironments(ctx("member"), projectId);
+		const row = compare.rows.find((item) => item.key === "COMPARE_ONLY_DEV");
+
+		expect(row?.cells[development.id]).toBe("set");
+		expect(row?.cells[staging.id]).toBeUndefined();
+
+		const restrictedRow = compare.rows.find(
+			(item) => item.key === "RESTRICTED_MISSING",
+		);
+
+		expect(restrictedRow?.cells[development.id]).toBe("restricted");
 	});
 });
 

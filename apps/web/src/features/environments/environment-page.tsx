@@ -32,6 +32,8 @@ import {
 	ArchiveIcon,
 	ArchiveRestoreIcon,
 	ChevronDownIcon,
+	CircleDashedIcon,
+	Columns3Icon,
 	CopyIcon,
 	GlobeIcon,
 	KeyRoundIcon,
@@ -51,6 +53,7 @@ import { ProjectErrorState } from "#/features/projects/project-error-state";
 import { ApiRequestError } from "#/lib/api";
 import type { EnvironmentSummary, VariableSummary } from "./api";
 import { AuditSheet } from "./audit-sheet";
+import { CompareEnvironmentsDialog } from "./compare-environments-dialog";
 import { copyText } from "./copy";
 import { DeleteEnvironmentDialog } from "./delete-environment-dialog";
 import { DeleteVariableDialog } from "./delete-variable-dialog";
@@ -66,6 +69,7 @@ import {
 	useRevealVariable,
 } from "./hooks";
 import { ImportDialog } from "./import-dialog";
+import { MissingKeysDialog } from "./missing-keys-dialog";
 import { useRevealedValues } from "./use-revealed-values";
 import { VariableEditorSheet } from "./variable-editor-sheet";
 import { VariableHistorySheet } from "./variable-history-sheet";
@@ -187,6 +191,8 @@ export function ProjectEnvironmentsPage({
 	);
 	const [auditOpen, setAuditOpen] = useState(false);
 	const [trashOpen, setTrashOpen] = useState(false);
+	const [missingKeysOpen, setMissingKeysOpen] = useState(false);
+	const [compareOpen, setCompareOpen] = useState(false);
 
 	const isArchived = project?.status === "archived";
 	const isClient = viewer?.isClient ?? projectViewer?.projectRole === "client";
@@ -326,13 +332,27 @@ export function ProjectEnvironmentsPage({
 					return;
 				}
 
+				const notes: string[] = [];
+
+				if (result.omitted > 0) {
+					notes.push(
+						`${result.omitted} ${plural(result.omitted, "value")} ${
+							result.omitted === 1 ? "was" : "were"
+						} left out.`,
+					);
+				}
+
+				if (result.unset > 0) {
+					notes.push(
+						`${result.unset} ${plural(result.unset, "key")} had no value and ${
+							result.unset === 1 ? "was" : "were"
+						} skipped.`,
+					);
+				}
+
 				toast.success(
 					`Copied ${result.count} ${plural(result.count, "variable")} as ${format === "dotenv" ? ".env" : format}.`,
-					result.omitted > 0
-						? {
-								description: `${result.omitted} ${plural(result.omitted, "value")} ${result.omitted === 1 ? "was" : "were"} left out.`,
-							}
-						: undefined,
+					notes.length > 0 ? { description: notes.join(" ") } : undefined,
 				);
 			} catch (caught) {
 				toast.error(
@@ -626,6 +646,26 @@ export function ProjectEnvironmentsPage({
 										</Button>
 									)}
 
+									{canWrite && !showDeleted && (
+										<Button
+											variant="outline"
+											onPress={() => setMissingKeysOpen(true)}
+										>
+											<CircleDashedIcon className="size-4" aria-hidden />
+											Add missing keys
+										</Button>
+									)}
+
+									{!isClient && (
+										<Button
+											variant="outline"
+											onPress={() => setCompareOpen(true)}
+										>
+											<Columns3Icon className="size-4" aria-hidden />
+											Compare
+										</Button>
+									)}
+
 									{canWrite && (
 										<Button
 											onPress={() => setEditor({ open: true, variable: null })}
@@ -845,6 +885,7 @@ export function ProjectEnvironmentsPage({
 					orgSlug={orgSlug}
 					projectId={project.id}
 					environment={selected}
+					environments={environments}
 					variable={editor.variable}
 					canRestrict={viewer?.projectRole !== "member" && !isClient}
 					onOpenChange={(open) => {
@@ -883,6 +924,23 @@ export function ProjectEnvironmentsPage({
 					orgSlug={orgSlug}
 					projectId={project.id}
 					onOpenChange={setTrashOpen}
+				/>
+			)}
+
+			{selected && missingKeysOpen && (
+				<MissingKeysDialog
+					orgSlug={orgSlug}
+					projectId={project.id}
+					environment={selected}
+					onOpenChange={setMissingKeysOpen}
+				/>
+			)}
+
+			{compareOpen && (
+				<CompareEnvironmentsDialog
+					orgSlug={orgSlug}
+					projectId={project.id}
+					onOpenChange={setCompareOpen}
 				/>
 			)}
 

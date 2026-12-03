@@ -60,6 +60,9 @@ import {
 	ENV_MAX_VALUE_BYTES,
 } from "./parse";
 import type {
+	CreateVariableResult,
+	EnvironmentTarget,
+	EnvironmentTargetSkip,
 	RevealedVariable,
 	VariableListResult,
 	VariableSummary,
@@ -94,6 +97,7 @@ type RevisionSource = Pick<
 	| "cryptoVersion"
 	| "restricted"
 	| "note"
+	| "valueSet"
 >;
 
 /** One environment row as stored. */
@@ -177,19 +181,25 @@ function toVariableSummary(
 
 	const live = row.deletedAt === null;
 	const revealable =
-		live && canRevealVariable(role, environment, row.restricted);
+		live &&
+		row.valueSet &&
+		canRevealVariable(role, environment, row.restricted);
 
 	return {
 		id: row.id,
 		key: row.key,
 		note: row.note,
 		restricted: row.restricted,
+		valueSet: row.valueSet,
 		// The size is metadata, and a member must not learn it for a value they
 		// cannot reveal.
 		valueLength: revealable ? row.valueLength : 0,
 		version: row.version,
 		lastRevealedAt: row.lastRevealedAt?.toISOString() ?? null,
-		canReveal: live && canRevealVariable(role, environment, row.restricted),
+		canReveal:
+			live &&
+			row.valueSet &&
+			canRevealVariable(role, environment, row.restricted),
 		/*
 		 * Read access is part of every write capability. Without it a member
 		 * could delete or restore a row in an admin only environment they
@@ -312,6 +322,7 @@ export async function buildRevisionRow(
 		valueCiphertext: sealed.ciphertext,
 		valueIv: sealed.iv,
 		valueTag: sealed.tag,
+		valueSet: input.variable.valueSet,
 		keyVersion: input.variable.keyVersion,
 		cryptoVersion: input.variable.cryptoVersion,
 		restricted: input.variable.restricted,
@@ -531,8 +542,109 @@ export async function listVariables(
 	};
 }
 
-/** Create one variable. */
-export async function createVariable(
+/**
+ * Insert one variable row with its first revision and audit entry.
+ *
+ * Shared by the single create, the multi-environment create and the
+ * missing-keys placeholder action, so every new row gets the same encryption,
+ * history and audit treatment. The caller owns the permission and cap checks.
+ */
+export async function insertVariableRecord(
+	tx: TenantTx,
+	tenant: TenantContext,
+	input: {
+		projectId: string;
+		environmentId: string;
+		key: string;
+		value: string;
+		note: string | null;
+		restricted: boolean;
+		valueSet: boolean;
+		request?: AuditRequestContext;
+		metadata?: Record<string, unknown>;
+		/** Set false for a bulk action that bumps the version once itself. */
+		bumpVersion?: boolean;
+	},
+): Promise<VariableRecord> {
+	const id = randomUUID();
+	const sealed = await sealVariableValue(tx, tenant, {
+		projectId: input.projectId,
+		environmentId: input.environmentId,
+		variableId: id,
+		key: input.key,
+		value: input.value,
+	});
+
+	let row: VariableRecord | undefined;
+
+	try {
+		[row] = await tx
+			.insert(environmentVariable)
+			.values({
+				id,
+				organizationId: tenant.organizationId,
+				projectId: input.projectId,
+				environmentId: input.environmentId,
+				key: input.key,
+				valueCiphertext: sealed.ciphertext,
+				valueIv: sealed.iv,
+				valueTag: sealed.tag,
+				valueLength: sealed.valueLength,
+				valueSet: input.valueSet,
+				keyVersion: sealed.keyVersion,
+				cryptoVersion: 1,
+				restricted: input.restricted,
+				note: input.note,
+				createdBy: tenant.userId,
+				updatedBy: tenant.userId,
+			})
+			.returning();
+	} catch (error) {
+		rethrowDuplicateKey(error);
+	}
+
+	if (!row) {
+		throw new Error("Could not create the variable.");
+	}
+
+	if (input.bumpVersion !== false) {
+		await bumpEnvironmentVersion(
+			tx,
+			tenant,
+			input.projectId,
+			input.environmentId,
+		);
+	}
+
+	// The first history entry records that the key was added, which the UI
+	// already labels but the write path used to skip.
+	await writeCreatedRevision(tx, tenant, {
+		variable: row,
+		plaintext: input.value,
+	});
+
+	await writeAudit(tx, tenant, {
+		projectId: input.projectId,
+		environmentId: input.environmentId,
+		variableId: row.id,
+		action: "variable.created",
+		keyName: input.key,
+		metadata: input.metadata ?? { restricted: input.restricted },
+		request: input.request,
+	});
+
+	return row;
+}
+
+/**
+ * Create one variable, optionally as a placeholder in other environments.
+ *
+ * Why one transaction: the source value and every placeholder should appear
+ * together or not at all. A selected environment that cannot accept the write
+ * is skipped with a reason rather than failing the whole action, because a
+ * member may add to Development while Production stays admin only.
+ */
+export async function createVariableMulti(
 	tenant: TenantContext,
 	projectId: string,
 	environmentId: string,
@@ -541,13 +653,18 @@ export async function createVariable(
 		value: string;
 		note?: string | null;
 		restricted?: boolean;
+		/** Additional environments that receive a "Not set" placeholder. */
+		targetEnvironmentIds?: string[];
 	},
 	request?: AuditRequestContext,
-): Promise<VariableSummary> {
+): Promise<CreateVariableResult> {
 	const key = validateVariableKey(input.key);
 	const value = validateVariableValue(input.value);
 	const note = validateVariableNote(input.note);
 	const restricted = input.restricted === true;
+	const targetIds = [...new Set(input.targetEnvironmentIds ?? [])].filter(
+		(id) => id !== environmentId,
+	);
 
 	const data = await withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
@@ -609,72 +726,169 @@ export async function createVariable(
 				});
 			}
 
-			const id = randomUUID();
-			const sealed = await sealVariableValue(tx, tenant, {
+			const row = await insertVariableRecord(tx, tenant, {
 				projectId,
 				environmentId,
-				variableId: id,
 				key,
 				value,
-			});
-
-			let row: VariableRecord | undefined;
-
-			try {
-				[row] = await tx
-					.insert(environmentVariable)
-					.values({
-						id,
-						organizationId: tenant.organizationId,
-						projectId,
-						environmentId,
-						key,
-						valueCiphertext: sealed.ciphertext,
-						valueIv: sealed.iv,
-						valueTag: sealed.tag,
-						valueLength: sealed.valueLength,
-						keyVersion: sealed.keyVersion,
-						cryptoVersion: 1,
-						restricted,
-						note,
-						createdBy: tenant.userId,
-						updatedBy: tenant.userId,
-					})
-					.returning();
-			} catch (error) {
-				rethrowDuplicateKey(error);
-			}
-
-			if (!row) {
-				throw new Error("Could not create the variable.");
-			}
-
-			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
-
-			// The first history entry records that the key was added, which the
-			// UI already labels but the write path used to skip.
-			await writeCreatedRevision(tx, tenant, {
-				variable: row,
-				plaintext: value,
-			});
-
-			await writeAudit(tx, tenant, {
-				projectId,
-				environmentId,
-				variableId: row.id,
-				action: "variable.created",
-				keyName: key,
-				metadata: { restricted },
+				note,
+				restricted,
+				valueSet: true,
 				request,
+				metadata: { restricted },
 			});
 
-			return { row, role: access.role, environment };
+			const created: EnvironmentTarget[] = [];
+			const skipped: EnvironmentTargetSkip[] = [];
+
+			for (const targetId of targetIds) {
+				const target = await loadEnvironmentRecord(
+					tx,
+					tenant,
+					projectId,
+					targetId,
+				);
+
+				if (!target) {
+					skipped.push({
+						id: targetId,
+						name: "Unknown environment",
+						reason: "That environment could not be found.",
+					});
+					continue;
+				}
+
+				if (!canReadEnvironment(access.role, target.minRevealRole)) {
+					skipped.push({
+						id: target.id,
+						name: target.name,
+						reason: "You do not have access to this environment.",
+					});
+					continue;
+				}
+
+				if (!canWriteVariables(access.role, target)) {
+					skipped.push({
+						id: target.id,
+						name: target.name,
+						reason: target.isProtected
+							? "This environment is protected. Ask an admin or owner."
+							: "You cannot add variables to this environment.",
+					});
+					continue;
+				}
+
+				if (restricted && !roleAtLeast(access.role, "admin")) {
+					skipped.push({
+						id: target.id,
+						name: target.name,
+						reason:
+							"Only project admins and owners can create a restricted variable.",
+					});
+					continue;
+				}
+
+				await lockEnvironmentVariableWrites(tx, target.id);
+
+				const [existing] = await tx
+					.select({ id: environmentVariable.id })
+					.from(environmentVariable)
+					.where(
+						and(
+							eq(environmentVariable.organizationId, tenant.organizationId),
+							eq(environmentVariable.projectId, projectId),
+							eq(environmentVariable.environmentId, target.id),
+							isNull(environmentVariable.deletedAt),
+							sql`lower(${environmentVariable.key}) = lower(${key})`,
+						),
+					)
+					.limit(1);
+
+				if (existing) {
+					skipped.push({
+						id: target.id,
+						name: target.name,
+						reason: "A variable with this name already exists.",
+					});
+					continue;
+				}
+
+				const [targetCount] = await tx
+					.select({ total: sql<number>`count(*)`.mapWith(Number) })
+					.from(environmentVariable)
+					.where(
+						and(
+							eq(environmentVariable.organizationId, tenant.organizationId),
+							eq(environmentVariable.projectId, projectId),
+							eq(environmentVariable.environmentId, target.id),
+							isNull(environmentVariable.deletedAt),
+						),
+					);
+
+				if ((targetCount?.total ?? 0) >= VARIABLE_MAX_PER_ENVIRONMENT) {
+					skipped.push({
+						id: target.id,
+						name: target.name,
+						reason: "This environment is at its variable limit.",
+					});
+					continue;
+				}
+
+				await insertVariableRecord(tx, tenant, {
+					projectId,
+					environmentId: target.id,
+					key,
+					value: "",
+					note,
+					restricted,
+					valueSet: false,
+					request,
+					metadata: {
+						restricted,
+						placeholder: true,
+						sourceEnvironmentId: environmentId,
+					},
+				});
+
+				created.push({ id: target.id, name: target.name });
+			}
+
+			return { row, role: access.role, environment, created, skipped };
 		},
 	);
 
 	const users = await loadUserMap(userIdsOf([data.row]));
 
-	return toVariableSummary(data.role, data.environment, data.row, users);
+	return {
+		variable: toVariableSummary(data.role, data.environment, data.row, users),
+		created: data.created,
+		skipped: data.skipped,
+	};
+}
+
+/** Create one variable in a single environment. */
+export async function createVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	input: {
+		key: string;
+		value: string;
+		note?: string | null;
+		restricted?: boolean;
+		targetEnvironmentIds?: string[];
+	},
+	request?: AuditRequestContext,
+): Promise<VariableSummary> {
+	const result = await createVariableMulti(
+		tenant,
+		projectId,
+		environmentId,
+		input,
+		request,
+	);
+
+	return result.variable;
 }
 
 /** Update one variable. */
@@ -776,6 +990,9 @@ export async function updateVariable(
 			if (keyChanged) patch.key = nextKey;
 			if (nextNote !== undefined) patch.note = nextNote;
 			if (input.restricted !== undefined) patch.restricted = input.restricted;
+			// Writing a value turns a "Not set" placeholder into a real value,
+			// including an intentional empty string.
+			if (valueChanged) patch.valueSet = true;
 
 			// The key name is part of the AAD, so a rename has to re-encrypt even
 			// when the value itself did not change.
@@ -1174,6 +1391,12 @@ export async function revealVariable(
 				});
 			}
 
+			if (!row.valueSet) {
+				throw new APIError("BAD_REQUEST", {
+					message: "This variable has no value yet. Set a value first.",
+				});
+			}
+
 			if (!canRevealVariable(access.role, environment, row.restricted)) {
 				throw new APIError("FORBIDDEN", {
 					message: "You cannot reveal this variable.",
@@ -1225,6 +1448,7 @@ export async function revealEnvironment(
 	environmentName: string;
 	variables: RevealedVariable[];
 	omitted: number;
+	unset: number;
 }> {
 	const data = await withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
@@ -1277,7 +1501,12 @@ export async function revealEnvironment(
 			// A whole environment can hold 2,000 values of 64 KB each. Refuse a
 			// single response that would be large enough to freeze a tab or a
 			// proxy, before any value is decrypted.
-			const totalBytes = rows.reduce((sum, row) => sum + row.valueLength, 0);
+			const revealableRows = rows.filter((row) => row.valueSet);
+			const unset = rows.length - revealableRows.length;
+			const totalBytes = revealableRows.reduce(
+				(sum, row) => sum + row.valueLength,
+				0,
+			);
 
 			if (totalBytes > ENV_MAX_TRANSFER_BYTES) {
 				throw new APIError("BAD_REQUEST", {
@@ -1288,7 +1517,7 @@ export async function revealEnvironment(
 
 			const variables: RevealedVariable[] = [];
 
-			for (const row of rows) {
+			for (const row of revealableRows) {
 				variables.push({
 					key: row.key,
 					value: await openVariableValue(tx, tenant, row),
@@ -1315,6 +1544,7 @@ export async function revealEnvironment(
 				metadata: {
 					count: variables.length,
 					omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+					unset,
 				},
 				request,
 			});
@@ -1323,6 +1553,7 @@ export async function revealEnvironment(
 				environmentName: environment.name,
 				variables,
 				omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+				unset,
 			};
 		},
 	);

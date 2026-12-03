@@ -23,6 +23,7 @@ import {
 import { Skeleton } from "@org/ui/components/skeleton";
 import { Tooltip, TooltipTrigger } from "@org/ui/components/tooltip";
 import {
+	CircleDashedIcon,
 	CopyIcon,
 	EyeIcon,
 	EyeOffIcon,
@@ -71,6 +72,15 @@ function RowActions({
 					<PencilIcon aria-hidden />
 					Edit
 				</DropdownMenuItem>
+				{!variable.valueSet && (
+					<DropdownMenuItem
+						isDisabled={!variable.canEdit || !canWrite}
+						onAction={() => onEdit(variable)}
+					>
+						<CircleDashedIcon aria-hidden />
+						Set value
+					</DropdownMenuItem>
+				)}
 				<DropdownMenuItem
 					isDisabled={variable.restricted && !variable.canReveal}
 					onAction={() => onHistory(variable)}
@@ -321,8 +331,24 @@ export function VariableTable({
 									{mode === "deleted" ? (
 										<span className="inline-flex items-center gap-1.5 text-xs text-app-text-muted">
 											<LockIcon className="size-3" aria-hidden />
-											Encrypted
+											{variable.valueSet ? "Encrypted" : "Not set"}
 										</span>
+									) : !variable.valueSet ? (
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="inline-flex items-center gap-1.5 text-xs text-app-text-muted">
+												<CircleDashedIcon className="size-3" aria-hidden />
+												Not set
+											</span>
+											{variable.canEdit && (
+												<Button
+													variant="outline"
+													size="sm"
+													onPress={() => onEdit(variable)}
+												>
+													Set value
+												</Button>
+											)}
+										</div>
 									) : open ? (
 										<div className="flex items-start gap-2">
 											<code className="max-h-28 min-w-0 flex-1 overflow-auto break-all whitespace-pre-wrap bg-app-panel-subtle px-2 py-1 font-mono text-xs text-app-text">

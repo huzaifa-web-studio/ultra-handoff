@@ -15,6 +15,7 @@ import { Button } from "@org/ui/components/button";
 import { Checkbox } from "@org/ui/components/checkbox";
 import { Input } from "@org/ui/components/input";
 import { Label } from "@org/ui/components/label";
+import { MultiSelect } from "@org/ui/components/multi-select";
 import {
 	SheetContent,
 	SheetDescription,
@@ -34,6 +35,7 @@ export function VariableEditorSheet({
 	orgSlug,
 	projectId,
 	environment,
+	environments,
 	variable,
 	canRestrict,
 	onOpenChange,
@@ -41,6 +43,8 @@ export function VariableEditorSheet({
 	orgSlug: string;
 	projectId: string;
 	environment: EnvironmentSummary;
+	/** Every environment in the project, for the multi-environment create. */
+	environments: EnvironmentSummary[];
 	/** Null creates a new variable. */
 	variable: VariableSummary | null;
 	/** True for project admins and owners. */
@@ -57,6 +61,7 @@ export function VariableEditorSheet({
 	const update = useUpdateVariable(orgSlug, projectId, environment.id);
 
 	const editing = variable !== null;
+	const placeholder = variable !== null && !variable.valueSet;
 
 	const [key, setKey] = useState(variable?.key ?? "");
 	const [note, setNote] = useState(variable?.note ?? "");
@@ -70,12 +75,24 @@ export function VariableEditorSheet({
 		variable?.restricted ??
 			(canRestrict && environment.minRevealRole === "client"),
 	);
-	const [replaceValue, setReplaceValue] = useState(!editing);
+	const [replaceValue, setReplaceValue] = useState(!editing || placeholder);
 	const [value, setValue] = useState("");
+	const [targetIds, setTargetIds] = useState<string[]>([]);
 	const [error, setError] = useState<string | null>(null);
 
 	const pending = create.isPending || update.isPending;
 	const valueBytes = new TextEncoder().encode(value).length;
+	const targetOptions = environments
+		.filter((item) => item.id !== environment.id)
+		.map((item) => ({
+			value: item.id,
+			label: item.name,
+			description: item.canWrite
+				? item.isProtected
+					? "Protected, admins and owners"
+					: "Writable"
+				: "No write access, it will be skipped",
+		}));
 
 	async function handleSubmit(event: React.FormEvent) {
 		event.preventDefault();
@@ -104,16 +121,38 @@ export function VariableEditorSheet({
 					...(replaceValue ? { value } : {}),
 				});
 
-				toast.success(`${trimmedKey} was updated.`);
+				toast.success(
+					placeholder
+						? `${trimmedKey} now has a value.`
+						: `${trimmedKey} was updated.`,
+				);
 			} else {
-				await create.mutateAsync({
+				const result = await create.mutateAsync({
 					key: trimmedKey,
 					value,
 					note: note.trim().length > 0 ? note.trim() : null,
 					restricted,
+					...(targetIds.length > 0 ? { targetEnvironmentIds: targetIds } : {}),
 				});
 
-				toast.success(`${trimmedKey} was added.`);
+				if (result.skipped.length > 0) {
+					toast.warning(
+						`${trimmedKey} was added, with ${result.skipped.length} skipped.`,
+						{
+							description: result.skipped
+								.map((item) => `${item.name}: ${item.reason}`)
+								.join(" "),
+						},
+					);
+				} else if (result.created.length > 0) {
+					toast.success(`${trimmedKey} was added.`, {
+						description: `Also created as Not set in ${result.created
+							.map((item) => item.name)
+							.join(", ")}.`,
+					});
+				} else {
+					toast.success(`${trimmedKey} was added.`);
+				}
 			}
 
 			onOpenChange(false);
@@ -141,9 +180,11 @@ export function VariableEditorSheet({
 				<SheetHeader className="border-b border-app-border">
 					<SheetTitle>{editing ? "Edit variable" : "New variable"}</SheetTitle>
 					<SheetDescription>
-						{editing
-							? "The current value is never loaded here. Tick Replace value to set a new one."
-							: `This value is encrypted before it is stored in ${environment.name}.`}
+						{placeholder
+							? "This key has no value yet. Set one below."
+							: editing
+								? "The current value is never loaded here. Tick Replace value to set a new one."
+								: `This value is encrypted before it is stored in ${environment.name}.`}
 					</SheetDescription>
 				</SheetHeader>
 
@@ -227,6 +268,27 @@ export function VariableEditorSheet({
 							Shown next to the key. Never treat a note as secret.
 						</p>
 					</div>
+
+					{!editing && targetOptions.length > 0 && (
+						<div className="flex flex-col gap-2 border border-app-border bg-app-panel-subtle p-4">
+							<p className="text-sm font-medium text-app-text">
+								Also create in
+							</p>
+							<MultiSelect
+								options={targetOptions}
+								selected={targetIds}
+								onSelectedChange={setTargetIds}
+								label="Also create this key in"
+								placeholder="Create only in this environment"
+								searchPlaceholder="Search environments"
+								emptyMessage="No other environments."
+							/>
+							<p className="text-xs text-app-text-muted">
+								Other environments get the key with no value. Fill each one
+								later with Set value.
+							</p>
+						</div>
+					)}
 
 					<div className="flex flex-col gap-1 border border-app-border bg-app-panel-subtle p-4">
 						<span className="flex items-center gap-2">

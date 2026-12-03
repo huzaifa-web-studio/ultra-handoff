@@ -14,8 +14,10 @@ import { authErrorMessage, authErrorStatus } from "../../lib/auth-error";
 import { consumeRateLimit } from "../../lib/rate-limit";
 import { tenantPlugin } from "../../middleware/tenant";
 import {
-	createVariable,
+	createPlaceholders,
+	createVariableMulti,
 	deleteVariable,
+	listMissingKeys,
 	listVariableHistory,
 	listVariables,
 	restoreVariable,
@@ -72,6 +74,61 @@ export const environmentVariableRoutes = new Elysia({
 			}),
 		},
 	)
+	/**
+	 * Keys that exist in another readable environment but not in this one.
+	 *
+	 * Registered before the `:variableId` routes so the static segment wins.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/environments/:environmentId/variables/missing",
+		async ({ tenant, status, params, set }) => {
+			markNoStore(set);
+
+			try {
+				return await listMissingKeys(
+					tenant,
+					params.projectId,
+					params.environmentId,
+				);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not load the missing keys."),
+				});
+			}
+		},
+		{ tenant: true, params: environmentParams },
+	)
+	/** Create "Not set" placeholders for selected keys. */
+	.post(
+		"/orgs/:orgSlug/projects/:projectId/environments/:environmentId/variables/placeholders",
+		async ({ tenant, status, params, body, request, set }) => {
+			markNoStore(set);
+
+			try {
+				return await createPlaceholders(
+					tenant,
+					params.projectId,
+					params.environmentId,
+					body,
+					readRequestContext(request),
+				);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not add the missing keys."),
+				});
+			}
+		},
+		{
+			tenant: true,
+			params: environmentParams,
+			body: t.Object({
+				keys: t.Array(t.String({ minLength: 1, maxLength: 128 }), {
+					minItems: 1,
+					maxItems: 2_000,
+				}),
+			}),
+		},
+	)
 	/** Add one variable. */
 	.post(
 		"/orgs/:orgSlug/projects/:projectId/environments/:environmentId/variables",
@@ -79,15 +136,13 @@ export const environmentVariableRoutes = new Elysia({
 			markNoStore(set);
 
 			try {
-				const variable = await createVariable(
+				return await createVariableMulti(
 					tenant,
 					params.projectId,
 					params.environmentId,
 					body,
 					readRequestContext(request),
 				);
-
-				return { variable };
 			} catch (error) {
 				return status(authErrorStatus(error), {
 					message: authErrorMessage(error, "Could not save the variable."),
@@ -102,6 +157,10 @@ export const environmentVariableRoutes = new Elysia({
 				value: t.String({ maxLength: 65_536 }),
 				note: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
 				restricted: t.Optional(t.Boolean()),
+				/** Additional environments that receive a "Not set" placeholder. */
+				targetEnvironmentIds: t.Optional(
+					t.Array(t.String({ maxLength: 64 }), { maxItems: 10 }),
+				),
 			}),
 		},
 	)

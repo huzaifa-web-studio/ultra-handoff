@@ -337,6 +337,13 @@
       "when": 1796296225770,
       "tag": "0047_tiresome_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796307240575,
+      "tag": "0048_simple_hitman",
+      "breakpoints": true
     }
   ]
 }

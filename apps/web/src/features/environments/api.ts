@@ -176,7 +176,7 @@ export async function fetchVariables(
 export type VariablesResponse = Awaited<ReturnType<typeof fetchVariables>>;
 export type VariableSummary = VariablesResponse["variables"][number];
 
-/** Add one variable. */
+/** Add one variable, optionally as a placeholder in other environments. */
 export async function createVariable(
 	orgSlug: string,
 	projectId: string,
@@ -186,6 +186,7 @@ export async function createVariable(
 		value: string;
 		note?: string | null;
 		restricted?: boolean;
+		targetEnvironmentIds?: string[];
 	},
 ) {
 	const response = await api
@@ -197,8 +198,10 @@ export async function createVariable(
 	if (response.error) fail(response.error, "Could not save the variable.");
 	if (!response.data) fail(null, "Could not save the variable.");
 
-	return response.data.variable;
+	return response.data;
 }
+
+export type CreateVariableResponse = Awaited<ReturnType<typeof createVariable>>;
 
 /** Edit one variable. */
 export async function updateVariable(
@@ -396,6 +399,67 @@ export async function fetchVariableHistory(
 
 export type VariableHistoryResponse = Awaited<
 	ReturnType<typeof fetchVariableHistory>
+>;
+
+/** Keys that exist in another environment but not this one. */
+export async function fetchMissingKeys(
+	orgSlug: string,
+	projectId: string,
+	environmentId: string,
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.environments({ environmentId })
+		.variables.missing.get();
+
+	if (response.error) fail(response.error, "Could not load the missing keys.");
+	if (!response.data) fail(null, "Could not load the missing keys.");
+
+	return response.data;
+}
+
+export type MissingKeysResponse = Awaited<ReturnType<typeof fetchMissingKeys>>;
+
+/** Create "Not set" placeholders for selected keys. */
+export async function createPlaceholders(
+	orgSlug: string,
+	projectId: string,
+	environmentId: string,
+	input: { keys: string[] },
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.environments({ environmentId })
+		.variables.placeholders.post(input);
+
+	if (response.error) fail(response.error, "Could not add the missing keys.");
+	if (!response.data) fail(null, "Could not add the missing keys.");
+
+	return response.data;
+}
+
+export type PlaceholderCreateResponse = Awaited<
+	ReturnType<typeof createPlaceholders>
+>;
+
+/** A metadata only matrix of keys across every readable environment. */
+export async function compareEnvironments(orgSlug: string, projectId: string) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.environments.compare.get();
+
+	if (response.error)
+		fail(response.error, "Could not compare the environments.");
+	if (!response.data) fail(null, "Could not compare the environments.");
+
+	return response.data;
+}
+
+export type CompareEnvironmentsResponse = Awaited<
+	ReturnType<typeof compareEnvironments>
 >;
 
 /** The audit trail for one project. */

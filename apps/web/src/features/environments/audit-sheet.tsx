@@ -58,6 +58,10 @@ function isSensitive(entry: AuditEntry): boolean {
 function detailOf(entry: AuditEntry): string | null {
 	const metadata = entry.metadata;
 
+	if (entry.action === "variable.created" && metadata.placeholder === true) {
+		return "Created with no value";
+	}
+
 	if (entry.action === "variables.imported") {
 		const parts = [
 			typeof metadata.created === "number" ? `${metadata.created} added` : null,

@@ -16,6 +16,11 @@ export {
 	listEnvironmentAudit,
 } from "./audit";
 export {
+	compareEnvironments,
+	createPlaceholders,
+	listMissingKeys,
+} from "./cross-environment";
+export {
 	createEnvironment,
 	deleteEnvironment,
 	ENVIRONMENT_DESCRIPTION_MAX,
@@ -43,9 +48,14 @@ export {
 export type {
 	AuditEntry,
 	AuditListResult,
+	CreateVariableResult,
+	EnvironmentCompareResult,
+	EnvironmentCompareStatus,
 	EnvironmentListResult,
 	EnvironmentRole,
 	EnvironmentSummary,
+	EnvironmentTarget,
+	EnvironmentTargetSkip,
 	EnvironmentViewer,
 	ExportFormat,
 	ExportResult,
@@ -53,6 +63,9 @@ export type {
 	ImportMode,
 	ImportPreviewResult,
 	ImportRow,
+	MissingKey,
+	MissingKeysResult,
+	PlaceholderCreateResult,
 	RevealedVariable,
 	VariableHistoryEntry,
 	VariableListResult,
@@ -60,6 +73,7 @@ export type {
 } from "./types";
 export {
 	createVariable,
+	createVariableMulti,
 	deleteVariable,
 	listVariables,
 	restoreVariable,

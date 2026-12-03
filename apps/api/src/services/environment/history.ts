@@ -107,6 +107,7 @@ export async function listVariableHistory(
 					key: environmentVariableRevision.key,
 					changeKind: environmentVariableRevision.changeKind,
 					restricted: environmentVariableRevision.restricted,
+					valueSet: environmentVariableRevision.valueSet,
 					changedBy: environmentVariableRevision.changedBy,
 					createdAt: environmentVariableRevision.createdAt,
 				})
@@ -139,6 +140,7 @@ export async function listVariableHistory(
 			key: row.key,
 			changeKind: row.changeKind as VariableHistoryEntry["changeKind"],
 			restricted: row.restricted,
+			valueSet: row.valueSet,
 			changedBy: row.changedBy
 				? {
 						id: row.changedBy,

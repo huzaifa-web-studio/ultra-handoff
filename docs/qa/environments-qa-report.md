@@ -59,7 +59,7 @@ No unauthenticated access, plaintext storage or cross-tenant read was found, and
 | `api:build` | Pass |
 | `web:build` | Pass |
 | Full non-DB API suite (`bun test`) | 733 pass, 262 skip, 0 fail, 995 tests, 82 files |
-| Environment integration suite (isolated `app_test`) | 54 pass, 0 fail, 54 tests |
+| Environment integration suite (isolated `app_test`) | 58 pass, 0 fail, 58 tests |
 | Environment parser/export/access/crypto unit suites | 71 pass, 0 fail |
 | RLS verification | 37/37 checks passed, 27 tenant tables |
 | Secret key check with the dev env file | 2 project keys unwrapped successfully |
@@ -586,9 +586,22 @@ bunx nx run api:build --skip-nx-cache
 VITE_API_URL='http://localhost:3001' bunx nx run web:build --skip-nx-cache
 ```
 
+## Post-QA feature additions
+
+After the defect pass, the environments feature gained a cross-environment workflow:
+
+- **Create in several environments** from the Add Variable sheet. The current environment stores the value; each selected target receives a distinct "Not set" placeholder.
+- **Not set state** through `environment_variable.value_set` and the matching revision column. Reveal, copy and export skip a placeholder and report how many were skipped.
+- **Set value** on a placeholder from the row menu or the value cell. The editor opens with the value field enabled.
+- **Add missing keys** lists keys that exist in another readable environment and creates the selected placeholders. Restricted keys are inherited and skipped for members.
+- **Compare environments** shows a metadata only matrix of Set, Not set, Missing and Restricted cells. No value is decrypted.
+- A selected environment the viewer cannot write to is skipped with a reason and reported in the toast.
+
+The integration suite now has 58 tests, including `TC-ENV-090` to `TC-ENV-093` for the cross-environment paths.
+
 ## Files added or changed
 
-The QA pass added the test suites and this report. The remediation pass changed the environment services, routes, web feature and deployment examples listed in the remediation summary, and added `apps/api/src/queues/environment-retention.ts` for the retention sweep.
+The QA pass added the test suites and this report. The remediation pass changed the environment services, routes, web feature and deployment examples listed in the remediation summary, and added `apps/api/src/queues/environment-retention.ts` for the retention sweep. The post-QA feature pass added `apps/api/src/services/environment/cross-environment.ts`, the missing-keys and compare dialogs, and migration `0048_simple_hitman.sql` for the `value_set` columns.
 
 ## Release recommendation
 

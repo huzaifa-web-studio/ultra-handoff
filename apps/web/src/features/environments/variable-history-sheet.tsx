@@ -116,6 +116,11 @@ export function VariableHistorySheet({
 										<code className="font-mono text-app-text">{entry.key}</code>
 									</span>
 								)}
+								{!entry.valueSet && (
+									<span className="text-[0.6875rem] text-app-text-muted">
+										No value
+									</span>
+								)}
 								<span className="text-xs text-app-text-muted">
 									{entry.changedBy?.name ?? "Former member"} on{" "}
 									{formatDateTime(entry.createdAt)}

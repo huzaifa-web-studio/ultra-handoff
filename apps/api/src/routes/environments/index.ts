@@ -18,6 +18,7 @@ import { authErrorMessage, authErrorStatus } from "../../lib/auth-error";
 import { consumeRateLimit } from "../../lib/rate-limit";
 import { tenantPlugin } from "../../middleware/tenant";
 import {
+	compareEnvironments,
 	createEnvironment,
 	deleteEnvironment,
 	exportEnvironment,
@@ -127,6 +128,25 @@ export const environmentRoutes = new Elysia({ name: "environments" })
 				limit: t.Optional(t.String({ maxLength: 3 })),
 			}),
 		},
+	)
+	/** A metadata only matrix of keys across every readable environment. */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/environments/compare",
+		async ({ tenant, status, params, set }) => {
+			markNoStore(set);
+
+			try {
+				return await compareEnvironments(tenant, params.projectId);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(
+						error,
+						"Could not compare the environments.",
+					),
+				});
+			}
+		},
+		{ tenant: true, params: projectParams },
 	)
 	/** Deleted environments an owner can restore. */
 	.get(

@@ -129,6 +129,9 @@ async function storedValueMatches(
 	row: VariableRecord,
 	value: string,
 ): Promise<boolean> {
+	// A placeholder has no value, so any paste value is a real change.
+	if (!row.valueSet) return false;
+
 	try {
 		return (await openVariableValue(tx, tenant, row)) === value;
 	} catch {
@@ -410,6 +413,7 @@ export async function commitEnvironmentImport(
 							cryptoVersion: 1,
 							restricted: false,
 							note: null,
+							valueSet: true,
 						},
 						changeKind: "created",
 						plaintext: value,
@@ -426,6 +430,7 @@ export async function commitEnvironmentImport(
 							valueIv: sealed.iv,
 							valueTag: sealed.tag,
 							valueLength: sealed.valueLength,
+							valueSet: true,
 							keyVersion: sealed.keyVersion,
 							cryptoVersion: 1,
 							restricted: false,
@@ -466,6 +471,7 @@ export async function commitEnvironmentImport(
 							valueIv: sealed.iv,
 							valueTag: sealed.tag,
 							valueLength: sealed.valueLength,
+							valueSet: true,
 							keyVersion: sealed.keyVersion,
 							cryptoVersion: 1,
 							version: existing.version + 1,

@@ -1,0 +1,2 @@
+ALTER TABLE "environment_variable" ADD COLUMN "value_set" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "environment_variable_revision" ADD COLUMN "value_set" boolean DEFAULT true NOT NULL;

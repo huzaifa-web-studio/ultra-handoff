@@ -162,7 +162,12 @@ export async function exportEnvironment(
 			// Cap the plaintext before decrypting anything. The import path is
 			// capped at 1 MB; an export of a maximum environment would otherwise
 			// be roughly 128 MB in a single response.
-			const totalBytes = rows.reduce((sum, row) => sum + row.valueLength, 0);
+			const exportableRows = rows.filter((row) => row.valueSet);
+			const unset = rows.length - exportableRows.length;
+			const totalBytes = exportableRows.reduce(
+				(sum, row) => sum + row.valueLength,
+				0,
+			);
 
 			if (totalBytes > ENV_MAX_TRANSFER_BYTES) {
 				throw new APIError("BAD_REQUEST", {
@@ -173,7 +178,7 @@ export async function exportEnvironment(
 
 			const variables: RevealedVariable[] = [];
 
-			for (const row of rows) {
+			for (const row of exportableRows) {
 				variables.push({
 					key: row.key,
 					value: await openVariableValue(tx, tenant, row),
@@ -201,6 +206,7 @@ export async function exportEnvironment(
 					format,
 					count: variables.length,
 					omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+					unset,
 				},
 				request,
 			});
@@ -209,6 +215,7 @@ export async function exportEnvironment(
 				environmentName: environment.name,
 				variables,
 				omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+				unset,
 			};
 		},
 	);
@@ -222,5 +229,6 @@ export async function exportEnvironment(
 		content: rendered.content,
 		count: data.variables.length - rendered.omittedForFormat,
 		omitted: data.omitted + rendered.omittedForFormat,
+		unset: data.unset,
 	};
 }

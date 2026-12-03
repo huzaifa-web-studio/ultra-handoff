@@ -66,6 +66,11 @@ export type VariableSummary = {
 	key: string;
 	note: string | null;
 	restricted: boolean;
+	/**
+	 * False for a placeholder created in another environment. The key exists
+	 * but has no value yet, so reveal, copy and export skip it.
+	 */
+	valueSet: boolean;
 	/** Plaintext byte length, for a size hint without decrypting. */
 	valueLength: number;
 	version: number;
@@ -115,6 +120,65 @@ export type ExportResult = {
 	count: number;
 	/** Restricted values the viewer was not allowed to include. */
 	omitted: number;
+	/** Placeholder keys with no value yet, which are skipped. */
+	unset: number;
+};
+
+/** One environment a multi-create or placeholder action touched. */
+export type EnvironmentTarget = {
+	id: string;
+	name: string;
+};
+
+/** One environment a multi-create or placeholder action skipped. */
+export type EnvironmentTargetSkip = {
+	id: string;
+	name: string;
+	reason: string;
+};
+
+/** Result of creating a variable in more than one environment. */
+export type CreateVariableResult = {
+	variable: VariableSummary;
+	/** Additional environments where a placeholder was created. */
+	created: EnvironmentTarget[];
+	/** Selected environments that were not written, with a reason. */
+	skipped: EnvironmentTargetSkip[];
+};
+
+/** Result of the missing-keys placeholder action. */
+export type PlaceholderCreateResult = {
+	created: string[];
+	skipped: Array<{ key: string; reason: string }>;
+};
+
+/** One key that exists in another environment but not the current one. */
+export type MissingKey = {
+	key: string;
+	/** True when any source environment restricts the value to admins. */
+	restricted: boolean;
+	environments: EnvironmentTarget[];
+};
+
+/** The missing-keys read. */
+export type MissingKeysResult = {
+	keys: MissingKey[];
+};
+
+/** Cell state in the cross-environment comparison. */
+export type EnvironmentCompareStatus =
+	| "set"
+	| "unset"
+	| "missing"
+	| "restricted";
+
+/** The cross-environment comparison, metadata only. */
+export type EnvironmentCompareResult = {
+	environments: Array<{ id: string; name: string; slug: string }>;
+	rows: Array<{
+		key: string;
+		cells: Record<string, EnvironmentCompareStatus>;
+	}>;
 };
 
 /** Import behaviour. */
@@ -166,6 +230,8 @@ export type VariableHistoryEntry = {
 	key: string;
 	changeKind: "created" | "updated" | "renamed" | "deleted" | "restored";
 	restricted: boolean;
+	/** False when the snapshot was a placeholder with no value. */
+	valueSet: boolean;
 	changedBy: { id: string; name: string; image: string | null } | null;
 	createdAt: string;
 };

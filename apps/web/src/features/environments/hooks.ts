@@ -21,7 +21,9 @@ import {
 import { ApiRequestError } from "#/lib/api";
 import {
 	commitImport,
+	compareEnvironments,
 	createEnvironment,
+	createPlaceholders,
 	createVariable,
 	deleteEnvironment,
 	deleteVariable,
@@ -29,6 +31,7 @@ import {
 	fetchAudit,
 	fetchDeletedEnvironments,
 	fetchEnvironments,
+	fetchMissingKeys,
 	fetchVariableHistory,
 	fetchVariables,
 	previewImport,
@@ -234,6 +237,7 @@ export function useCreateVariable(
 			value: string;
 			note?: string | null;
 			restricted?: boolean;
+			targetEnvironmentIds?: string[];
 		}) => createVariable(orgSlug, projectId, environmentId, input),
 		onSuccess: () => invalidateProject(queryClient, orgSlug, projectId),
 	});
@@ -407,6 +411,56 @@ export function useEnvironmentAudit(
 		getNextPageParam: (lastPage) => lastPage.nextCursor,
 		enabled,
 		staleTime: 15_000,
+		retry: retryEnvironmentQuery,
+	});
+}
+
+/** Keys that exist in another environment but not in the selected one. */
+export function useMissingKeys(
+	orgSlug: string,
+	projectId: string,
+	environmentId: string,
+	enabled: boolean,
+) {
+	return useQuery({
+		queryKey: [
+			...environmentsKey(orgSlug, projectId),
+			"missing",
+			environmentId,
+		],
+		queryFn: () => fetchMissingKeys(orgSlug, projectId, environmentId),
+		enabled: enabled && Boolean(environmentId),
+		staleTime: 5_000,
+		retry: false,
+	});
+}
+
+/** Create "Not set" placeholders for a list of keys. */
+export function useCreatePlaceholders(
+	orgSlug: string,
+	projectId: string,
+	environmentId: string,
+) {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: (keys: string[]) =>
+			createPlaceholders(orgSlug, projectId, environmentId, { keys }),
+		onSuccess: () => invalidateProject(queryClient, orgSlug, projectId),
+	});
+}
+
+/** The metadata only key matrix across readable environments. */
+export function useCompareEnvironments(
+	orgSlug: string,
+	projectId: string,
+	enabled: boolean,
+) {
+	return useQuery({
+		queryKey: [...environmentsKey(orgSlug, projectId), "compare"],
+		queryFn: () => compareEnvironments(orgSlug, projectId),
+		enabled,
+		staleTime: 10_000,
 		retry: retryEnvironmentQuery,
 	});
 }

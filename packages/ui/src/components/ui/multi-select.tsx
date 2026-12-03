@@ -89,6 +89,7 @@ export function MultiSelect({
 	return (
 		<PopoverTrigger isOpen={open} onOpenChange={setOpen}>
 			<Button
+				type="button"
 				variant="outline"
 				isDisabled={disabled}
 				className={cn(
