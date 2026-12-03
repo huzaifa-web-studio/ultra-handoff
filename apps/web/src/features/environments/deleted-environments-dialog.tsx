@@ -86,7 +86,9 @@ export function DeletedEnvironmentsDialog({
 										{environment.name}
 									</p>
 									<p className="text-xs text-app-text-muted">
-										{environment.variableCount} variables, deleted{" "}
+										{environment.variableCount}{" "}
+										{environment.variableCount === 1 ? "variable" : "variables"}
+										, deleted{" "}
 										{environment.deletedAt
 											? formatDateTime(environment.deletedAt)
 											: "recently"}

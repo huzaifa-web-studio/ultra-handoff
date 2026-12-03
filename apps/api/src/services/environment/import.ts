@@ -17,7 +17,11 @@ import { randomUUID } from "node:crypto";
 import { APIError } from "better-auth/api";
 import { and, eq, isNull } from "drizzle-orm";
 
-import { environmentVariable, projectEnvironment } from "../../db/schema";
+import {
+	environmentVariable,
+	environmentVariableRevision,
+	projectEnvironment,
+} from "../../db/schema";
 import { type TenantTx, withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
 import {
@@ -25,6 +29,7 @@ import {
 	canReadEnvironment,
 	canWriteVariables,
 	loadEnvironmentRecord,
+	lockEnvironmentVariableWrites,
 	requireProjectAccess,
 	roleAtLeast,
 } from "./access";
@@ -38,6 +43,7 @@ import type {
 	ImportRow,
 } from "./types";
 import {
+	buildRevisionRow,
 	rethrowDuplicateKey,
 	VARIABLE_MAX_PER_ENVIRONMENT,
 	validateVariableKey,
@@ -284,6 +290,10 @@ export async function commitEnvironmentImport(
 	return withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
 		async (tx) => {
+			// Serialise against single variable creates and other imports before
+			// the live rows are read, so the cap check sees a stable count.
+			await lockEnvironmentVariableWrites(tx, environmentId);
+
 			const context = await loadImportContext(
 				tx,
 				tenant,
@@ -352,6 +362,16 @@ export async function commitEnvironmentImport(
 
 			const liveCount = context.rows.length;
 			const incomingKeys = new Set<string>();
+			/*
+			 * Creates are collected and written in one insert each for the rows
+			 * and their first revision. A paste of a thousand keys therefore
+			 * costs two statements instead of a statement per key, which is the
+			 * difference between a short lock and a long one.
+			 */
+			const pendingCreates: Array<{
+				row: typeof environmentVariable.$inferInsert;
+				revision: Awaited<ReturnType<typeof buildRevisionRow>>;
+			}> = [];
 			let created = 0;
 			let updated = 0;
 			let unchanged = 0;
@@ -380,8 +400,23 @@ export async function commitEnvironmentImport(
 						value,
 					});
 
-					try {
-						await tx.insert(environmentVariable).values({
+					const revision = await buildRevisionRow(tx, tenant, {
+						variable: {
+							projectId,
+							environmentId,
+							id,
+							key,
+							keyVersion: sealed.keyVersion,
+							cryptoVersion: 1,
+							restricted: false,
+							note: null,
+						},
+						changeKind: "created",
+						plaintext: value,
+					});
+
+					pendingCreates.push({
+						row: {
 							id,
 							organizationId: tenant.organizationId,
 							projectId,
@@ -396,10 +431,9 @@ export async function commitEnvironmentImport(
 							restricted: false,
 							createdBy: tenant.userId,
 							updatedBy: tenant.userId,
-						});
-					} catch (error) {
-						rethrowDuplicateKey(error);
-					}
+						},
+						revision,
+					});
 
 					created += 1;
 					continue;
@@ -448,6 +482,19 @@ export async function commitEnvironmentImport(
 				}
 
 				updated += 1;
+			}
+
+			if (pendingCreates.length > 0) {
+				try {
+					await tx
+						.insert(environmentVariable)
+						.values(pendingCreates.map((entry) => entry.row));
+					await tx
+						.insert(environmentVariableRevision)
+						.values(pendingCreates.map((entry) => entry.revision));
+				} catch (error) {
+					rethrowDuplicateKey(error);
+				}
 			}
 
 			let removed = 0;

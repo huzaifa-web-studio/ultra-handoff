@@ -72,6 +72,7 @@ function isClientStatus(status: number): boolean {
 		status === 401 ||
 		status === 403 ||
 		status === 404 ||
+		status === 409 ||
 		status === 422 ||
 		status === 429
 	);

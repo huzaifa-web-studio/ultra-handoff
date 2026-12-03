@@ -91,6 +91,16 @@ describe("authErrorMessage", () => {
 		expect(authErrorMessage(error, "fallback")).toBe("Slug is taken");
 	});
 
+	test("surfaces a conflict message instead of the fallback", () => {
+		const error = new APIError("CONFLICT", {
+			message: "A variable with this name already exists in this environment.",
+		});
+
+		expect(authErrorMessage(error, "Could not save the variable.")).toBe(
+			"A variable with this name already exists in this environment.",
+		);
+	});
+
 	test("hides a server side API error behind the fallback", () => {
 		const error = new APIError(500, {
 			message: 'driver error: relation "project" does not exist',

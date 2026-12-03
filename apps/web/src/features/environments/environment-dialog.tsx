@@ -205,6 +205,7 @@ export function EnvironmentDialog({
 							<Label htmlFor={accessId}>Who can read this</Label>
 							<Select
 								aria-label="Who can read this environment"
+								name="environment-access"
 								selectedKey={access}
 								onSelectionChange={(next) => {
 									if (typeof next === "string") setAccess(next as AccessId);

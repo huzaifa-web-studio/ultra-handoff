@@ -15,6 +15,10 @@ import {
 } from "../queues/account-cleanup";
 import { startEmailWorker, stopEmailWorker } from "../queues/email";
 import {
+	startEnvironmentRetentionWorker,
+	stopEnvironmentRetentionWorker,
+} from "../queues/environment-retention";
+import {
 	startLinkPreviewWorker,
 	stopLinkPreviewWorker,
 } from "../queues/link-preview";
@@ -40,6 +44,7 @@ export function startWorkers(): () => Promise<void> {
 	startUploadVerificationWorker();
 	startLinkPreviewWorker();
 	startAccountCleanupWorker();
+	startEnvironmentRetentionWorker();
 	startMilestoneReminderWorker();
 	startPushWorker();
 
@@ -49,6 +54,7 @@ export function startWorkers(): () => Promise<void> {
 		await stopUploadVerification();
 		await stopLinkPreviewWorker();
 		await stopAccountCleanupWorker();
+		await stopEnvironmentRetentionWorker();
 		await stopMilestoneReminderWorker();
 		await stopPushWorker();
 		await closeRedis();

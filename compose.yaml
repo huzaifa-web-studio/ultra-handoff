@@ -131,6 +131,8 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?set the public API URL}
       # Public web origin. Used for CORS and Better Auth trusted origins.
       WEB_URL: ${WEB_URL:?set the public web URL}
+      # Trust x-forwarded-for only when a proxy in front of the API rewrites it.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

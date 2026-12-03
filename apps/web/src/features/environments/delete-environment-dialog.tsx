@@ -45,6 +45,9 @@ export function DeleteEnvironmentDialog({
 	const restore = useRestoreEnvironment(orgSlug, projectId);
 
 	const matches = confirmName.trim() === environment.name;
+	const keptVariables = `${environment.variableCount} ${
+		environment.variableCount === 1 ? "variable" : "variables"
+	}`;
 
 	async function handleDelete() {
 		if (!matches) {
@@ -64,7 +67,7 @@ export function DeleteEnvironmentDialog({
 			onOpenChange(false);
 
 			toast.success(`${environment.name} was deleted.`, {
-				description: `${environment.variableCount} variables are kept and can be restored.`,
+				description: `${keptVariables} are kept and can be restored.`,
 				action: {
 					label: "Undo",
 					onClick: () => {
@@ -95,9 +98,8 @@ export function DeleteEnvironmentDialog({
 			<DialogHeader>
 				<DialogTitle>Delete {environment.name}</DialogTitle>
 				<DialogDescription>
-					The environment disappears from the project, but its{" "}
-					{environment.variableCount} variables are kept so the delete can be
-					undone. Values stay encrypted.
+					The environment disappears from the project, but its {keptVariables}{" "}
+					are kept so the delete can be undone. Values stay encrypted.
 				</DialogDescription>
 			</DialogHeader>
 

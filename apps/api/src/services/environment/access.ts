@@ -13,7 +13,7 @@
  */
 
 import { APIError } from "better-auth/api";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { assertProjectActive } from "../../auth/project-permissions";
 import { projectEnvironment } from "../../db/schema";
 import type { TenantTx } from "../../db/tenant";
@@ -210,4 +210,37 @@ export async function requireEnvironmentRead(
 /** Reject a write on an archived project, using the shared project rule. */
 export function assertWritableProject(archivedAt: Date | null): void {
 	assertProjectActive(archivedAt);
+}
+
+/**
+ * Serialise environment creation inside one project.
+ *
+ * Why: the ten environment cap is a count followed by an insert. Two
+ * simultaneous creates both read nine and both insert, which leaves eleven.
+ * A transaction scoped advisory lock makes the count and the insert atomic
+ * without a table level lock or a new constraint that would need a migration.
+ */
+export async function lockProjectEnvironmentCreates(
+	tx: TenantTx,
+	projectId: string,
+): Promise<void> {
+	await tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext(${`env:project:${projectId}`})::bigint)`,
+	);
+}
+
+/**
+ * Serialise variable writes inside one environment.
+ *
+ * Why: the two thousand variable cap is also a count followed by an insert,
+ * and an import commits many rows at once. One lock per environment keeps the
+ * cap exact and stops a single create from racing an import.
+ */
+export async function lockEnvironmentVariableWrites(
+	tx: TenantTx,
+	environmentId: string,
+): Promise<void> {
+	await tx.execute(
+		sql`select pg_advisory_xact_lock(hashtext(${`env:variables:${environmentId}`})::bigint)`,
+	);
 }

@@ -110,6 +110,22 @@ describe("line endings and quoting", () => {
 });
 
 describe("JSON input", () => {
+	test("applies the same variable count limit as dotenv", () => {
+		const object: Record<string, string> = {};
+
+		for (let index = 0; index <= ENV_MAX_VARIABLES; index += 1) {
+			object[`KEY_${index}`] = String(index);
+		}
+
+		const result = parseEnvironmentText(JSON.stringify(object));
+
+		expect(result.variables).toHaveLength(ENV_MAX_VARIABLES);
+		expect(result.hasErrors).toBe(true);
+		expect(
+			result.issues.some((issue) => issue.code === "too_many_variables"),
+		).toBe(true);
+	});
+
 	test("rejects an array", () => {
 		// Only an object is treated as JSON; an array falls through to the
 		// dotenv grammar and is rejected as a line without an assignment.

@@ -443,13 +443,20 @@ export function VariableTable({
 													</>
 												)}
 
-												<RowActions
-													variable={variable}
-													canWrite={canWrite && !isArchived}
-													onEdit={onEdit}
-													onHistory={onHistory}
-													onDelete={onDelete}
-												/>
+												{/*
+												 * Clients can reveal and copy, but history is
+												 * staff only and edit and delete are disabled.
+												 * Hide the menu rather than offer dead actions.
+												 */}
+												{!isClient && (
+													<RowActions
+														variable={variable}
+														canWrite={canWrite && !isArchived}
+														onEdit={onEdit}
+														onHistory={onHistory}
+														onDelete={onDelete}
+													/>
+												)}
 											</>
 										)}
 									</div>

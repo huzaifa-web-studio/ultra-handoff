@@ -19,9 +19,8 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { environmentAuditLog, projectEnvironment } from "../../db/schema";
 import { type TenantTx, withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
-import { loadProjectAccess } from "../project";
 import { loadUserMap } from "../user.service";
-import { canViewAudit } from "./access";
+import { canViewAudit, requireProjectAccess } from "./access";
 import type { AuditEntry, AuditListResult } from "./types";
 
 /** Every action the trail can record. */
@@ -103,11 +102,7 @@ export async function listEnvironmentAudit(
 	const rows = await withTenant(
 		{ organizationId: tenant.organizationId, userId: tenant.userId },
 		async (tx) => {
-			const access = await loadProjectAccess(tx, tenant, projectId);
-
-			if (!access) {
-				throw new Error("Project not found.");
-			}
+			const access = await requireProjectAccess(tx, tenant, projectId);
 
 			if (!canViewAudit(access.role)) {
 				throw new APIError("FORBIDDEN", {
@@ -139,7 +134,7 @@ export async function listEnvironmentAudit(
 					idPart.length > 0
 				) {
 					conditions.push(
-						sql`(${environmentAuditLog.createdAt}, ${environmentAuditLog.id}) < (${cursorDate}, ${idPart})`,
+						sql`(${environmentAuditLog.createdAt}, ${environmentAuditLog.id}) < (${cursorDate.toISOString()}::timestamptz, ${idPart})`,
 					);
 				}
 			}

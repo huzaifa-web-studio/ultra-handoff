@@ -269,6 +269,7 @@ export const environmentRoutes = new Elysia({ name: "environments" })
 				`env:reveal-all:${tenant.organizationId}:${tenant.userId}`,
 				BULK_REVEAL_LIMIT,
 				60,
+				{ onRedisFailure: "local" },
 			);
 
 			if (!allowed) {
@@ -302,6 +303,7 @@ export const environmentRoutes = new Elysia({ name: "environments" })
 				`env:export:${tenant.organizationId}:${tenant.userId}`,
 				EXPORT_LIMIT,
 				60,
+				{ onRedisFailure: "local" },
 			);
 
 			if (!allowed) {

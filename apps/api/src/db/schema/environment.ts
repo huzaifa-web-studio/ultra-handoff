@@ -78,8 +78,8 @@ export const projectEnvironment = pgTable(
 			.notNull(),
 		/**
 		 * Soft delete. Variables keep their rows, so restoring the environment
-		 * brings its whole content back. A purge job removes both after the
-		 * retention window.
+		 * brings its whole content back. The environment retention job removes
+		 * both after 30 days (see queues/environment-retention.ts).
 		 */
 		deletedAt: timestamp("deleted_at"),
 		deletedBy: text("deleted_by").references(() => user.id, {
@@ -301,6 +301,11 @@ export const environmentVariableRevision = pgTable(
  * Why no update or delete policy: an audit trail that the audited party can
  * rewrite is not an audit trail. The service never tries either command, and
  * the database refuses one if a future bug does.
+ *
+ * The only exception is the scheduled retention job in
+ * queues/environment-retention.ts, which runs as the privileged role and
+ * removes rows older than one year. That policy is deliberate and documented
+ * there rather than exposed to a request path.
  */
 export const environmentAuditLog = pgTable(
 	"environment_audit_log",

@@ -43,6 +43,7 @@ import {
 	canViewAudit,
 	canWriteVariables,
 	loadEnvironmentRecord,
+	lockEnvironmentVariableWrites,
 	requireProjectAccess,
 	roleAtLeast,
 } from "./access";
@@ -53,7 +54,11 @@ import {
 	sealRevisionValue,
 	sealVariableValue,
 } from "./keyring";
-import { ENV_KEY_PATTERN, ENV_MAX_VALUE_BYTES } from "./parse";
+import {
+	ENV_KEY_PATTERN,
+	ENV_MAX_TRANSFER_BYTES,
+	ENV_MAX_VALUE_BYTES,
+} from "./parse";
 import type {
 	RevealedVariable,
 	VariableListResult,
@@ -72,6 +77,24 @@ const MAX_PAGE_SIZE = 200;
 
 /** One variable row as stored. */
 type VariableRecord = typeof environmentVariable.$inferSelect;
+
+/**
+ * The columns a revision snapshot needs.
+ *
+ * Narrower than a full row so a create can build the revision before the
+ * insert returns its generated columns.
+ */
+type RevisionSource = Pick<
+	VariableRecord,
+	| "projectId"
+	| "environmentId"
+	| "id"
+	| "key"
+	| "keyVersion"
+	| "cryptoVersion"
+	| "restricted"
+	| "note"
+>;
 
 /** One environment row as stored. */
 type EnvironmentRecord = typeof projectEnvironment.$inferSelect;
@@ -148,6 +171,7 @@ function toVariableSummary(
 	row: VariableRecord,
 	users: Map<string, { name: string; image: string | null }>,
 ): VariableSummary {
+	const reader = canReadEnvironment(role, environment.minRevealRole);
 	const writer = canWriteVariables(role, environment);
 	const restrictedEditor = !row.restricted || roleAtLeast(role, "admin");
 
@@ -166,9 +190,14 @@ function toVariableSummary(
 		version: row.version,
 		lastRevealedAt: row.lastRevealedAt?.toISOString() ?? null,
 		canReveal: live && canRevealVariable(role, environment, row.restricted),
-		canEdit: live && writer && restrictedEditor,
-		canDelete: live && writer && restrictedEditor,
-		canRestore: !live && writer && restrictedEditor,
+		/*
+		 * Read access is part of every write capability. Without it a member
+		 * could delete or restore a row in an admin only environment they
+		 * cannot even list, which is the exact hole the QA pass found.
+		 */
+		canEdit: live && reader && writer && restrictedEditor,
+		canDelete: live && reader && writer && restrictedEditor,
+		canRestore: !live && reader && writer && restrictedEditor,
 		deletedAt: row.deletedAt?.toISOString() ?? null,
 		createdBy: row.createdBy
 			? {
@@ -246,21 +275,22 @@ export async function bumpEnvironmentVersion(
 }
 
 /**
- * Snapshot the current value before it changes.
+ * Build one encrypted revision row.
  *
- * The snapshot is re-encrypted with an AAD that includes the revision id, so a
- * revision cannot be swapped for the live row or vice versa.
+ * Why separate from the insert: a create already holds the plaintext, so it
+ * can seal a revision without decrypting the row it just wrote. Import can
+ * also collect many revision rows and insert them in one statement, which
+ * keeps a large paste from turning into a query per key.
  */
-export async function writeRevision(
+export async function buildRevisionRow(
 	tx: TenantTx,
 	tenant: TenantContext,
 	input: {
-		environment: EnvironmentRecord;
-		variable: VariableRecord;
+		variable: RevisionSource;
 		changeKind: "created" | "updated" | "renamed" | "deleted" | "restored";
+		plaintext: string;
 	},
-): Promise<void> {
-	const plaintext = await openVariableValue(tx, tenant, input.variable);
+): Promise<typeof environmentVariableRevision.$inferInsert> {
 	const revisionId = randomUUID();
 	const sealed = await sealRevisionValue(tx, tenant, {
 		projectId: input.variable.projectId,
@@ -268,11 +298,11 @@ export async function writeRevision(
 		variableId: input.variable.id,
 		revisionId,
 		key: input.variable.key,
-		value: plaintext,
+		value: input.plaintext,
 		keyVersion: input.variable.keyVersion,
 	});
 
-	await tx.insert(environmentVariableRevision).values({
+	return {
 		id: revisionId,
 		organizationId: tenant.organizationId,
 		projectId: input.variable.projectId,
@@ -288,7 +318,32 @@ export async function writeRevision(
 		note: input.variable.note,
 		changeKind: input.changeKind,
 		changedBy: tenant.userId,
+	};
+}
+
+/**
+ * Snapshot the current value before it changes.
+ *
+ * The snapshot is re-encrypted with an AAD that includes the revision id, so a
+ * revision cannot be swapped for the live row or vice versa.
+ */
+export async function writeRevision(
+	tx: TenantTx,
+	tenant: TenantContext,
+	input: {
+		environment: EnvironmentRecord;
+		variable: VariableRecord;
+		changeKind: "created" | "updated" | "renamed" | "deleted" | "restored";
+	},
+): Promise<void> {
+	const plaintext = await openVariableValue(tx, tenant, input.variable);
+	const revision = await buildRevisionRow(tx, tenant, {
+		variable: input.variable,
+		changeKind: input.changeKind,
+		plaintext,
 	});
+
+	await tx.insert(environmentVariableRevision).values(revision);
 
 	/*
 	 * Keep a bounded history. Without this, a frequently edited 64 KB value
@@ -318,6 +373,26 @@ export async function writeRevision(
 				inArray(environmentVariableRevision.id, staleIds),
 			),
 		);
+}
+
+/**
+ * Record the first revision for a brand new variable.
+ *
+ * A new variable has no older value to snapshot, so the caller already holds
+ * the plaintext and no pruning is needed.
+ */
+export async function writeCreatedRevision(
+	tx: TenantTx,
+	tenant: TenantContext,
+	input: { variable: VariableRecord; plaintext: string },
+): Promise<void> {
+	const revision = await buildRevisionRow(tx, tenant, {
+		variable: input.variable,
+		changeKind: "created",
+		plaintext: input.plaintext,
+	});
+
+	await tx.insert(environmentVariableRevision).values(revision);
 }
 
 /**
@@ -512,6 +587,10 @@ export async function createVariable(
 				});
 			}
 
+			// Serialise the count and the insert so the per environment cap
+			// cannot be exceeded by two simultaneous creates.
+			await lockEnvironmentVariableWrites(tx, environmentId);
+
 			const [countRow] = await tx
 				.select({ total: sql<number>`count(*)`.mapWith(Number) })
 				.from(environmentVariable)
@@ -571,6 +650,13 @@ export async function createVariable(
 			}
 
 			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			// The first history entry records that the key was added, which the
+			// UI already labels but the write path used to skip.
+			await writeCreatedRevision(tx, tenant, {
+				variable: row,
+				plaintext: value,
+			});
 
 			await writeAudit(tx, tenant, {
 				projectId,
@@ -808,6 +894,14 @@ export async function deleteVariable(
 
 			assertWritableProject(access.row.archivedAt);
 
+			// A write capability is not enough on its own: a member must not
+			// delete a row inside an environment they cannot even read.
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You do not have access to this environment.",
+				});
+			}
+
 			if (!canWriteVariables(access.role, environment)) {
 				throw new APIError("FORBIDDEN", {
 					message: "You cannot delete variables in this environment.",
@@ -898,11 +992,21 @@ export async function restoreVariable(
 
 			assertWritableProject(access.row.archivedAt);
 
+			// Same read requirement as delete: a member cannot restore a row in
+			// an environment they cannot list.
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You do not have access to this environment.",
+				});
+			}
+
 			if (!canWriteVariables(access.role, environment)) {
 				throw new APIError("FORBIDDEN", {
 					message: "You cannot restore variables in this environment.",
 				});
 			}
+
+			await lockEnvironmentVariableWrites(tx, environmentId);
 
 			const [row] = await tx
 				.select()
@@ -956,6 +1060,24 @@ export async function restoreVariable(
 				});
 			}
 
+			const [liveCountRow] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, environmentId),
+						isNull(environmentVariable.deletedAt),
+					),
+				);
+
+			if ((liveCountRow?.total ?? 0) >= VARIABLE_MAX_PER_ENVIRONMENT) {
+				throw new APIError("BAD_REQUEST", {
+					message: `An environment can hold at most ${VARIABLE_MAX_PER_ENVIRONMENT} variables.`,
+				});
+			}
+
 			const [restored] = await tx
 				.update(environmentVariable)
 				.set({
@@ -977,6 +1099,12 @@ export async function restoreVariable(
 			}
 
 			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			await writeRevision(tx, tenant, {
+				environment,
+				variable: restored,
+				changeKind: "restored",
+			});
 
 			await writeAudit(tx, tenant, {
 				projectId,
@@ -1024,7 +1152,10 @@ export async function revealVariable(
 				throw new APIError(
 					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
 					{
-						message: "You do not have access to this environment.",
+						message:
+							access.role === "client"
+								? "That environment could not be found."
+								: "You do not have access to this environment.",
 					},
 				);
 			}
@@ -1116,7 +1247,10 @@ export async function revealEnvironment(
 				throw new APIError(
 					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
 					{
-						message: "You do not have access to this environment.",
+						message:
+							access.role === "client"
+								? "That environment could not be found."
+								: "You do not have access to this environment.",
 					},
 				);
 			}
@@ -1139,6 +1273,18 @@ export async function revealEnvironment(
 				.from(environmentVariable)
 				.where(and(...conditions))
 				.orderBy(asc(sql`lower(${environmentVariable.key})`));
+
+			// A whole environment can hold 2,000 values of 64 KB each. Refuse a
+			// single response that would be large enough to freeze a tab or a
+			// proxy, before any value is decrypted.
+			const totalBytes = rows.reduce((sum, row) => sum + row.valueLength, 0);
+
+			if (totalBytes > ENV_MAX_TRANSFER_BYTES) {
+				throw new APIError("BAD_REQUEST", {
+					message:
+						"This environment is too large to reveal in one request. Reveal values individually or split the environment.",
+				});
+			}
 
 			const variables: RevealedVariable[] = [];
 

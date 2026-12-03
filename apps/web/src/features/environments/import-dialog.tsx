@@ -72,6 +72,7 @@ export function ImportDialog({
 	const textId = useId();
 	const modeId = useId();
 	const confirmId = useId();
+	const fileId = useId();
 	const fileRef = useRef<HTMLInputElement>(null);
 
 	const previewMutation = usePreviewImport(orgSlug, projectId, environment.id);
@@ -85,8 +86,9 @@ export function ImportDialog({
 
 	const pending = previewMutation.isPending || commitMutation.isPending;
 	const canReplaceAll = environment.canManage;
-	const needsConfirmation =
-		mode === "replace_all" && (preview?.summary.remove ?? 0) > 0;
+	// The server requires the typed name for every replace-all commit, including
+	// a paste that removes nothing. Show the field whenever the mode is chosen.
+	const needsConfirmation = mode === "replace_all";
 
 	function resetPreview() {
 		setPreview(null);
@@ -192,6 +194,7 @@ export function ImportDialog({
 						<Label htmlFor={modeId}>Import mode</Label>
 						<Select
 							aria-label="Import mode"
+							name="import-mode"
 							selectedKey={mode}
 							onSelectionChange={(next) => {
 								if (next === "merge" || next === "replace_all") {
@@ -200,7 +203,7 @@ export function ImportDialog({
 								}
 							}}
 						>
-							<SelectTrigger size="sm" className="w-48">
+							<SelectTrigger id={modeId} size="sm" className="w-48">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -239,6 +242,8 @@ export function ImportDialog({
 							</Button>
 							<input
 								ref={fileRef}
+								id={fileId}
+								name="import-file"
 								type="file"
 								accept=".env,.env.*,text/plain"
 								className="sr-only"
@@ -251,6 +256,7 @@ export function ImportDialog({
 						</div>
 						<Textarea
 							id={textId}
+							name="import-content"
 							value={text}
 							onChange={(event) => {
 								setText(event.target.value);
@@ -393,6 +399,7 @@ export function ImportDialog({
 									</Label>
 									<Input
 										id={confirmId}
+										name="confirm-name"
 										value={confirmName}
 										onChange={(event) => setConfirmName(event.target.value)}
 										autoComplete="off"

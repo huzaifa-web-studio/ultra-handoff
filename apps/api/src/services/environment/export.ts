@@ -26,6 +26,7 @@ import {
 } from "./access";
 import { type AuditRequestContext, writeAudit } from "./audit";
 import { openVariableValue } from "./keyring";
+import { ENV_MAX_TRANSFER_BYTES } from "./parse";
 import type { ExportFormat, ExportResult, RevealedVariable } from "./types";
 
 /** True when a value can be written without quotes in a `.env` file. */
@@ -132,7 +133,10 @@ export async function exportEnvironment(
 				throw new APIError(
 					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
 					{
-						message: "You do not have access to this environment.",
+						message:
+							access.role === "client"
+								? "That environment could not be found."
+								: "You do not have access to this environment.",
 					},
 				);
 			}
@@ -154,6 +158,18 @@ export async function exportEnvironment(
 				.from(environmentVariable)
 				.where(and(...conditions))
 				.orderBy(asc(sql`lower(${environmentVariable.key})`));
+
+			// Cap the plaintext before decrypting anything. The import path is
+			// capped at 1 MB; an export of a maximum environment would otherwise
+			// be roughly 128 MB in a single response.
+			const totalBytes = rows.reduce((sum, row) => sum + row.valueLength, 0);
+
+			if (totalBytes > ENV_MAX_TRANSFER_BYTES) {
+				throw new APIError("BAD_REQUEST", {
+					message:
+						"This environment is too large to export in one request. Export a smaller set or split the environment.",
+				});
+			}
 
 			const variables: RevealedVariable[] = [];
 

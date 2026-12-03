@@ -9,14 +9,37 @@
 
 ## Verdict
 
-**Not ready to ship.** The encryption, tenant isolation, audit append-only rule, reveal flow and most of the UI work correctly. Four high-severity issues remain, plus several medium and low issues:
+**All findings fixed.** The original QA pass found four high severity issues, nine medium issues and ten low issues. Every one has been remediated on `feature/env-vars`; no defect from this report remains open. The environment integration suite now passes 54/54, including the three tests that originally failed.
 
-1. A project member can delete or restore variables in a non-protected environment whose read level is admin or owner, even though the same member receives 403 when trying to read that environment.
-2. Audit trail pagination fails with a 500 on the second page.
-3. All 409 conflict messages are replaced with a generic fallback, so duplicate keys, stale edits, stale imports and restore conflicts cannot be told apart by the user.
-4. A member cannot add a normal variable to an environment that is shared with clients, because the Restricted checkbox is forced on and disabled.
+No unauthenticated access, plaintext storage or cross-tenant read was found, and the core security design is unchanged.
 
-No unauthenticated access, plaintext storage or cross-tenant read was found.
+## Remediation summary
+
+| ID | Fix |
+|---|---|
+| ENV-SEC-01 | `deleteVariable` and `restoreVariable` now require `canReadEnvironment`; `canEdit`, `canDelete` and `canRestore` include read access. |
+| ENV-AUD-01 | The audit cursor is sent as an ISO string cast to `timestamptz`, so page two no longer fails. |
+| ENV-UX-01 | `isClientStatus` accepts 409, so conflict messages reach the browser. |
+| ENV-UX-02 | The editor only defaults `restricted` on when the viewer can actually set it. |
+| ENV-UX-03 | Replace-all always shows the typed confirmation field. |
+| ENV-HIST-01 | Create, import-create and restore now write `created` and `restored` revisions. |
+| ENV-UI-01 | The row actions menu is hidden for clients; reveal and copy stay available. |
+| ENV-AUD-02 | A missing project in the audit read throws `APIError("NOT_FOUND")`. |
+| ENV-SEC-02 | Sensitive reveal, bulk reveal and export limits fall back to a bounded in-process limiter when Redis is unavailable. |
+| ENV-PERF-01 | Export and bulk reveal refuse more than 10 MB of plaintext before decrypting. |
+| ENV-DATA-01 | The JSON import path applies the same 1,000 variable cap as dotenv. |
+| ENV-DATA-02 | A daily retention worker purges soft-deleted rows after 30 days and audit rows after 365 days. |
+| ENV-SEC-03 | `.env.example` uses a placeholder key; `.env.example.dev` leaves the key empty for the deterministic dev key. |
+| ENV-UX-04 | Counts are pluralised in the copy-all, delete and environment headers. |
+| ENV-UX-05 | A client receives "could not be found" for an unreadable export, matching every other read path. |
+| ENV-UX-06 | Switching environments clears the search field and the debounced term. |
+| ENV-UI-02 | The search field, environment picker, import mode, file input and access select now carry an id or name. |
+| ENV-OPS-01 | The key check script loads the repo root `.env.dev` in development, so it works without an extra flag. |
+| ENV-UI-03 | The empty state mounts the create dialog, so "Custom environment" works. |
+| ENV-HIST-02 | Rename entries show the previous key name. |
+| ENV-AUD-03 | Forwarding headers are trusted only when `TRUST_PROXY=true`; otherwise the audit stores no address. |
+| ENV-PERF-02 | Import creates are collected into one insert for rows and one for revisions. |
+| ENV-RACE-01 | Advisory locks make the environment and variable caps atomic; restore paths re-check the cap. |
 
 ## Environment and tooling
 
@@ -35,21 +58,23 @@ No unauthenticated access, plaintext storage or cross-tenant read was found.
 | `web:typecheck` | Pass |
 | `api:build` | Pass |
 | `web:build` | Pass |
-| Full non-DB API suite (`bun test`) | 731 pass, 262 skip, 0 fail, 993 tests, 82 files |
-| Environment integration suite (isolated `app_test`) | 51 pass, 3 fail, 54 tests |
-| Environment parser/export/access/crypto unit suites | 69 pass, 0 fail |
+| Full non-DB API suite (`bun test`) | 733 pass, 262 skip, 0 fail, 995 tests, 82 files |
+| Environment integration suite (isolated `app_test`) | 54 pass, 0 fail, 54 tests |
+| Environment parser/export/access/crypto unit suites | 71 pass, 0 fail |
 | RLS verification | 37/37 checks passed, 27 tenant tables |
 | Secret key check with the dev env file | 2 project keys unwrapped successfully |
 | Live API status matrix | 200, 401, 403, 404, 409, 429 and 500 observed as described below |
 | Live browser matrix | Owner, admin, member, client, desktop and mobile |
 
-The 3 integration failures are deliberate defect-detecting tests. They are not flaky tests:
+The three tests that originally failed now pass:
 
 - `TC-ENV-025` member delete in an admin-only environment
 - `TC-ENV-026` member restore in an admin-only environment
 - `TC-ENV-071` audit trail pagination
 
-## Defects
+## Original defects (all fixed)
+
+The findings below are kept as the record of the QA pass. Each one is now fixed; the remediation summary above maps it to the change.
 
 ### ENV-SEC-01: Member can delete or restore variables in an environment they cannot read
 
@@ -536,7 +561,7 @@ DATABASE_APP_URL='postgres://app_tenant:tenant@localhost:5432/app_test' \
 bun test src/services/environment/environments.integration.test.ts
 ```
 
-Expected result until the defects are fixed: 51 pass, 3 fail. The 3 failures are `TC-ENV-025`, `TC-ENV-026` and `TC-ENV-071`.
+Expected result: 54 pass, 0 fail.
 
 Run the new unit suites and the full non-DB suite:
 
@@ -561,24 +586,17 @@ bunx nx run api:build --skip-nx-cache
 VITE_API_URL='http://localhost:3001' bunx nx run web:build --skip-nx-cache
 ```
 
-## Files added by this QA pass
+## Files added or changed
 
-- `apps/api/src/services/environment/environments.integration.test.ts`
-- `apps/api/src/services/environment/parse.edge.test.ts`
-- `apps/api/src/services/environment/export.edge.test.ts`
-- `docs/qa/environments-qa-report.md`
-
-No production code was changed. The working tree contains only these test and report files.
+The QA pass added the test suites and this report. The remediation pass changed the environment services, routes, web feature and deployment examples listed in the remediation summary, and added `apps/api/src/queues/environment-retention.ts` for the retention sweep.
 
 ## Release recommendation
 
-Fix the four high-severity items before shipping:
+All findings are fixed, so the feature is ready for a final review and deployment. Before production:
 
-1. `ENV-SEC-01` read access in delete and restore
-2. `ENV-AUD-01` audit cursor pagination
-3. `ENV-UX-01` surface 409 conflict messages
-4. `ENV-UX-02` member variable creation in client-readable environments
-
-The medium items should be scheduled before a broad rollout, especially `ENV-UI-01`, `ENV-AUD-02`, `ENV-DATA-01` and `ENV-SEC-03`. The low items are polish and operational hygiene.
+1. Set `SECRETS_MASTER_KEYS` and `SECRETS_ACTIVE_MASTER_KEY_ID` to real values. `.env.example` now ships a placeholder, and `.env.example.dev` leaves the key empty so the deterministic development key is used locally.
+2. Set `TRUST_PROXY=true` only when a reverse proxy in front of the API overwrites `x-forwarded-for`. Otherwise the audit trail stores no client address.
+3. Run `db:check-secrets` against the production database after setting the keys. In development it now loads the repo root `.env.dev` on its own.
+4. Let the daily retention worker run, or trigger one sweep manually, to apply the documented 30 day soft delete and 365 day audit windows.
 
 The core security design held up: values are encrypted at rest, the AAD binding rejects swapped or renamed rows, tenant isolation is enforced, the audit table is append-only for the tenant role, and the reveal, copy, import and export paths behaved correctly for the roles that should use them.

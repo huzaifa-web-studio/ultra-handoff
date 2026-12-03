@@ -110,6 +110,12 @@ export function VariableHistorySheet({
 								<span className="text-sm font-medium text-app-text">
 									{CHANGE_LABELS[entry.changeKind] ?? entry.changeKind}
 								</span>
+								{entry.changeKind === "renamed" && (
+									<span className="text-xs text-app-text-muted">
+										Previous name:{" "}
+										<code className="font-mono text-app-text">{entry.key}</code>
+									</span>
+								)}
 								<span className="text-xs text-app-text-muted">
 									{entry.changedBy?.name ?? "Former member"} on{" "}
 									{formatDateTime(entry.createdAt)}

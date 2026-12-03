@@ -10,6 +10,7 @@
 
 import { t } from "elysia";
 
+import { httpEnv } from "../../lib/env";
 import type { AuditRequestContext } from "../../services/environment";
 
 /** Path params for a project scoped route. */
@@ -52,7 +53,14 @@ export function markNoStore(set: HeaderSetter): void {
 export function readRequestContext(request: Request): AuditRequestContext {
 	const forwarded = request.headers.get("x-forwarded-for");
 	const realIp = request.headers.get("x-real-ip");
-	const ip = forwarded?.split(",")[0]?.trim() || realIp?.trim() || null;
+	/*
+	 * Forwarding headers are caller controlled unless a trusted proxy rewrites
+	 * them. With `TRUST_PROXY` off the audit row stores no address instead of a
+	 * value anyone could forge.
+	 */
+	const ip = httpEnv.trustProxy
+		? forwarded?.split(",")[0]?.trim() || realIp?.trim() || null
+		: null;
 	const userAgent = request.headers.get("user-agent");
 
 	return {

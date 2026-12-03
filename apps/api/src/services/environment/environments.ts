@@ -36,6 +36,7 @@ import {
 	highestSettableRole,
 	isEnvironmentRole,
 	loadEnvironmentRecord,
+	lockProjectEnvironmentCreates,
 	requireProjectAccess,
 	roleAtLeast,
 } from "./access";
@@ -400,6 +401,10 @@ export async function createEnvironment(
 			}
 
 			assertWritableProject(access.row.archivedAt);
+
+			// Serialise the count and the insert so two simultaneous creates
+			// cannot both pass the ten environment cap.
+			await lockProjectEnvironmentCreates(tx, projectId);
 
 			const [countRow] = await tx
 				.select({ total: sql<number>`count(*)`.mapWith(Number) })
@@ -774,6 +779,27 @@ export async function restoreEnvironment(
 			}
 
 			assertWritableProject(access.row.archivedAt);
+
+			// Restoration is an insert from the cap's point of view, so take the
+			// same project lock and re-check the live count.
+			await lockProjectEnvironmentCreates(tx, projectId);
+
+			const [liveCountRow] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(projectEnvironment)
+				.where(
+					and(
+						eq(projectEnvironment.organizationId, tenant.organizationId),
+						eq(projectEnvironment.projectId, projectId),
+						isNull(projectEnvironment.deletedAt),
+					),
+				);
+
+			if ((liveCountRow?.total ?? 0) >= ENVIRONMENT_MAX_PER_PROJECT) {
+				throw new APIError("BAD_REQUEST", {
+					message: `A project can have at most ${ENVIRONMENT_MAX_PER_PROJECT} environments.`,
+				});
+			}
 
 			const [conflict] = await tx
 				.select({ id: projectEnvironment.id })

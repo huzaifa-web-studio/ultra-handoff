@@ -63,6 +63,17 @@ export const serverEnv = {
 };
 
 /**
+ * HTTP trust settings.
+ *
+ * `trustProxy` must be on only when the API sits behind a reverse proxy that
+ * overwrites `x-forwarded-for`. When it is off, the audit trail stores no
+ * client address rather than a value the caller can forge.
+ */
+export const httpEnv = {
+	trustProxy: readBoolean("TRUST_PROXY", false),
+};
+
+/**
  * PostgreSQL connection settings.
  *
  * `url` connects as the privileged role (migrations, Better Auth).

@@ -195,6 +195,7 @@ export const environmentVariableRoutes = new Elysia({
 				`env:reveal:${tenant.organizationId}:${tenant.userId}`,
 				REVEAL_LIMIT,
 				60,
+				{ onRedisFailure: "local" },
 			);
 
 			if (!allowed) {

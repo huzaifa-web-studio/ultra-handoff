@@ -63,10 +63,12 @@ export function VariableEditorSheet({
 	/*
 	 * In an environment clients can read, a new variable starts restricted. That
 	 * is the safer default: a team that wants a client to see a value has to
-	 * turn the lock off deliberately.
+	 * turn the lock off deliberately. A member cannot set the flag, so the
+	 * default must not force a value the server will reject.
 	 */
 	const [restricted, setRestricted] = useState(
-		variable?.restricted ?? environment.minRevealRole === "client",
+		variable?.restricted ??
+			(canRestrict && environment.minRevealRole === "client"),
 	);
 	const [replaceValue, setReplaceValue] = useState(!editing);
 	const [value, setValue] = useState("");

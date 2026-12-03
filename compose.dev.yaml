@@ -162,6 +162,8 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3001}
       # Public web origin. Used for CORS and Better Auth trusted origins.
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      # No proxy in the dev stack, so do not trust forwarding headers.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

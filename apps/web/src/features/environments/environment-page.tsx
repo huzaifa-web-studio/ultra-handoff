@@ -74,6 +74,11 @@ import { VariableTable } from "./variable-table";
 /** Stable empty list so the selection effect does not run on every render. */
 const EMPTY_ENVIRONMENTS: EnvironmentSummary[] = [];
 
+/** Pick the singular or plural noun for a count. */
+function plural(count: number, singular: string): string {
+	return count === 1 ? singular : `${singular}s`;
+}
+
 /** Small badge used in the header for access and protection. */
 function EnvironmentFlag({
 	icon: Icon,
@@ -208,6 +213,10 @@ export function ProjectEnvironmentsPage({
 		void selectedForReveal;
 		reveal.hideAll();
 		setShowDeleted(false);
+		// A search from the previous environment must not make the new one look
+		// empty, so both the field and the debounced term are cleared.
+		setSearchInput("");
+		setSearch("");
 	}, [selectedForReveal, reveal.hideAll]);
 
 	/*
@@ -318,10 +327,10 @@ export function ProjectEnvironmentsPage({
 				}
 
 				toast.success(
-					`Copied ${result.count} variables as ${format === "dotenv" ? ".env" : format}.`,
+					`Copied ${result.count} ${plural(result.count, "variable")} as ${format === "dotenv" ? ".env" : format}.`,
 					result.omitted > 0
 						? {
-								description: `${result.omitted} values were left out.`,
+								description: `${result.omitted} ${plural(result.omitted, "value")} ${result.omitted === 1 ? "was" : "were"} left out.`,
 							}
 						: undefined,
 				);
@@ -454,57 +463,75 @@ export function ProjectEnvironmentsPage({
 	// shell with no explanation.
 	if (environments.length === 0) {
 		return (
-			<div className="flex h-full items-center justify-center p-8">
-				<div className="flex max-w-md flex-col items-center gap-4 border border-dashed border-app-border bg-app-panel px-8 py-14 text-center">
-					<KeyRoundIcon className="size-8 text-app-text-muted" aria-hidden />
-					<div>
-						<h1 className="text-lg font-bold tracking-wider text-app-text uppercase">
-							No environments yet
-						</h1>
-						<p className="mt-2 text-sm text-app-text-muted">
-							{isClient
-								? "No environment has been shared with clients on this project."
-								: viewer?.canCreate
-									? "Create development, staging and production to keep each set of values separate."
-									: "A project admin needs to create the first environment."}
-						</p>
-					</div>
-					{viewer?.canCreate && !isArchived && (
-						<div className="flex flex-wrap justify-center gap-2">
-							<Button
-								onPress={() => {
-									createEnvironment.mutate(
-										{
-											name: "Development",
-											description: "Local and feature branch configuration.",
-										},
-										{
-											onSuccess: () =>
-												toast.success("Development was created."),
-											onError: (caught) =>
-												toast.error(
-													caught instanceof Error
-														? caught.message
-														: "Could not create the environment.",
-												),
-										},
-									);
-								}}
-								isDisabled={createEnvironment.isPending}
-							>
-								<PlusIcon className="size-4" aria-hidden />
-								Create development
-							</Button>
-							<Button
-								variant="outline"
-								onPress={() => setEnvironmentDialog("create")}
-							>
-								Custom environment
-							</Button>
+			<>
+				<div className="flex h-full items-center justify-center p-8">
+					<div className="flex max-w-md flex-col items-center gap-4 border border-dashed border-app-border bg-app-panel px-8 py-14 text-center">
+						<KeyRoundIcon className="size-8 text-app-text-muted" aria-hidden />
+						<div>
+							<h1 className="text-lg font-bold tracking-wider text-app-text uppercase">
+								No environments yet
+							</h1>
+							<p className="mt-2 text-sm text-app-text-muted">
+								{isClient
+									? "No environment has been shared with clients on this project."
+									: viewer?.canCreate
+										? "Create development, staging and production to keep each set of values separate."
+										: "A project admin needs to create the first environment."}
+							</p>
 						</div>
-					)}
+						{viewer?.canCreate && !isArchived && (
+							<div className="flex flex-wrap justify-center gap-2">
+								<Button
+									onPress={() => {
+										createEnvironment.mutate(
+											{
+												name: "Development",
+												description: "Local and feature branch configuration.",
+											},
+											{
+												onSuccess: () =>
+													toast.success("Development was created."),
+												onError: (caught) =>
+													toast.error(
+														caught instanceof Error
+															? caught.message
+															: "Could not create the environment.",
+													),
+											},
+										);
+									}}
+									isDisabled={createEnvironment.isPending}
+								>
+									<PlusIcon className="size-4" aria-hidden />
+									Create development
+								</Button>
+								<Button
+									variant="outline"
+									onPress={() => setEnvironmentDialog("create")}
+								>
+									Custom environment
+								</Button>
+							</div>
+						)}
+					</div>
 				</div>
-			</div>
+
+				{/*
+				 * The empty state offers a custom environment too, so the dialog
+				 * has to be mounted here as well as in the main view.
+				 */}
+				{viewer && environmentDialog && (
+					<EnvironmentDialog
+						orgSlug={orgSlug}
+						projectId={project.id}
+						viewer={viewer}
+						environment={null}
+						onOpenChange={(open) => {
+							if (!open) setEnvironmentDialog(null);
+						}}
+					/>
+				)}
+			</>
 		);
 	}
 
@@ -525,6 +552,7 @@ export function ProjectEnvironmentsPage({
 					<div className="mb-4 lg:hidden">
 						<Select
 							aria-label="Choose an environment"
+							name="environment-picker"
 							selectedKey={selectedId}
 							onSelectionChange={(next) => {
 								if (typeof next === "string") setSelectedId(next);
@@ -673,6 +701,8 @@ export function ProjectEnvironmentsPage({
 									/>
 									<Input
 										ref={searchRef}
+										id="environment-search"
+										name="environment-search"
 										value={searchInput}
 										onChange={(event) => setSearchInput(event.target.value)}
 										placeholder="Search keys"
@@ -683,7 +713,8 @@ export function ProjectEnvironmentsPage({
 									/>
 								</div>
 								<span className="text-xs tabular-nums text-app-text-muted">
-									{variableTotal} {showDeleted ? "deleted" : "variables"}
+									{variableTotal}{" "}
+									{showDeleted ? "deleted" : plural(variableTotal, "variable")}
 								</span>
 								{searchInput.length > 0 && (
 									<Button

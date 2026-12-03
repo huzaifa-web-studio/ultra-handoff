@@ -88,7 +88,7 @@ const memberIds = {
 /** Project ids are created in beforeAll and reused by the groups. */
 const projects: Record<string, string> = {};
 
-type Role = "owner" | "admin" | "member" | "client";
+type Role = "owner" | "admin" | "member" | "client" | "outsider";
 
 /** A tenant context for one seeded role. */
 function ctx(role: Role): TenantContext {
@@ -1456,14 +1456,13 @@ suite("environments: export", () => {
 			/do not have access/i,
 		);
 		/*
-		 * The status is 404 for a client, but the body message says "You do not
-		 * have access". Other read paths say "could not be found" for the same
-		 * case, so the test pins the current wording and the report records the
-		 * inconsistency separately.
+		 * A client gets 404 and the same "could not be found" wording as every
+		 * other read path, so a hidden environment is indistinguishable from a
+		 * missing one.
 		 */
 		await expectApiError(
 			() => exportEnvironment(ctx("client"), projectId, env.id, "dotenv"),
-			/do not have access/i,
+			/could not be found/i,
 		);
 	});
 });

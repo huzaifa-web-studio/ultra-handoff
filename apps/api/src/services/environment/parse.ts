@@ -27,6 +27,15 @@ export const ENV_MAX_VARIABLES = 1_000;
 /** A single paste may not exceed this many bytes. */
 export const ENV_MAX_IMPORT_BYTES = 1_048_576;
 
+/**
+ * Largest plaintext an export or a bulk reveal may return in one response.
+ *
+ * Why: an environment can hold 2,000 values of 64 KB each, so an uncapped
+ * export could produce roughly 128 MB. Ten megabytes stays comfortable for a
+ * browser tab and a reverse proxy while covering every realistic environment.
+ */
+export const ENV_MAX_TRANSFER_BYTES = 10 * 1_048_576;
+
 /** Keys a shell and every dotenv loader accept. */
 export const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
 
@@ -181,6 +190,16 @@ function parseJsonObject(text: string): ParseResult {
 	}
 
 	for (const [key, rawValue] of Object.entries(parsed)) {
+		if (variables.length >= ENV_MAX_VARIABLES) {
+			issues.push({
+				line: 1,
+				code: "too_many_variables",
+				severity: "error",
+				message: `A single import is limited to ${ENV_MAX_VARIABLES} variables.`,
+			});
+			break;
+		}
+
 		if (!ENV_KEY_PATTERN.test(key)) {
 			issues.push({
 				line: 1,
