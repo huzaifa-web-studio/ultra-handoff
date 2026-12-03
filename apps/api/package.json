@@ -21,7 +21,8 @@
     "db:migrate": "drizzle-kit migrate && bun run db:bootstrap",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "email": "email dev --dir src/emails"
+    "email": "email dev --dir src/emails",
+    "db:check-secrets": "bun run scripts/secrets-key-check.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1153.0",

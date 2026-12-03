@@ -29,6 +29,9 @@ const completeEnv = {
 	VAPID_PUBLIC_KEY: "public-key",
 	VAPID_PRIVATE_KEY: "private-key",
 	VAPID_SUBJECT: "mailto:no-reply@example.com",
+	// 32 bytes of 0x01, the minimum a valid AES-256 key can be.
+	SECRETS_MASTER_KEYS: '{"1":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}',
+	SECRETS_ACTIVE_MASTER_KEY_ID: "1",
 } as const;
 
 describe("findProductionEnvProblems", () => {
@@ -104,6 +107,28 @@ describe("findProductionEnvProblems", () => {
 		});
 
 		expect(problems[0]).toContain("DATABASE_APP_URL must not equal");
+	});
+
+	test("rejects a secrets master key that is not 32 bytes", () => {
+		const problems = findProductionEnvProblems({
+			...completeEnv,
+			SECRETS_MASTER_KEYS: '{"1":"c2hvcnQ="}',
+		});
+
+		expect(problems).toEqual([
+			'invalid secrets master key: SECRETS_MASTER_KEYS entry "1" must decode to 32 bytes.',
+		]);
+	});
+
+	test("rejects an active secrets key id that is not configured", () => {
+		const problems = findProductionEnvProblems({
+			...completeEnv,
+			SECRETS_ACTIVE_MASTER_KEY_ID: "9",
+		});
+
+		expect(problems[0]).toContain(
+			'SECRETS_ACTIVE_MASTER_KEY_ID "9" is not present',
+		);
 	});
 });
 

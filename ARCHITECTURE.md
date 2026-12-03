@@ -632,6 +632,98 @@ milestone save or a realtime event refreshes an open card. The card's own link
 uses the current slug returned by the preview, so a renamed project still opens
 correctly even though the chip text keeps the old label.
 
+## Project Environments
+
+A project has an Environments tab for the values its deployments need. It is a
+secure store and a review surface, not a deployment integration: it never
+injects a value into a build. Machine access through scoped API tokens is a
+later phase.
+
+### Encryption
+
+Three levels, standard envelope encryption:
+
+1. A master key (KEK) comes from `SECRETS_MASTER_KEYS`, a JSON map of key id to
+   32 byte base64. It is never stored in Postgres.
+2. One random data key (DEK) per project is stored wrapped by the KEK in
+   `project_environment_key`. Rotating the master key rewraps a handful of DEKs
+   instead of every value.
+3. Every value is AES-256-GCM ciphertext under the project DEK. The additional
+   authenticated data binds the organization, project, environment, variable
+   id, key name and key version, so a row cannot be moved, renamed or swapped
+   by a database attacker.
+
+Values decrypt only for a reveal, a copy or an export. A list never decrypts
+anything. The unwrapped DEK is cached in process for five minutes, bounded in
+size; plaintext is never cached. Production boot fails when the master key is
+missing or malformed, and `bun run db:check-secrets` proves every stored DEK can
+still be unwrapped.
+
+The honest limit is the same as any server readable secret store: a compromised
+API process can read values. What the design removes is a plaintext database, a
+plaintext backup and a plaintext log. A lost master key makes stored values
+unrecoverable, so the key is backed up apart from the database.
+
+### Schema
+
+- `project_environment`: name, stable slug, description, position,
+  `min_reveal_role`, `is_protected`, `version`, soft delete.
+- `environment_variable`: key, ciphertext, IV, tag, plaintext length, key and
+  crypto version, `restricted`, note, per row version, soft delete. The unique
+  index is on `(environment_id, lower(key))` among live rows.
+- `environment_variable_revision`: encrypted snapshots for updated, renamed,
+  deleted and restored values. History in the UI is metadata only.
+- `project_environment_key`: wrapped project data keys by version.
+- `environment_audit_log`: append only. The tenant role has SELECT and INSERT
+  policies and no UPDATE or DELETE policy.
+
+Every table carries `organization_id`, a tenant index and `tenantIsolation`,
+and is listed in `scripts/tenant-tables.ts`.
+
+### Access
+
+One ladder: `client < member < admin < owner`. An environment names the lowest
+role that may read it. Production starts at `admin`; Development and Staging
+start at `member`. Opening an environment to clients requires typing its name
+and writes `access.changed`.
+
+`restricted` is independent of the ladder: only admins and owners can reveal,
+copy or edit a restricted value. Members see a locked row. Clients never see a
+restricted row at all and their counts exclude it. Clients are read only.
+
+Roles are checked on every request through the same project access read the
+rest of the app uses. Clients answer 404 for an environment above their level;
+staff answer 403.
+
+### Writes and import
+
+Every mutation runs in one `withTenant` transaction: encrypt, bump the
+environment version, snapshot the previous value, write the audit row. A
+variable edit sends the version it loaded, and the version is part of the
+`UPDATE` predicate, so a concurrent editor gets a conflict instead of a lost
+write.
+
+Bulk paste is parsed by one server module used by both preview and commit.
+Comments, blank lines, `export`, single and double quotes, escapes and multi
+line double quoted values are supported. Duplicate keys are reported and the
+last one wins. A paste is limited to 1 MB, 1000 variables and 64 KB per value.
+Replace all is admin only, requires typing the environment name, and soft
+deletes every key the paste omits.
+
+### Export and trash
+
+Export builds `.env`, JSON or a shell script on the server and marks the
+response `no-store`. Restricted values are omitted with a count. Deleted
+environments and variables are soft deleted and restorable; the toast offers an
+immediate Undo, and owners also get a trash dialog for environments.
+
+### Performance
+
+The tab open is two reads with no crypto: the environment list with grouped
+counts and one indexed page of keys. Reveal decrypts one row with a cached DEK.
+Export decrypts only the values the viewer may see. Searching matches key names
+with a trigram index and never touches a value.
+
 ## Authentication Flow (Planned)
 
 When authentication is added:

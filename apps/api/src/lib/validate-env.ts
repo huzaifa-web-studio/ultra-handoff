@@ -12,6 +12,8 @@
  * Tested by: src/lib/validate-env.test.ts.
  */
 
+import { parseMasterKeys } from "./secrets/keys";
+
 /** Every variable the API cannot start without in production. */
 const REQUIRED_IN_PRODUCTION = [
 	"DATABASE_URL",
@@ -28,6 +30,13 @@ const REQUIRED_IN_PRODUCTION = [
 	"VAPID_PUBLIC_KEY",
 	"VAPID_PRIVATE_KEY",
 	"VAPID_SUBJECT",
+	/**
+	 * Without a master key the API could start and then fail on the first
+	 * environment read, which looks like a broken feature instead of a
+	 * deployment mistake. Fail at boot instead.
+	 */
+	"SECRETS_MASTER_KEYS",
+	"SECRETS_ACTIVE_MASTER_KEY_ID",
 ] as const;
 
 /** Variables that must be absolute http(s) URLs when present. */
@@ -100,6 +109,22 @@ export function findProductionEnvProblems(source: EnvSource): string[] {
 		problems.push(
 			`not a mailbox address (must contain @): ${invalidSenders.join(", ")}`,
 		);
+	}
+
+	/*
+	 * The secrets master key must actually be usable. A malformed map would
+	 * boot a healthy API that cannot save or read a single environment value,
+	 * so parse it here with the same rule the runtime uses.
+	 */
+	const masterKeys = source.SECRETS_MASTER_KEYS?.trim();
+	if (masterKeys) {
+		try {
+			parseMasterKeys(masterKeys, source.SECRETS_ACTIVE_MASTER_KEY_ID?.trim());
+		} catch (error) {
+			problems.push(
+				`invalid secrets master key: ${error instanceof Error ? error.message : "unknown error"}`,
+			);
+		}
 	}
 
 	// Row level security is only enforced for the unprivileged app role, so a

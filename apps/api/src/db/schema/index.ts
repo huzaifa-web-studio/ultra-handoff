@@ -26,6 +26,13 @@ export {
 	conversationParticipant,
 	conversationThreadRead,
 } from "./conversation";
+export {
+	environmentAuditLog,
+	environmentVariable,
+	environmentVariableRevision,
+	projectEnvironment,
+	projectEnvironmentKey,
+} from "./environment";
 export { linkPreview } from "./link-preview";
 export {
 	milestone,

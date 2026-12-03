@@ -21,6 +21,7 @@ import { Tooltip, TooltipTrigger } from "@org/ui/components/tooltip";
 import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
 import {
+	KeyRoundIcon,
 	LayoutDashboardIcon,
 	type LucideIcon,
 	MessageSquareIcon,
@@ -40,6 +41,7 @@ type ProjectTab = {
 		| "/$orgSlug/projects/$projectSlug"
 		| "/$orgSlug/projects/$projectSlug/messages"
 		| "/$orgSlug/projects/$projectSlug/milestones"
+		| "/$orgSlug/projects/$projectSlug/environments"
 		| "/$orgSlug/projects/$projectSlug/settings";
 	path: string;
 	exact: boolean;
@@ -77,6 +79,13 @@ function projectTabs(orgSlug: string, projectSlug: string): ProjectTab[] {
 			exact: false,
 		},
 		{
+			label: "Environments",
+			icon: KeyRoundIcon,
+			to: "/$orgSlug/projects/$projectSlug/environments",
+			path: `${base}/environments`,
+			exact: false,
+		},
+		{
 			label: "Settings",
 			icon: SettingsIcon,
 			to: "/$orgSlug/projects/$projectSlug/settings",
@@ -95,6 +104,7 @@ export function ProjectTabs({
 	onTogglePin,
 	canCreateMilestone,
 	messageUnread,
+	showEnvironments,
 }: {
 	orgSlug: string;
 	projectSlug: string;
@@ -108,10 +118,14 @@ export function ProjectTabs({
 	canCreateMilestone: boolean;
 	/** Unread messages in the project room, for the Messages dot. */
 	messageUnread: number;
+	/** False for a client who cannot read any environment. */
+	showEnvironments: boolean;
 }) {
 	const { pathname } = useLocation();
 	const { openCreateMilestone } = useProjectActions();
-	const tabs = projectTabs(orgSlug, projectSlug);
+	const tabs = projectTabs(orgSlug, projectSlug).filter(
+		(tab) => tab.label !== "Environments" || showEnvironments,
+	);
 
 	// The label describes the action, not the state, so it always matches what
 	// pressing the button does.

@@ -23,6 +23,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { setDynamicBreadcrumbLabel } from "#/components/app-sidebar/dynamic-breadcrumb";
+import { useProjectEnvironments } from "#/features/environments/hooks";
 import type { MilestoneDetail } from "#/features/milestones/api";
 import { MilestoneCreateDialog } from "#/features/milestones/milestone-create-dialog";
 import { RealtimeProvider } from "#/features/realtime/provider";
@@ -56,6 +57,21 @@ export function ProjectWorkspace({
 	const [createOpen, setCreateOpen] = useState(false);
 
 	const project = query.data?.project;
+	const projectRole = query.data?.viewer.projectRole;
+
+	/*
+	 * A client only sees the Environments tab when an environment was opened to
+	 * clients. The query is disabled for staff, so this adds no request for the
+	 * normal case and never seeds the default environments.
+	 */
+	const environmentVisibility = useProjectEnvironments(
+		orgSlug,
+		project?.id ?? null,
+		projectRole === "client",
+	);
+	const showEnvironments =
+		projectRole !== "client" ||
+		(environmentVisibility.data?.environments.length ?? 0) > 0;
 
 	// The Messages tab dot is read on every project page, not only when the tab
 	// is open. The endpoint never creates the room.
@@ -73,7 +89,9 @@ export function ProjectWorkspace({
 	 * that scrolls inside this column.
 	 */
 	const isMessagesTab = pathname.endsWith("/messages");
-	const fillsViewport = pathname.endsWith("/milestones") || isMessagesTab;
+	const isEnvironmentsTab = pathname.endsWith("/environments");
+	const fullBleed = isMessagesTab || isEnvironmentsTab;
+	const fillsViewport = pathname.endsWith("/milestones") || fullBleed;
 
 	// The header renders its breadcrumb from static route data, so the real
 	// project name is published here while any tab is mounted.
@@ -192,6 +210,7 @@ export function ProjectWorkspace({
 					onTogglePin={handleTogglePin}
 					canCreateMilestone={!archived && viewer.canWriteMilestones}
 					messageUnread={unread.data?.unread ?? 0}
+					showEnvironments={showEnvironments}
 				/>
 
 				{/* Archived is state, not identity, so it stays on every tab. */}
@@ -217,7 +236,7 @@ export function ProjectWorkspace({
 				<div
 					className={cn(
 						"flex min-h-0 min-w-0 flex-1 flex-col",
-						isMessagesTab ? "p-0" : "px-8 pt-4 pb-8",
+						fullBleed ? "p-0" : "px-8 pt-4 pb-8",
 						!fillsViewport && "overflow-y-auto",
 					)}
 				>

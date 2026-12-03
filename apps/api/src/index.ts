@@ -19,6 +19,7 @@ import { commentReactionRoutes } from "./routes/comment-reactions";
 import { commentRoutes } from "./routes/comments";
 import { conversationMentionRoutes } from "./routes/conversation-mentions";
 import { conversationRoutes } from "./routes/conversations";
+import { environmentRoutes } from "./routes/environments";
 import { fileRoutes } from "./routes/files";
 import { gifRoutes } from "./routes/gifs";
 import { healthRoutes } from "./routes/health";
@@ -82,6 +83,8 @@ async function buildApp() {
 		.use(projectRoutes)
 		// Milestones inside a project (tenant scoped).
 		.use(milestoneRoutes)
+		// Project environments: encrypted variables, import, export and audit.
+		.use(environmentRoutes)
 		// Dashboard and project overview composition reads (tenant scoped).
 		.use(overviewRoutes)
 		// Discussion threads on a milestone (tenant scoped).

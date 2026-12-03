@@ -137,7 +137,7 @@ export function authErrorMessage(error: unknown, fallback: string): string {
  */
 export function authErrorStatus(
 	error: unknown,
-): 400 | 401 | 403 | 404 | 422 | 429 | 500 {
+): 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 {
 	if (!isAPIError(error)) return 500;
 
 	const status = (error as APIError).status;
@@ -149,6 +149,8 @@ export function authErrorStatus(
 			case 403:
 			case 404:
 				return status;
+			case 409:
+				return 409;
 			case 422:
 				return 422;
 			case 429:
@@ -167,6 +169,8 @@ export function authErrorStatus(
 			return 403;
 		case "NOT_FOUND":
 			return 404;
+		case "CONFLICT":
+			return 409;
 		case "UNPROCESSABLE_ENTITY":
 			return 422;
 		case "TOO_MANY_REQUESTS":

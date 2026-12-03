@@ -50,4 +50,15 @@ export const TENANT_TABLES: readonly string[] = [
 	 * The live online flag is Redis state and never a row.
 	 */
 	"user_presence",
+	/**
+	 * Project environment secrets. Values are ciphertext; the key that
+	 * decrypts them is wrapped by a master key that never reaches Postgres.
+	 * The audit log is append only: it has SELECT and INSERT policies and no
+	 * UPDATE or DELETE policy.
+	 */
+	"project_environment",
+	"environment_variable",
+	"environment_variable_revision",
+	"project_environment_key",
+	"environment_audit_log",
 ];

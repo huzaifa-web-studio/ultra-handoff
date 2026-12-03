@@ -34,6 +34,7 @@ import { Route as AppOrgSlugSettingsMembersRouteImport } from './routes/_app/$or
 import { Route as AppOrgSlugMessagesConversationIdIndexRouteImport } from './routes/_app/$orgSlug.messages.$conversationId.index'
 import { Route as AppOrgSlugMessagesConversationIdSettingsRouteImport } from './routes/_app/$orgSlug.messages.$conversationId.settings'
 import { Route as AppOrgSlugProjectsProjectSlugIndexRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.index'
+import { Route as AppOrgSlugProjectsProjectSlugEnvironmentsRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.environments'
 import { Route as AppOrgSlugProjectsProjectSlugMessagesRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.messages'
 import { Route as AppOrgSlugProjectsProjectSlugMilestonesRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.milestones'
 import { Route as AppOrgSlugProjectsProjectSlugSettingsRouteImport } from './routes/_app/$orgSlug.projects.$projectSlug.settings'
@@ -172,6 +173,12 @@ const AppOrgSlugProjectsProjectSlugIndexRoute =
     path: '/',
     getParentRoute: () => AppOrgSlugProjectsProjectSlugRoute,
   } as any)
+const AppOrgSlugProjectsProjectSlugEnvironmentsRoute =
+  AppOrgSlugProjectsProjectSlugEnvironmentsRouteImport.update({
+    id: '/environments',
+    path: '/environments',
+    getParentRoute: () => AppOrgSlugProjectsProjectSlugRoute,
+  } as any)
 const AppOrgSlugProjectsProjectSlugMessagesRoute =
   AppOrgSlugProjectsProjectSlugMessagesRouteImport.update({
     id: '/messages',
@@ -232,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/$orgSlug/projects/': typeof AppOrgSlugProjectsIndexRoute
   '/$orgSlug/settings/': typeof AppOrgSlugSettingsIndexRoute
   '/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
+  '/$orgSlug/projects/$projectSlug/environments': typeof AppOrgSlugProjectsProjectSlugEnvironmentsRoute
   '/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/$orgSlug/projects/$projectSlug/settings': typeof AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren
@@ -258,6 +266,7 @@ export interface FileRoutesByTo {
   '/$orgSlug/projects': typeof AppOrgSlugProjectsIndexRoute
   '/$orgSlug/settings': typeof AppOrgSlugSettingsIndexRoute
   '/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
+  '/$orgSlug/projects/$projectSlug/environments': typeof AppOrgSlugProjectsProjectSlugEnvironmentsRoute
   '/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/$orgSlug/messages/$conversationId': typeof AppOrgSlugMessagesConversationIdIndexRoute
@@ -291,6 +300,7 @@ export interface FileRoutesById {
   '/_app/$orgSlug/projects/': typeof AppOrgSlugProjectsIndexRoute
   '/_app/$orgSlug/settings/': typeof AppOrgSlugSettingsIndexRoute
   '/_app/$orgSlug/messages/$conversationId/settings': typeof AppOrgSlugMessagesConversationIdSettingsRoute
+  '/_app/$orgSlug/projects/$projectSlug/environments': typeof AppOrgSlugProjectsProjectSlugEnvironmentsRoute
   '/_app/$orgSlug/projects/$projectSlug/messages': typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   '/_app/$orgSlug/projects/$projectSlug/milestones': typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   '/_app/$orgSlug/projects/$projectSlug/settings': typeof AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/projects/'
     | '/$orgSlug/settings/'
     | '/$orgSlug/messages/$conversationId/settings'
+    | '/$orgSlug/projects/$projectSlug/environments'
     | '/$orgSlug/projects/$projectSlug/messages'
     | '/$orgSlug/projects/$projectSlug/milestones'
     | '/$orgSlug/projects/$projectSlug/settings'
@@ -351,6 +362,7 @@ export interface FileRouteTypes {
     | '/$orgSlug/projects'
     | '/$orgSlug/settings'
     | '/$orgSlug/messages/$conversationId/settings'
+    | '/$orgSlug/projects/$projectSlug/environments'
     | '/$orgSlug/projects/$projectSlug/messages'
     | '/$orgSlug/projects/$projectSlug/milestones'
     | '/$orgSlug/messages/$conversationId'
@@ -383,6 +395,7 @@ export interface FileRouteTypes {
     | '/_app/$orgSlug/projects/'
     | '/_app/$orgSlug/settings/'
     | '/_app/$orgSlug/messages/$conversationId/settings'
+    | '/_app/$orgSlug/projects/$projectSlug/environments'
     | '/_app/$orgSlug/projects/$projectSlug/messages'
     | '/_app/$orgSlug/projects/$projectSlug/milestones'
     | '/_app/$orgSlug/projects/$projectSlug/settings'
@@ -580,6 +593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppOrgSlugProjectsProjectSlugIndexRouteImport
       parentRoute: typeof AppOrgSlugProjectsProjectSlugRoute
     }
+    '/_app/$orgSlug/projects/$projectSlug/environments': {
+      id: '/_app/$orgSlug/projects/$projectSlug/environments'
+      path: '/environments'
+      fullPath: '/$orgSlug/projects/$projectSlug/environments'
+      preLoaderRoute: typeof AppOrgSlugProjectsProjectSlugEnvironmentsRouteImport
+      parentRoute: typeof AppOrgSlugProjectsProjectSlugRoute
+    }
     '/_app/$orgSlug/projects/$projectSlug/messages': {
       id: '/_app/$orgSlug/projects/$projectSlug/messages'
       path: '/messages'
@@ -679,6 +699,7 @@ const AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren =
   )
 
 interface AppOrgSlugProjectsProjectSlugRouteChildren {
+  AppOrgSlugProjectsProjectSlugEnvironmentsRoute: typeof AppOrgSlugProjectsProjectSlugEnvironmentsRoute
   AppOrgSlugProjectsProjectSlugMessagesRoute: typeof AppOrgSlugProjectsProjectSlugMessagesRoute
   AppOrgSlugProjectsProjectSlugMilestonesRoute: typeof AppOrgSlugProjectsProjectSlugMilestonesRoute
   AppOrgSlugProjectsProjectSlugSettingsRoute: typeof AppOrgSlugProjectsProjectSlugSettingsRouteWithChildren
@@ -687,6 +708,8 @@ interface AppOrgSlugProjectsProjectSlugRouteChildren {
 
 const AppOrgSlugProjectsProjectSlugRouteChildren: AppOrgSlugProjectsProjectSlugRouteChildren =
   {
+    AppOrgSlugProjectsProjectSlugEnvironmentsRoute:
+      AppOrgSlugProjectsProjectSlugEnvironmentsRoute,
     AppOrgSlugProjectsProjectSlugMessagesRoute:
       AppOrgSlugProjectsProjectSlugMessagesRoute,
     AppOrgSlugProjectsProjectSlugMilestonesRoute:

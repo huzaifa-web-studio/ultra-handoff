@@ -174,6 +174,21 @@ export const s3Env = {
 };
 
 /**
+ * Project environment secret encryption settings.
+ *
+ * `masterKeys` is a JSON object of key id to 32 byte base64 key. The id lets an
+ * operator add a new key, rewrap stored data keys, then retire the old one
+ * without a gap. `activeMasterKeyId` chooses the key used for new writes.
+ *
+ * Never logged and never stored in Postgres. The key check script verifies a
+ * deployment can unwrap every stored data key.
+ */
+export const secretsEnv = {
+	masterKeys: readString("SECRETS_MASTER_KEYS"),
+	activeMasterKeyId: readString("SECRETS_ACTIVE_MASTER_KEY_ID", "1"),
+};
+
+/**
  * Klipy GIF search settings.
  *
  * Optional on purpose. A deployment without a key still runs; the GIF tab is

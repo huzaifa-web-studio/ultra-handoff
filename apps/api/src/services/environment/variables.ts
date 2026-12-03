@@ -1,0 +1,1185 @@
+/**
+ * Environment variable reads and writes.
+ *
+ * Why a service: every operation needs the same three checks in the same order
+ * (project access, environment access, variable level restriction), and every
+ * write needs the same transaction shape (encrypt, bump the environment
+ * version, snapshot the old value, audit). Putting them here means a route can
+ * never skip one.
+ *
+ * Values are decrypted only for an explicit reveal, an export or a revision
+ * snapshot. A list never decrypts anything.
+ *
+ * Used by: routes/environments/.
+ */
+
+import { randomUUID } from "node:crypto";
+import { APIError } from "better-auth/api";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	inArray,
+	isNotNull,
+	isNull,
+	sql,
+} from "drizzle-orm";
+
+import type { ProjectRole } from "../../auth/project-permissions";
+import {
+	environmentVariable,
+	environmentVariableRevision,
+	projectEnvironment,
+} from "../../db/schema";
+import { type TenantTx, withTenant } from "../../db/tenant";
+import type { TenantContext } from "../../middleware/tenant";
+import { isUniqueViolation } from "../project";
+import { loadUserMap } from "../user.service";
+import {
+	assertWritableProject,
+	canReadEnvironment,
+	canRevealVariable,
+	canViewAudit,
+	canWriteVariables,
+	loadEnvironmentRecord,
+	requireProjectAccess,
+	roleAtLeast,
+} from "./access";
+import { type AuditRequestContext, writeAudit } from "./audit";
+import { VARIABLE_HISTORY_LIMIT } from "./history";
+import {
+	openVariableValue,
+	sealRevisionValue,
+	sealVariableValue,
+} from "./keyring";
+import { ENV_KEY_PATTERN, ENV_MAX_VALUE_BYTES } from "./parse";
+import type {
+	RevealedVariable,
+	VariableListResult,
+	VariableSummary,
+} from "./types";
+
+/** A project environment may hold this many live variables. */
+export const VARIABLE_MAX_PER_ENVIRONMENT = 2_000;
+
+/** Note length shown under a key. */
+export const VARIABLE_NOTE_MAX = 500;
+
+/** Default page size for the variable table. */
+const DEFAULT_PAGE_SIZE = 100;
+const MAX_PAGE_SIZE = 200;
+
+/** One variable row as stored. */
+type VariableRecord = typeof environmentVariable.$inferSelect;
+
+/** One environment row as stored. */
+type EnvironmentRecord = typeof projectEnvironment.$inferSelect;
+
+/** Validate and normalise a variable key. */
+export function validateVariableKey(key: string): string {
+	const value = key.trim();
+
+	if (!ENV_KEY_PATTERN.test(value)) {
+		throw new APIError("BAD_REQUEST", {
+			message:
+				"A variable name must start with a letter or underscore and contain only letters, numbers, dots, dashes and underscores.",
+		});
+	}
+
+	return value;
+}
+
+/** Validate an optional note. */
+export function validateVariableNote(
+	note: string | null | undefined,
+): string | null {
+	if (note == null) return null;
+
+	const value = note.trim();
+
+	if (value.length === 0) return null;
+
+	if (value.length > VARIABLE_NOTE_MAX) {
+		throw new APIError("BAD_REQUEST", {
+			message: `The note must be ${VARIABLE_NOTE_MAX} characters or fewer.`,
+		});
+	}
+
+	return value;
+}
+
+/** Validate a plaintext value before it is encrypted. */
+export function validateVariableValue(value: string): string {
+	if (Buffer.byteLength(value, "utf8") > ENV_MAX_VALUE_BYTES) {
+		throw new APIError("BAD_REQUEST", {
+			message: "A value must be 64 KB or smaller.",
+		});
+	}
+
+	return value;
+}
+
+/** Escape a search term for a LIKE pattern. */
+function escapeLike(value: string): string {
+	return value.replace(/[\\%_]/g, "\\$&");
+}
+
+/**
+ * Translate the one expected unique violation into a readable conflict.
+ *
+ * The partial unique index on `(environment_id, lower(key))` is the concurrency
+ * guard, and a direct API caller can hit it before the service check does.
+ */
+export function rethrowDuplicateKey(error: unknown): never {
+	if (isUniqueViolation(error)) {
+		throw new APIError("CONFLICT", {
+			message: "A variable with this name already exists in this environment.",
+		});
+	}
+
+	throw error;
+}
+
+/** Map a stored row with the viewer's per row capabilities. */
+function toVariableSummary(
+	role: string,
+	environment: { isProtected: boolean; minRevealRole: string },
+	row: VariableRecord,
+	users: Map<string, { name: string; image: string | null }>,
+): VariableSummary {
+	const writer = canWriteVariables(role, environment);
+	const restrictedEditor = !row.restricted || roleAtLeast(role, "admin");
+
+	const live = row.deletedAt === null;
+	const revealable =
+		live && canRevealVariable(role, environment, row.restricted);
+
+	return {
+		id: row.id,
+		key: row.key,
+		note: row.note,
+		restricted: row.restricted,
+		// The size is metadata, and a member must not learn it for a value they
+		// cannot reveal.
+		valueLength: revealable ? row.valueLength : 0,
+		version: row.version,
+		lastRevealedAt: row.lastRevealedAt?.toISOString() ?? null,
+		canReveal: live && canRevealVariable(role, environment, row.restricted),
+		canEdit: live && writer && restrictedEditor,
+		canDelete: live && writer && restrictedEditor,
+		canRestore: !live && writer && restrictedEditor,
+		deletedAt: row.deletedAt?.toISOString() ?? null,
+		createdBy: row.createdBy
+			? {
+					id: row.createdBy,
+					name: users.get(row.createdBy)?.name ?? "Former member",
+					image: users.get(row.createdBy)?.image ?? null,
+				}
+			: null,
+		updatedBy: row.updatedBy
+			? {
+					id: row.updatedBy,
+					name: users.get(row.updatedBy)?.name ?? "Former member",
+					image: users.get(row.updatedBy)?.image ?? null,
+				}
+			: null,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	};
+}
+
+/** Collect the user ids a page of rows references. */
+function userIdsOf(rows: VariableRecord[]): string[] {
+	const ids = new Set<string>();
+
+	for (const row of rows) {
+		if (row.createdBy) ids.add(row.createdBy);
+		if (row.updatedBy) ids.add(row.updatedBy);
+	}
+
+	return [...ids];
+}
+
+/** Load one live variable inside one environment, or answer not found. */
+async function loadVariable(
+	tx: TenantTx,
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	variableId: string,
+): Promise<VariableRecord | null> {
+	const [row] = await tx
+		.select()
+		.from(environmentVariable)
+		.where(
+			and(
+				eq(environmentVariable.organizationId, tenant.organizationId),
+				eq(environmentVariable.projectId, projectId),
+				eq(environmentVariable.environmentId, environmentId),
+				eq(environmentVariable.id, variableId),
+				isNull(environmentVariable.deletedAt),
+			),
+		)
+		.limit(1);
+
+	return row ?? null;
+}
+
+/** Increment the environment version so a reviewed import cannot go stale. */
+export async function bumpEnvironmentVersion(
+	tx: TenantTx,
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+): Promise<void> {
+	await tx
+		.update(projectEnvironment)
+		.set({ version: sql`${projectEnvironment.version} + 1` })
+		.where(
+			and(
+				eq(projectEnvironment.organizationId, tenant.organizationId),
+				eq(projectEnvironment.projectId, projectId),
+				eq(projectEnvironment.id, environmentId),
+			),
+		);
+}
+
+/**
+ * Snapshot the current value before it changes.
+ *
+ * The snapshot is re-encrypted with an AAD that includes the revision id, so a
+ * revision cannot be swapped for the live row or vice versa.
+ */
+export async function writeRevision(
+	tx: TenantTx,
+	tenant: TenantContext,
+	input: {
+		environment: EnvironmentRecord;
+		variable: VariableRecord;
+		changeKind: "created" | "updated" | "renamed" | "deleted" | "restored";
+	},
+): Promise<void> {
+	const plaintext = await openVariableValue(tx, tenant, input.variable);
+	const revisionId = randomUUID();
+	const sealed = await sealRevisionValue(tx, tenant, {
+		projectId: input.variable.projectId,
+		environmentId: input.variable.environmentId,
+		variableId: input.variable.id,
+		revisionId,
+		key: input.variable.key,
+		value: plaintext,
+		keyVersion: input.variable.keyVersion,
+	});
+
+	await tx.insert(environmentVariableRevision).values({
+		id: revisionId,
+		organizationId: tenant.organizationId,
+		projectId: input.variable.projectId,
+		environmentId: input.variable.environmentId,
+		variableId: input.variable.id,
+		key: input.variable.key,
+		valueCiphertext: sealed.ciphertext,
+		valueIv: sealed.iv,
+		valueTag: sealed.tag,
+		keyVersion: input.variable.keyVersion,
+		cryptoVersion: input.variable.cryptoVersion,
+		restricted: input.variable.restricted,
+		note: input.variable.note,
+		changeKind: input.changeKind,
+		changedBy: tenant.userId,
+	});
+
+	/*
+	 * Keep a bounded history. Without this, a frequently edited 64 KB value
+	 * would grow forever. The subquery keeps the newest 25 rows and is scoped
+	 * to the same variable, so another variable's history is untouched.
+	 */
+	const staleIds = tx
+		.select({ id: environmentVariableRevision.id })
+		.from(environmentVariableRevision)
+		.where(
+			and(
+				eq(environmentVariableRevision.organizationId, tenant.organizationId),
+				eq(environmentVariableRevision.variableId, input.variable.id),
+			),
+		)
+		.orderBy(
+			desc(environmentVariableRevision.createdAt),
+			desc(environmentVariableRevision.id),
+		)
+		.offset(VARIABLE_HISTORY_LIMIT);
+
+	await tx
+		.delete(environmentVariableRevision)
+		.where(
+			and(
+				eq(environmentVariableRevision.organizationId, tenant.organizationId),
+				inArray(environmentVariableRevision.id, staleIds),
+			),
+		);
+}
+
+/**
+ * The variable table read for one environment.
+ *
+ * Restricted rows are hidden from clients entirely and shown as locked to
+ * members. The search only looks at key names, because indexing plaintext
+ * values would defeat encryption.
+ */
+export async function listVariables(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	options: {
+		search?: string;
+		cursor?: string | null;
+		limit?: number;
+		/** Read the trash instead of the live table. */
+		deleted?: boolean;
+	} = {},
+): Promise<VariableListResult> {
+	const limit = Math.min(
+		Math.max(options.limit ?? DEFAULT_PAGE_SIZE, 1),
+		MAX_PAGE_SIZE,
+	);
+
+	const data = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError(
+					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
+					{
+						message:
+							access.role === "client"
+								? "That environment could not be found."
+								: "You do not have access to this environment.",
+					},
+				);
+			}
+
+			if (options.deleted && access.role === "client") {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot see deleted variables.",
+				});
+			}
+
+			const base = [
+				eq(environmentVariable.organizationId, tenant.organizationId),
+				eq(environmentVariable.projectId, projectId),
+				eq(environmentVariable.environmentId, environmentId),
+				options.deleted
+					? isNotNull(environmentVariable.deletedAt)
+					: isNull(environmentVariable.deletedAt),
+			];
+
+			if (access.role === "client") {
+				base.push(eq(environmentVariable.restricted, false));
+			}
+
+			const search = options.search?.trim() ?? "";
+			const searchCondition =
+				search.length > 0
+					? sql`${environmentVariable.key} ilike ${`%${escapeLike(search)}%`}`
+					: undefined;
+
+			const pageConditions = [...base];
+
+			if (searchCondition) pageConditions.push(searchCondition);
+
+			if (options.cursor) {
+				pageConditions.push(
+					sql`lower(${environmentVariable.key}) > ${options.cursor.toLowerCase()}`,
+				);
+			}
+
+			const rows = await tx
+				.select()
+				.from(environmentVariable)
+				.where(and(...pageConditions))
+				.orderBy(
+					asc(sql`lower(${environmentVariable.key})`),
+					asc(environmentVariable.id),
+				)
+				.limit(limit + 1);
+
+			const countConditions = searchCondition
+				? [...base, searchCondition]
+				: base;
+
+			const [countRow] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(environmentVariable)
+				.where(and(...countConditions));
+
+			return {
+				role: access.role,
+				environment,
+				rows,
+				total: countRow?.total ?? 0,
+				hasMore: rows.length > limit,
+			};
+		},
+	);
+
+	const page = data.rows.slice(0, limit);
+	const users = await loadUserMap(userIdsOf(page));
+
+	return {
+		environmentId,
+		variables: page.map((row) =>
+			toVariableSummary(data.role, data.environment, row, users),
+		),
+		total: data.total,
+		nextCursor: data.hasMore ? (page.at(-1)?.key ?? null) : null,
+		viewer: {
+			projectRole: data.role as ProjectRole,
+			canWrite: canWriteVariables(data.role, data.environment),
+			canManage: roleAtLeast(data.role, "admin"),
+			canViewAudit: canViewAudit(data.role),
+		},
+	};
+}
+
+/** Create one variable. */
+export async function createVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	input: {
+		key: string;
+		value: string;
+		note?: string | null;
+		restricted?: boolean;
+	},
+	request?: AuditRequestContext,
+): Promise<VariableSummary> {
+	const key = validateVariableKey(input.key);
+	const value = validateVariableValue(input.value);
+	const note = validateVariableNote(input.note);
+	const restricted = input.restricted === true;
+
+	const data = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You do not have access to this environment.",
+				});
+			}
+
+			assertWritableProject(access.row.archivedAt);
+
+			if (!canWriteVariables(access.role, environment)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot add variables to this environment.",
+				});
+			}
+
+			if (restricted && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can create a restricted variable.",
+				});
+			}
+
+			const [countRow] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, environmentId),
+						isNull(environmentVariable.deletedAt),
+					),
+				);
+
+			if ((countRow?.total ?? 0) >= VARIABLE_MAX_PER_ENVIRONMENT) {
+				throw new APIError("BAD_REQUEST", {
+					message: `An environment can hold at most ${VARIABLE_MAX_PER_ENVIRONMENT} variables.`,
+				});
+			}
+
+			const id = randomUUID();
+			const sealed = await sealVariableValue(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId: id,
+				key,
+				value,
+			});
+
+			let row: VariableRecord | undefined;
+
+			try {
+				[row] = await tx
+					.insert(environmentVariable)
+					.values({
+						id,
+						organizationId: tenant.organizationId,
+						projectId,
+						environmentId,
+						key,
+						valueCiphertext: sealed.ciphertext,
+						valueIv: sealed.iv,
+						valueTag: sealed.tag,
+						valueLength: sealed.valueLength,
+						keyVersion: sealed.keyVersion,
+						cryptoVersion: 1,
+						restricted,
+						note,
+						createdBy: tenant.userId,
+						updatedBy: tenant.userId,
+					})
+					.returning();
+			} catch (error) {
+				rethrowDuplicateKey(error);
+			}
+
+			if (!row) {
+				throw new Error("Could not create the variable.");
+			}
+
+			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId: row.id,
+				action: "variable.created",
+				keyName: key,
+				metadata: { restricted },
+				request,
+			});
+
+			return { row, role: access.role, environment };
+		},
+	);
+
+	const users = await loadUserMap(userIdsOf([data.row]));
+
+	return toVariableSummary(data.role, data.environment, data.row, users);
+}
+
+/** Update one variable. */
+export async function updateVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	variableId: string,
+	input: {
+		key?: string;
+		value?: string;
+		note?: string | null;
+		restricted?: boolean;
+		/** The row version the editor loaded, for optimistic concurrency. */
+		version: number;
+	},
+	request?: AuditRequestContext,
+): Promise<VariableSummary> {
+	const nextKey =
+		input.key !== undefined ? validateVariableKey(input.key) : undefined;
+	const nextValue =
+		input.value !== undefined ? validateVariableValue(input.value) : undefined;
+	const nextNote =
+		input.note !== undefined ? validateVariableNote(input.note) : undefined;
+
+	const data = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You do not have access to this environment.",
+				});
+			}
+
+			assertWritableProject(access.row.archivedAt);
+
+			if (!canWriteVariables(access.role, environment)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot edit variables in this environment.",
+				});
+			}
+
+			const row = await loadVariable(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+				variableId,
+			);
+
+			if (!row) {
+				throw new APIError("NOT_FOUND", {
+					message: "That variable could not be found.",
+				});
+			}
+
+			if (row.version !== input.version) {
+				throw new APIError("CONFLICT", {
+					message:
+						"Someone else changed this variable. Reload it and try again.",
+				});
+			}
+
+			if (row.restricted && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can change a restricted variable.",
+				});
+			}
+
+			if (input.restricted === true && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message: "Only project admins and owners can restrict a variable.",
+				});
+			}
+
+			const keyChanged = nextKey !== undefined && nextKey !== row.key;
+			const valueChanged = nextValue !== undefined;
+			const restrictedChanged =
+				input.restricted !== undefined && input.restricted !== row.restricted;
+			const noteChanged = nextNote !== undefined && nextNote !== row.note;
+
+			const patch: Partial<typeof environmentVariable.$inferInsert> = {};
+
+			if (keyChanged) patch.key = nextKey;
+			if (nextNote !== undefined) patch.note = nextNote;
+			if (input.restricted !== undefined) patch.restricted = input.restricted;
+
+			// The key name is part of the AAD, so a rename has to re-encrypt even
+			// when the value itself did not change.
+			if (keyChanged || valueChanged) {
+				await writeRevision(tx, tenant, {
+					environment,
+					variable: row,
+					changeKind: keyChanged ? "renamed" : "updated",
+				});
+
+				const plaintext = valueChanged
+					? (nextValue as string)
+					: await openVariableValue(tx, tenant, row);
+
+				const sealed = await sealVariableValue(tx, tenant, {
+					projectId,
+					environmentId,
+					variableId: row.id,
+					key: nextKey ?? row.key,
+					value: plaintext,
+				});
+
+				patch.valueCiphertext = sealed.ciphertext;
+				patch.valueIv = sealed.iv;
+				patch.valueTag = sealed.tag;
+				patch.valueLength = sealed.valueLength;
+				patch.keyVersion = sealed.keyVersion;
+				patch.cryptoVersion = 1;
+			}
+
+			patch.version = row.version + 1;
+			patch.updatedBy = tenant.userId;
+
+			let updated: VariableRecord | undefined;
+
+			try {
+				[updated] = await tx
+					.update(environmentVariable)
+					.set(patch)
+					.where(
+						and(
+							eq(environmentVariable.organizationId, tenant.organizationId),
+							eq(environmentVariable.id, variableId),
+							// The version is part of the write, not only a read check,
+							// so two editors cannot both pass it and overwrite each
+							// other with the last write.
+							eq(environmentVariable.version, input.version),
+						),
+					)
+					.returning();
+			} catch (error) {
+				rethrowDuplicateKey(error);
+			}
+
+			if (!updated) {
+				throw new APIError("CONFLICT", {
+					message:
+						"Someone else changed this variable. Reload it and try again.",
+				});
+			}
+
+			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId,
+				action: keyChanged
+					? "variable.renamed"
+					: valueChanged || noteChanged || restrictedChanged
+						? "variable.updated"
+						: "variable.updated",
+				keyName: updated.key,
+				metadata: {
+					keyChanged,
+					valueChanged,
+					noteChanged,
+					restrictedChanged,
+				},
+				request,
+			});
+
+			return { row: updated, role: access.role, environment };
+		},
+	);
+
+	const users = await loadUserMap(userIdsOf([data.row]));
+
+	return toVariableSummary(data.role, data.environment, data.row, users);
+}
+
+/** Soft delete one variable. */
+export async function deleteVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	variableId: string,
+	request?: AuditRequestContext,
+): Promise<{ id: string; key: string }> {
+	return withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			assertWritableProject(access.row.archivedAt);
+
+			if (!canWriteVariables(access.role, environment)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot delete variables in this environment.",
+				});
+			}
+
+			const row = await loadVariable(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+				variableId,
+			);
+
+			if (!row) {
+				throw new APIError("NOT_FOUND", {
+					message: "That variable could not be found.",
+				});
+			}
+
+			if (row.restricted && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can delete a restricted variable.",
+				});
+			}
+
+			await writeRevision(tx, tenant, {
+				environment,
+				variable: row,
+				changeKind: "deleted",
+			});
+
+			await tx
+				.update(environmentVariable)
+				.set({
+					deletedAt: new Date(),
+					deletedBy: tenant.userId,
+					version: row.version + 1,
+					updatedBy: tenant.userId,
+				})
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.id, variableId),
+					),
+				);
+
+			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId,
+				action: "variable.deleted",
+				keyName: row.key,
+				request,
+			});
+
+			return { id: row.id, key: row.key };
+		},
+	);
+}
+
+/** Restore a soft deleted variable. */
+export async function restoreVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	variableId: string,
+): Promise<VariableSummary> {
+	const data = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			assertWritableProject(access.row.archivedAt);
+
+			if (!canWriteVariables(access.role, environment)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot restore variables in this environment.",
+				});
+			}
+
+			const [row] = await tx
+				.select()
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, environmentId),
+						eq(environmentVariable.id, variableId),
+					),
+				)
+				.limit(1);
+
+			if (!row) {
+				throw new APIError("NOT_FOUND", {
+					message: "That variable could not be found.",
+				});
+			}
+
+			if (!row.deletedAt) {
+				throw new APIError("BAD_REQUEST", {
+					message: "That variable is already live.",
+				});
+			}
+
+			if (row.restricted && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can restore a restricted variable.",
+				});
+			}
+
+			const [conflict] = await tx
+				.select({ id: environmentVariable.id })
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.environmentId, environmentId),
+						isNull(environmentVariable.deletedAt),
+						sql`lower(${environmentVariable.key}) = lower(${row.key})`,
+					),
+				)
+				.limit(1);
+
+			if (conflict) {
+				throw new APIError("CONFLICT", {
+					message:
+						"A live variable already uses this name. Rename it before restoring.",
+				});
+			}
+
+			const [restored] = await tx
+				.update(environmentVariable)
+				.set({
+					deletedAt: null,
+					deletedBy: null,
+					version: row.version + 1,
+					updatedBy: tenant.userId,
+				})
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.id, variableId),
+					),
+				)
+				.returning();
+
+			if (!restored) {
+				throw new Error("Could not restore the variable.");
+			}
+
+			await bumpEnvironmentVersion(tx, tenant, projectId, environmentId);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId,
+				action: "variable.restored",
+				keyName: restored.key,
+			});
+
+			return { row: restored, role: access.role, environment };
+		},
+	);
+
+	const users = await loadUserMap(userIdsOf([data.row]));
+
+	return toVariableSummary(data.role, data.environment, data.row, users);
+}
+
+/** Decrypt and return one value. */
+export async function revealVariable(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	variableId: string,
+	request?: AuditRequestContext,
+): Promise<RevealedVariable> {
+	return withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError(
+					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
+					{
+						message: "You do not have access to this environment.",
+					},
+				);
+			}
+
+			const row = await loadVariable(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+				variableId,
+			);
+
+			if (!row) {
+				throw new APIError("NOT_FOUND", {
+					message: "That variable could not be found.",
+				});
+			}
+
+			if (!canRevealVariable(access.role, environment, row.restricted)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot reveal this variable.",
+				});
+			}
+
+			const value = await openVariableValue(tx, tenant, row);
+
+			await tx
+				.update(environmentVariable)
+				// Keep `updatedAt` as the last change to the variable itself, so a
+				// reveal does not make the row look edited.
+				.set({ lastRevealedAt: new Date(), updatedAt: row.updatedAt })
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.id, row.id),
+					),
+				);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				variableId: row.id,
+				action: "variable.revealed",
+				keyName: row.key,
+				metadata: { restricted: row.restricted },
+				request,
+			});
+
+			return { key: row.key, value };
+		},
+	);
+}
+
+/**
+ * Decrypt every value the viewer may read, for a copy-all or an export.
+ *
+ * The query is capped and ordered by key so the output is stable. Restricted
+ * rows are left out for anyone below admin, and the count of omitted values is
+ * returned so the UI can say so instead of silently dropping them.
+ */
+export async function revealEnvironment(
+	tenant: TenantContext,
+	projectId: string,
+	environmentId: string,
+	request?: AuditRequestContext,
+): Promise<{
+	environmentName: string;
+	variables: RevealedVariable[];
+	omitted: number;
+}> {
+	const data = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+			const environment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				environmentId,
+			);
+
+			if (!environment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (!canReadEnvironment(access.role, environment.minRevealRole)) {
+				throw new APIError(
+					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
+					{
+						message: "You do not have access to this environment.",
+					},
+				);
+			}
+
+			const mayRevealRestricted = roleAtLeast(access.role, "admin");
+
+			const conditions = [
+				eq(environmentVariable.organizationId, tenant.organizationId),
+				eq(environmentVariable.projectId, projectId),
+				eq(environmentVariable.environmentId, environmentId),
+				isNull(environmentVariable.deletedAt),
+			];
+
+			if (!mayRevealRestricted) {
+				conditions.push(eq(environmentVariable.restricted, false));
+			}
+
+			const rows = await tx
+				.select()
+				.from(environmentVariable)
+				.where(and(...conditions))
+				.orderBy(asc(sql`lower(${environmentVariable.key})`));
+
+			const variables: RevealedVariable[] = [];
+
+			for (const row of rows) {
+				variables.push({
+					key: row.key,
+					value: await openVariableValue(tx, tenant, row),
+				});
+			}
+
+			const [restrictedRow] = await tx
+				.select({ total: sql<number>`count(*)`.mapWith(Number) })
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, environmentId),
+						isNull(environmentVariable.deletedAt),
+						eq(environmentVariable.restricted, true),
+					),
+				);
+
+			await writeAudit(tx, tenant, {
+				projectId,
+				environmentId,
+				action: "environment.revealed",
+				metadata: {
+					count: variables.length,
+					omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+				},
+				request,
+			});
+
+			return {
+				environmentName: environment.name,
+				variables,
+				omitted: mayRevealRestricted ? 0 : (restrictedRow?.total ?? 0),
+			};
+		},
+	);
+
+	return data;
+}
