@@ -123,7 +123,9 @@ export function VariableHistorySheet({
 								)}
 								<span className="text-xs text-app-text-muted">
 									{entry.changedBy?.name ?? "Former member"} on{" "}
-									{formatDateTime(entry.createdAt)}
+									<span className="whitespace-nowrap tabular-nums">
+										{formatDateTime(entry.createdAt)}
+									</span>
 								</span>
 								{entry.restricted && (
 									<span className="text-[0.6875rem] text-app-text-muted">

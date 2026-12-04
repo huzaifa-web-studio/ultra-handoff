@@ -184,7 +184,9 @@ export function AuditSheet({
 								<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-app-text-muted">
 									<span>{entry.actor?.name ?? "Former member"}</span>
 									<span aria-hidden>·</span>
-									<span>{formatDateTime(entry.createdAt)}</span>
+									<span className="whitespace-nowrap tabular-nums">
+										{formatDateTime(entry.createdAt)}
+									</span>
 									{entry.environmentName && (
 										<>
 											<span aria-hidden>·</span>

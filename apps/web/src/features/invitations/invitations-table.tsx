@@ -219,7 +219,7 @@ export function InvitationsTable({
 				header: "Sent",
 				cell: ({ row }) => (
 					<span
-						className="text-sm text-app-text-muted"
+						className="whitespace-nowrap text-sm text-app-text-muted"
 						title={formatDateTime(row.original.createdAt)}
 					>
 						{formatDate(row.original.createdAt)}
@@ -232,7 +232,7 @@ export function InvitationsTable({
 				header: "Expires",
 				cell: ({ row }) => (
 					<span
-						className="text-sm text-app-text-muted"
+						className="whitespace-nowrap text-sm text-app-text-muted"
 						title={formatDateTime(row.original.expiresAt)}
 					>
 						{formatRelativeTime(row.original.expiresAt)}

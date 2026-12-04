@@ -267,7 +267,7 @@ export function ProjectMembersTable({
 
 							<TableCell>
 								<span
-									className="text-sm text-app-text-muted"
+									className="whitespace-nowrap text-sm text-app-text-muted"
 									title={formatDateTime(member.addedAt)}
 								>
 									{formatDate(member.addedAt)}

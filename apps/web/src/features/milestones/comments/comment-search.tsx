@@ -126,7 +126,7 @@ export function CommentSearch({
 									<span className="text-xs font-medium text-app-text">
 										{result.authorName}
 									</span>
-									<span className="text-[0.65rem] text-app-text-muted">
+									<span className="whitespace-nowrap text-[0.65rem] tabular-nums text-app-text-muted">
 										{formatDateTime(result.createdAt)}
 									</span>
 								</span>

@@ -266,7 +266,7 @@ export function ProjectsTable({
 				sortingFn: "datetime",
 				cell: ({ row }) => (
 					<span
-						className="text-sm text-app-text-muted"
+						className="whitespace-nowrap text-sm text-app-text-muted"
 						title={formatDateTime(row.original.updatedAt)}
 					>
 						{formatDate(row.original.updatedAt)}

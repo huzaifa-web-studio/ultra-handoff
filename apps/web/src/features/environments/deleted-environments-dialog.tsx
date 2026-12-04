@@ -89,9 +89,13 @@ export function DeletedEnvironmentsDialog({
 										{environment.variableCount}{" "}
 										{environment.variableCount === 1 ? "variable" : "variables"}
 										, deleted{" "}
-										{environment.deletedAt
-											? formatDateTime(environment.deletedAt)
-											: "recently"}
+										{environment.deletedAt ? (
+											<span className="whitespace-nowrap tabular-nums">
+												{formatDateTime(environment.deletedAt)}
+											</span>
+										) : (
+											"recently"
+										)}
 									</p>
 								</div>
 								<Button

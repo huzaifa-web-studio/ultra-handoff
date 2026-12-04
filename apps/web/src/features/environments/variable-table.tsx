@@ -337,7 +337,7 @@ export function VariableTable({
 						</th>
 						<th
 							scope="col"
-							className="sticky top-0 z-10 w-48 bg-app-panel px-4 py-3 text-left text-[0.625rem] font-semibold tracking-widest text-app-text-muted uppercase"
+							className="sticky top-0 z-10 w-48 min-w-44 bg-app-panel px-4 py-3 text-left text-[0.625rem] font-semibold tracking-widest text-app-text-muted uppercase"
 						>
 							Updated
 						</th>
@@ -447,15 +447,22 @@ export function VariableTable({
 									</Badge>
 								</td>
 
-								<td className="px-4 py-3 align-top">
-									<div className="text-xs text-app-text">
+								<td className="min-w-44 px-4 py-3 align-top">
+									<div className="whitespace-nowrap text-xs tabular-nums text-app-text">
 										{formatDateTime(
 											mode === "deleted"
 												? (variable.deletedAt ?? variable.updatedAt)
 												: variable.updatedAt,
 										)}
 									</div>
-									<div className="mt-0.5 text-[0.6875rem] text-app-text-muted">
+									<div
+										className="mt-0.5 max-w-40 truncate text-[0.6875rem] text-app-text-muted"
+										title={
+											mode === "deleted"
+												? "Deleted"
+												: (variable.updatedBy?.name ?? "Unknown")
+										}
+									>
 										{mode === "deleted"
 											? "Deleted"
 											: (variable.updatedBy?.name ?? "Unknown")}
