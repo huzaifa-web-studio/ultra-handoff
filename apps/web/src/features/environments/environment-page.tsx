@@ -20,14 +20,8 @@ import {
 	DropdownMenuTrigger,
 } from "@org/ui/components/dropdown-menu";
 import { Input } from "@org/ui/components/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@org/ui/components/select";
 import { Skeleton } from "@org/ui/components/skeleton";
+import { cn } from "cn";
 import {
 	ArchiveIcon,
 	ArchiveRestoreIcon,
@@ -37,12 +31,12 @@ import {
 	CopyIcon,
 	GlobeIcon,
 	KeyRoundIcon,
-	ListIcon,
 	LockIcon,
 	MoreHorizontalIcon,
 	PlusIcon,
 	RefreshCwIcon,
 	SearchIcon,
+	ServerIcon,
 	SettingsIcon,
 	ShieldCheckIcon,
 	Trash2Icon,
@@ -704,63 +698,70 @@ export function ProjectEnvironmentsPage({
 
 			<main className="flex min-h-0 min-w-0 flex-1 flex-col">
 				<div className="shrink-0 border-b border-app-border px-4 pt-4 pb-4 sm:px-8 sm:pt-5">
-					{canCompare && (
-						<fieldset className="mb-4 inline-flex border border-app-border p-0 lg:hidden">
-							<legend className="sr-only">Variable view</legend>
-							<Button
-								variant={view === "environment" ? "default" : "ghost"}
-								size="sm"
-								className="rounded-none"
-								aria-pressed={view === "environment"}
-								onPress={() => setView("environment")}
-							>
-								<ListIcon aria-hidden />
-								Environment
-							</Button>
-							<Button
-								variant={view === "all" ? "default" : "ghost"}
-								size="sm"
-								className="rounded-none"
-								aria-pressed={view === "all"}
-								onPress={() => {
-									reveal.hideAll();
-									setView("all");
-								}}
-							>
-								<Columns3Icon aria-hidden />
-								All variables
-							</Button>
-						</fieldset>
-					)}
+					{/*
+					 * Below `lg` the rail is replaced by one horizontal tab row.
+					 * It carries the all-variables view and every environment, so
+					 * the environment picker and the view switch are the same
+					 * control instead of two stacked ones.
+					 */}
+					<nav
+						aria-label="Environment views"
+						className="mb-4 -mx-4 overflow-x-auto px-4 lg:hidden"
+					>
+						<div className="flex w-max min-w-full border-b border-app-border">
+							{canCompare && (
+								<button
+									type="button"
+									onClick={() => {
+										reveal.hideAll();
+										setView("all");
+									}}
+									aria-current={view === "all" ? "true" : undefined}
+									className={cn(
+										"flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-[0.7rem] font-semibold tracking-wider uppercase transition-colors",
+										view === "all"
+											? "border-app-focus text-app-text"
+											: "border-transparent text-app-text-muted hover:text-app-text",
+									)}
+								>
+									<Columns3Icon className="size-3.5" aria-hidden />
+									All variables
+									<span className="border border-app-border px-1.5 py-0.5 text-[0.625rem] tabular-nums text-app-text-muted">
+										{compareQuery.data ? compareQuery.data.rows.length : "–"}
+									</span>
+								</button>
+							)}
 
-					{/* Below `lg` the rail is replaced by a picker in the header. */}
-					{view === "environment" && (
-						<div className="mb-4 lg:hidden">
-							<Select
-								aria-label="Choose an environment"
-								name="environment-picker"
-								selectedKey={selectedId}
-								onSelectionChange={(next) => {
-									if (typeof next === "string") setSelectedId(next);
-								}}
-							>
-								<SelectTrigger className="w-full">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									{environments.map((environment) => (
-										<SelectItem
-											key={environment.id}
-											id={environment.id}
-											textValue={environment.name}
-										>
-											{environment.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							{environments.map((environment) => {
+								const active =
+									view === "environment" && environment.id === selectedId;
+
+								return (
+									<button
+										key={environment.id}
+										type="button"
+										onClick={() => {
+											setSelectedId(environment.id);
+											setView("environment");
+										}}
+										aria-current={active ? "true" : undefined}
+										className={cn(
+											"flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-[0.7rem] font-semibold tracking-wider uppercase transition-colors",
+											active
+												? "border-app-focus text-app-text"
+												: "border-transparent text-app-text-muted hover:text-app-text",
+										)}
+									>
+										<ServerIcon className="size-3.5" aria-hidden />
+										{environment.name}
+										<span className="border border-app-border px-1.5 py-0.5 text-[0.625rem] tabular-nums text-app-text-muted">
+											{environment.variableCount}
+										</span>
+									</button>
+								);
+							})}
 						</div>
-					)}
+					</nav>
 
 					{view === "environment" && selected && (
 						<>
