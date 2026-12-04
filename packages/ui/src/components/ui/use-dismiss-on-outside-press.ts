@@ -29,6 +29,13 @@ import {
  */
 const TOP_LAYER_SELECTOR = "[data-react-aria-top-layer]";
 
+/**
+ * A submenu renders in its own portal, so a press on one of its items is not a
+ * DOM descendant of the parent popover. Without this check the parent closes on
+ * pointer down and the submenu item unmounts before its action fires.
+ */
+const SUBMENU_SELECTOR = '[data-slot="dropdown-menu-sub-content"]';
+
 export function useDismissOnOutsidePress(
 	popoverRef: RefObject<HTMLElement | null>,
 ): void {
@@ -49,6 +56,11 @@ export function useDismissOnOutsidePress(
 
 			const target = event.target;
 			if (target instanceof Element && target.closest(TOP_LAYER_SELECTOR)) {
+				return;
+			}
+
+			// A submenu is a separate popover but still part of this menu.
+			if (target instanceof Element && target.closest(SUBMENU_SELECTOR)) {
 				return;
 			}
 

@@ -27,8 +27,24 @@ import { Textarea } from "@org/ui/components/textarea";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
-import type { EnvironmentSummary, VariableSummary } from "./api";
+import type { EnvironmentSummary } from "./api";
 import { useCreateVariable, useUpdateVariable } from "./hooks";
+
+/**
+ * The fields the editor needs from a variable.
+ *
+ * Why narrower than `VariableSummary`: the all-variables matrix has the same
+ * fields from the compare read, without the timestamps and author rows that
+ * only the table renders. Both shapes satisfy this type.
+ */
+export type EditableVariable = {
+	id: string;
+	key: string;
+	note: string | null;
+	restricted: boolean;
+	valueSet: boolean;
+	version: number;
+};
 
 /** The create and edit form for one variable. */
 export function VariableEditorSheet({
@@ -37,6 +53,7 @@ export function VariableEditorSheet({
 	environment,
 	environments,
 	variable,
+	initialKey,
 	canRestrict,
 	onOpenChange,
 }: {
@@ -46,7 +63,9 @@ export function VariableEditorSheet({
 	/** Every environment in the project, for the multi-environment create. */
 	environments: EnvironmentSummary[];
 	/** Null creates a new variable. */
-	variable: VariableSummary | null;
+	variable: EditableVariable | null;
+	/** Prefill the key when creating from a matrix cell. */
+	initialKey?: string;
 	/** True for project admins and owners. */
 	canRestrict: boolean;
 	onOpenChange: (open: boolean) => void;
@@ -63,7 +82,7 @@ export function VariableEditorSheet({
 	const editing = variable !== null;
 	const placeholder = variable !== null && !variable.valueSet;
 
-	const [key, setKey] = useState(variable?.key ?? "");
+	const [key, setKey] = useState(variable?.key ?? initialKey ?? "");
 	const [note, setNote] = useState(variable?.note ?? "");
 	/*
 	 * In an environment clients can read, a new variable starts restricted. That

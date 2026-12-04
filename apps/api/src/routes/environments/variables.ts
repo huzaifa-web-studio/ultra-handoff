@@ -14,6 +14,7 @@ import { authErrorMessage, authErrorStatus } from "../../lib/auth-error";
 import { consumeRateLimit } from "../../lib/rate-limit";
 import { tenantPlugin } from "../../middleware/tenant";
 import {
+	copyVariable,
 	createPlaceholders,
 	createVariableMulti,
 	deleteVariable,
@@ -126,6 +127,39 @@ export const environmentVariableRoutes = new Elysia({
 					minItems: 1,
 					maxItems: 2_000,
 				}),
+			}),
+		},
+	)
+	/**
+	 * Copy one value from another environment into this one.
+	 *
+	 * Registered before the `:variableId` routes so the static segment wins.
+	 */
+	.post(
+		"/orgs/:orgSlug/projects/:projectId/environments/:environmentId/variables/copy",
+		async ({ tenant, status, params, body, request, set }) => {
+			markNoStore(set);
+
+			try {
+				return await copyVariable(
+					tenant,
+					params.projectId,
+					params.environmentId,
+					body,
+					readRequestContext(request),
+				);
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not copy the value."),
+				});
+			}
+		},
+		{
+			tenant: true,
+			params: environmentParams,
+			body: t.Object({
+				sourceEnvironmentId: t.String({ minLength: 1, maxLength: 64 }),
+				sourceVariableId: t.String({ minLength: 1, maxLength: 64 }),
 			}),
 		},
 	)

@@ -37,9 +37,11 @@ import {
 	CopyIcon,
 	GlobeIcon,
 	KeyRoundIcon,
+	ListIcon,
 	LockIcon,
 	MoreHorizontalIcon,
 	PlusIcon,
+	RefreshCwIcon,
 	SearchIcon,
 	SettingsIcon,
 	ShieldCheckIcon,
@@ -53,14 +55,16 @@ import { ProjectErrorState } from "#/features/projects/project-error-state";
 import { ApiRequestError } from "#/lib/api";
 import type { EnvironmentSummary, VariableSummary } from "./api";
 import { AuditSheet } from "./audit-sheet";
-import { CompareEnvironmentsDialog } from "./compare-environments-dialog";
 import { copyText } from "./copy";
 import { DeleteEnvironmentDialog } from "./delete-environment-dialog";
 import { DeleteVariableDialog } from "./delete-variable-dialog";
 import { DeletedEnvironmentsDialog } from "./deleted-environments-dialog";
 import { EnvironmentDialog } from "./environment-dialog";
+import { EnvironmentMatrix } from "./environment-matrix";
 import { EnvironmentRail } from "./environment-rail";
 import {
+	useCompareEnvironments,
+	useCopyVariable,
 	useCreateEnvironment,
 	useEnvironmentVariables,
 	useExportEnvironment,
@@ -71,9 +75,12 @@ import {
 import { ImportDialog } from "./import-dialog";
 import { MissingKeysDialog } from "./missing-keys-dialog";
 import { useRevealedValues } from "./use-revealed-values";
-import { VariableEditorSheet } from "./variable-editor-sheet";
+import {
+	type EditableVariable,
+	VariableEditorSheet,
+} from "./variable-editor-sheet";
 import { VariableHistorySheet } from "./variable-history-sheet";
-import { VariableTable } from "./variable-table";
+import { type CopySourceOption, VariableTable } from "./variable-table";
 
 /** Stable empty list so the selection effect does not run on every render. */
 const EMPTY_ENVIRONMENTS: EnvironmentSummary[] = [];
@@ -149,6 +156,7 @@ export function ProjectEnvironmentsPage({
 	const reveal = useRevealedValues();
 
 	const [showDeleted, setShowDeleted] = useState(false);
+	const [view, setView] = useState<"environment" | "all">("environment");
 
 	const variablesQuery = useEnvironmentVariables(
 		orgSlug,
@@ -192,10 +200,28 @@ export function ProjectEnvironmentsPage({
 	const [auditOpen, setAuditOpen] = useState(false);
 	const [trashOpen, setTrashOpen] = useState(false);
 	const [missingKeysOpen, setMissingKeysOpen] = useState(false);
-	const [compareOpen, setCompareOpen] = useState(false);
+	const [matrixEditor, setMatrixEditor] = useState<{
+		environmentId: string;
+		variable: EditableVariable | null;
+		initialKey?: string;
+	} | null>(null);
+
+	const matrixEnvironment = matrixEditor
+		? (environments.find(
+				(environment) => environment.id === matrixEditor.environmentId,
+			) ?? null)
+		: null;
 
 	const isArchived = project?.status === "archived";
 	const isClient = viewer?.isClient ?? projectViewer?.projectRole === "client";
+	const canCompare = !isClient && Boolean(projectId);
+
+	const compareQuery = useCompareEnvironments(
+		orgSlug,
+		projectId ?? "",
+		canCompare,
+	);
+	const copyVariable = useCopyVariable(orgSlug, projectId ?? "");
 	const variablePages = variablesQuery.data?.pages ?? [];
 	const variables = variablePages.flatMap((page) => page.variables);
 	const variableTotal = variablePages[0]?.total ?? 0;
@@ -317,6 +343,107 @@ export function ProjectEnvironmentsPage({
 			}
 		},
 		[restoreVariable],
+	);
+
+	/** Other environments that can supply a value for this row. */
+	const copySourcesFor = useCallback(
+		(variable: VariableSummary): CopySourceOption[] => {
+			const data = compareQuery.data;
+			const row = data?.rows.find(
+				(item) => item.key.toLowerCase() === variable.key.toLowerCase(),
+			);
+
+			if (!row || !selected || !data) return [];
+
+			return data.environments.flatMap((environment) => {
+				if (environment.id === selected.id) return [];
+
+				const cell = row.cells[environment.id];
+
+				return cell?.status === "set" && cell.canReveal
+					? [{ id: environment.id, name: environment.name }]
+					: [];
+			});
+		},
+		[compareQuery.data, selected],
+	);
+
+	/** Copy one value into the selected environment from the row menu. */
+	const handleCopyFrom = useCallback(
+		async (variable: VariableSummary, sourceEnvironmentId: string) => {
+			if (!selected) return;
+
+			const row = compareQuery.data?.rows.find(
+				(item) => item.key.toLowerCase() === variable.key.toLowerCase(),
+			);
+			const sourceCell = row?.cells[sourceEnvironmentId];
+
+			if (!sourceCell) {
+				toast.error("That environment no longer has this key.");
+				return;
+			}
+
+			try {
+				const result = await copyVariable.mutateAsync({
+					targetEnvironmentId: selected.id,
+					sourceEnvironmentId,
+					sourceVariableId: sourceCell.variableId,
+				});
+
+				toast.success(
+					result.created
+						? `${variable.key} was added to ${selected.name}.`
+						: `${variable.key} was copied into ${selected.name}.`,
+				);
+			} catch (caught) {
+				toast.error(
+					caught instanceof Error
+						? caught.message
+						: "Could not copy the value.",
+				);
+			}
+		},
+		[compareQuery.data, copyVariable, selected],
+	);
+
+	/** Copy one value from a matrix cell. */
+	const handleMatrixCopy = useCallback(
+		async ({
+			key,
+			targetEnvironmentId,
+			targetName,
+			source,
+		}: {
+			key: string;
+			targetEnvironmentId: string;
+			targetName: string;
+			source: {
+				environmentId: string;
+				environmentName: string;
+				variableId: string;
+			};
+		}) => {
+			try {
+				const result = await copyVariable.mutateAsync({
+					targetEnvironmentId,
+					sourceEnvironmentId: source.environmentId,
+					sourceVariableId: source.variableId,
+				});
+
+				toast.success(
+					result.created
+						? `${key} was added to ${targetName}.`
+						: `${key} was copied into ${targetName}.`,
+				);
+			} catch (caught) {
+				toast.error(
+					caught instanceof Error
+						? caught.message
+						: "Could not copy the value.",
+				);
+			}
+		},
+		[copyVariable],
 	);
 
 	const handleCopyAll = useCallback(
@@ -560,7 +687,16 @@ export function ProjectEnvironmentsPage({
 			<EnvironmentRail
 				environments={environments}
 				selectedId={selectedId}
-				onSelect={setSelectedId}
+				allSelected={view === "all"}
+				totalKeys={compareQuery.data?.rows.length ?? null}
+				onSelect={(id) => {
+					setSelectedId(id);
+					setView("environment");
+				}}
+				onSelectAll={() => {
+					reveal.hideAll();
+					setView("all");
+				}}
 				onCreate={() => setEnvironmentDialog("create")}
 				canCreate={(viewer?.canCreate ?? false) && !isArchived}
 				isClient={isClient}
@@ -568,34 +704,65 @@ export function ProjectEnvironmentsPage({
 
 			<main className="flex min-h-0 min-w-0 flex-1 flex-col">
 				<div className="shrink-0 border-b border-app-border px-4 pt-4 pb-4 sm:px-8 sm:pt-5">
-					{/* Below `lg` the rail is replaced by a picker in the header. */}
-					<div className="mb-4 lg:hidden">
-						<Select
-							aria-label="Choose an environment"
-							name="environment-picker"
-							selectedKey={selectedId}
-							onSelectionChange={(next) => {
-								if (typeof next === "string") setSelectedId(next);
-							}}
-						>
-							<SelectTrigger className="w-full">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{environments.map((environment) => (
-									<SelectItem
-										key={environment.id}
-										id={environment.id}
-										textValue={environment.name}
-									>
-										{environment.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
+					{canCompare && (
+						<fieldset className="mb-4 inline-flex border border-app-border p-0 lg:hidden">
+							<legend className="sr-only">Variable view</legend>
+							<Button
+								variant={view === "environment" ? "default" : "ghost"}
+								size="sm"
+								className="rounded-none"
+								aria-pressed={view === "environment"}
+								onPress={() => setView("environment")}
+							>
+								<ListIcon aria-hidden />
+								Environment
+							</Button>
+							<Button
+								variant={view === "all" ? "default" : "ghost"}
+								size="sm"
+								className="rounded-none"
+								aria-pressed={view === "all"}
+								onPress={() => {
+									reveal.hideAll();
+									setView("all");
+								}}
+							>
+								<Columns3Icon aria-hidden />
+								All variables
+							</Button>
+						</fieldset>
+					)}
 
-					{selected && (
+					{/* Below `lg` the rail is replaced by a picker in the header. */}
+					{view === "environment" && (
+						<div className="mb-4 lg:hidden">
+							<Select
+								aria-label="Choose an environment"
+								name="environment-picker"
+								selectedKey={selectedId}
+								onSelectionChange={(next) => {
+									if (typeof next === "string") setSelectedId(next);
+								}}
+							>
+								<SelectTrigger className="w-full">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{environments.map((environment) => (
+										<SelectItem
+											key={environment.id}
+											id={environment.id}
+											textValue={environment.name}
+										>
+											{environment.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</div>
+					)}
+
+					{view === "environment" && selected && (
 						<>
 							<div className="flex flex-wrap items-start justify-between gap-3">
 								<div className="min-w-0">
@@ -653,16 +820,6 @@ export function ProjectEnvironmentsPage({
 										>
 											<CircleDashedIcon className="size-4" aria-hidden />
 											Add missing keys
-										</Button>
-									)}
-
-									{!isClient && (
-										<Button
-											variant="outline"
-											onPress={() => setCompareOpen(true)}
-										>
-											<Columns3Icon className="size-4" aria-hidden />
-											Compare
 										</Button>
 									)}
 
@@ -781,72 +938,189 @@ export function ProjectEnvironmentsPage({
 							</div>
 						</>
 					)}
-				</div>
 
-				<div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-					{selected && variablesQuery.isError && (
-						<div className="border border-danger bg-danger-bg px-4 py-6 text-center">
-							<p className="text-sm text-danger">
-								{variablesQuery.error instanceof Error
-									? variablesQuery.error.message
-									: "Could not load the variables."}
-							</p>
-							<Button
-								variant="outline"
-								size="sm"
-								className="mt-3"
-								onPress={() => {
-									void variablesQuery.refetch();
-								}}
-							>
-								Try again
-							</Button>
-						</div>
-					)}
-
-					{selected && !variablesQuery.isError && (
+					{view === "all" && (
 						<>
-							<VariableTable
-								variables={variables}
-								isLoading={variablesQuery.isPending}
-								revealed={reveal.values}
-								search={search}
-								canWrite={selected.canWrite}
-								isArchived={isArchived}
-								onReveal={handleReveal}
-								onHide={reveal.hide}
-								onCopy={handleCopy}
-								onEdit={(variable) => setEditor({ open: true, variable })}
-								onDelete={setDeleteVariable}
-								onHistory={setHistoryVariable}
-								onAdd={() => setEditor({ open: true, variable: null })}
-								onImport={() => setShowImport(true)}
-								onClearSearch={() => setSearchInput("")}
-								onRestore={handleRestoreVariable}
-								mode={showDeleted ? "deleted" : "live"}
-								isClient={isClient}
-							/>
-							{variablesQuery.hasNextPage && (
-								<div className="mt-4 flex flex-col items-center gap-2">
+							<div className="flex flex-wrap items-start justify-between gap-3">
+								<div className="min-w-0">
+									<div className="flex flex-wrap items-center gap-2">
+										<h1 className="text-xl font-bold tracking-wider text-app-text uppercase">
+											All variables
+										</h1>
+									</div>
+									<p className="mt-1 max-w-2xl text-sm text-app-text-muted">
+										Every key across {environments.length}{" "}
+										{plural(environments.length, "environment")}. Open a cell to
+										edit it there, or copy a value from another environment.
+									</p>
+								</div>
+
+								<div className="flex flex-wrap items-center gap-2">
 									<Button
 										variant="outline"
 										onPress={() => {
-											void variablesQuery.fetchNextPage();
+											void compareQuery.refetch();
 										}}
-										isDisabled={variablesQuery.isFetchingNextPage}
+										isDisabled={compareQuery.isFetching}
 									>
-										{variablesQuery.isFetchingNextPage
-											? "Loading"
-											: `Load more (${variables.length} of ${variableTotal})`}
+										<RefreshCwIcon className="size-4" aria-hidden />
+										{compareQuery.isFetching ? "Refreshing" : "Refresh"}
 									</Button>
-									<p className="text-xs text-app-text-muted">
-										Showing {variables.length} of {variableTotal}.
-									</p>
 								</div>
-							)}
+							</div>
+
+							<div className="mt-4 flex flex-wrap items-center gap-3">
+								<div className="relative w-full max-w-sm">
+									<SearchIcon
+										className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-app-text-muted"
+										aria-hidden
+									/>
+									<Input
+										ref={searchRef}
+										id="environment-search"
+										name="environment-search"
+										value={searchInput}
+										onChange={(event) => setSearchInput(event.target.value)}
+										placeholder="Search keys"
+										aria-label="Search variable keys"
+										autoComplete="off"
+										spellCheck={false}
+										className="pl-7"
+									/>
+								</div>
+								<span className="text-xs tabular-nums text-app-text-muted">
+									{compareQuery.data?.rows.length ?? 0} keys
+								</span>
+								{searchInput.length > 0 && (
+									<Button
+										variant="ghost"
+										size="sm"
+										onPress={() => setSearchInput("")}
+									>
+										Clear
+									</Button>
+								)}
+							</div>
 						</>
 					)}
 				</div>
+
+				{view === "all" ? (
+					<div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+						{compareQuery.isError && (
+							<div className="border border-danger bg-danger-bg px-4 py-6 text-center">
+								<p className="text-sm text-danger">
+									{compareQuery.error instanceof Error
+										? compareQuery.error.message
+										: "Could not load the all-variables view."}
+								</p>
+								<Button
+									variant="outline"
+									size="sm"
+									className="mt-3"
+									onPress={() => {
+										void compareQuery.refetch();
+									}}
+								>
+									Try again
+								</Button>
+							</div>
+						)}
+						{compareQuery.isPending && !compareQuery.isError && (
+							<div className="flex flex-col gap-2">
+								<Skeleton className="h-10 w-full" />
+								<Skeleton className="h-10 w-full" />
+								<Skeleton className="h-10 w-full" />
+							</div>
+						)}
+						{compareQuery.data && (
+							<EnvironmentMatrix
+								data={compareQuery.data}
+								environments={environments}
+								search={search}
+								isArchived={isArchived}
+								onEdit={(environment, variable, key) =>
+									setMatrixEditor({
+										environmentId: environment.id,
+										variable,
+										initialKey: variable ? undefined : key,
+									})
+								}
+								onCopy={(request) => void handleMatrixCopy(request)}
+							/>
+						)}
+					</div>
+				) : (
+					<div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+						{selected && variablesQuery.isError && (
+							<div className="border border-danger bg-danger-bg px-4 py-6 text-center">
+								<p className="text-sm text-danger">
+									{variablesQuery.error instanceof Error
+										? variablesQuery.error.message
+										: "Could not load the variables."}
+								</p>
+								<Button
+									variant="outline"
+									size="sm"
+									className="mt-3"
+									onPress={() => {
+										void variablesQuery.refetch();
+									}}
+								>
+									Try again
+								</Button>
+							</div>
+						)}
+
+						{selected && !variablesQuery.isError && (
+							<>
+								<VariableTable
+									variables={variables}
+									isLoading={variablesQuery.isPending}
+									revealed={reveal.values}
+									search={search}
+									canWrite={selected.canWrite}
+									isArchived={isArchived}
+									onReveal={handleReveal}
+									onHide={reveal.hide}
+									onCopy={handleCopy}
+									onEdit={(variable) => setEditor({ open: true, variable })}
+									onDelete={setDeleteVariable}
+									onHistory={setHistoryVariable}
+									onAdd={() => setEditor({ open: true, variable: null })}
+									onImport={() => setShowImport(true)}
+									onClearSearch={() => setSearchInput("")}
+									onRestore={handleRestoreVariable}
+									copySourcesFor={copySourcesFor}
+									copySourcesLoading={compareQuery.isPending}
+									onCopyFrom={(variable, sourceEnvironmentId) =>
+										void handleCopyFrom(variable, sourceEnvironmentId)
+									}
+									mode={showDeleted ? "deleted" : "live"}
+									isClient={isClient}
+								/>
+								{variablesQuery.hasNextPage && (
+									<div className="mt-4 flex flex-col items-center gap-2">
+										<Button
+											variant="outline"
+											onPress={() => {
+												void variablesQuery.fetchNextPage();
+											}}
+											isDisabled={variablesQuery.isFetchingNextPage}
+										>
+											{variablesQuery.isFetchingNextPage
+												? "Loading"
+												: `Load more (${variables.length} of ${variableTotal})`}
+										</Button>
+										<p className="text-xs text-app-text-muted">
+											Showing {variables.length} of {variableTotal}.
+										</p>
+									</div>
+								)}
+							</>
+						)}
+					</div>
+				)}
 			</main>
 
 			{selected && showImport && (
@@ -936,11 +1210,19 @@ export function ProjectEnvironmentsPage({
 				/>
 			)}
 
-			{compareOpen && (
-				<CompareEnvironmentsDialog
+			{matrixEnvironment && matrixEditor && (
+				<VariableEditorSheet
+					key={`${matrixEnvironment.id}:${matrixEditor.variable?.id ?? matrixEditor.initialKey ?? "new"}`}
 					orgSlug={orgSlug}
 					projectId={project.id}
-					onOpenChange={setCompareOpen}
+					environment={matrixEnvironment}
+					environments={environments}
+					variable={matrixEditor.variable}
+					initialKey={matrixEditor.initialKey}
+					canRestrict={viewer?.projectRole !== "member" && !isClient}
+					onOpenChange={(open) => {
+						if (!open) setMatrixEditor(null);
+					}}
 				/>
 			)}
 

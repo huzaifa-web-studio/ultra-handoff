@@ -17,6 +17,7 @@ export {
 } from "./audit";
 export {
 	compareEnvironments,
+	copyVariable,
 	createPlaceholders,
 	listMissingKeys,
 } from "./cross-environment";
@@ -60,7 +61,9 @@ export {
 export type {
 	AuditEntry,
 	AuditListResult,
+	CopyVariableResult,
 	CreateVariableResult,
+	EnvironmentCompareCell,
 	EnvironmentCompareResult,
 	EnvironmentCompareStatus,
 	EnvironmentListResult,

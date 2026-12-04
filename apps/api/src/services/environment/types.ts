@@ -166,19 +166,54 @@ export type MissingKeysResult = {
 };
 
 /** Cell state in the cross-environment comparison. */
-export type EnvironmentCompareStatus =
-	| "set"
-	| "unset"
-	| "missing"
-	| "restricted";
+/** The status of one variable in one environment. */
+export type EnvironmentCompareStatus = "set" | "unset" | "restricted";
 
-/** The cross-environment comparison, metadata only. */
+/**
+ * One cell in the all-variables matrix.
+ *
+ * The cell carries the row id and version the editor needs, so opening a cell
+ * does not require a second lookup. Capabilities are computed per environment,
+ * not per project, because a member may write Development and only read
+ * Production.
+ */
+export type EnvironmentCompareCell = {
+	status: EnvironmentCompareStatus;
+	variableId: string;
+	version: number;
+	valueSet: boolean;
+	restricted: boolean;
+	note: string | null;
+	/** Plaintext size when the viewer may reveal it, otherwise zero. */
+	valueLength: number;
+	canEdit: boolean;
+	canReveal: boolean;
+	updatedAt: string;
+};
+
+/** The cross-environment matrix, metadata only. */
 export type EnvironmentCompareResult = {
-	environments: Array<{ id: string; name: string; slug: string }>;
+	environments: Array<{
+		id: string;
+		name: string;
+		slug: string;
+		canWrite: boolean;
+		canReveal: boolean;
+		isProtected: boolean;
+	}>;
 	rows: Array<{
 		key: string;
-		cells: Record<string, EnvironmentCompareStatus>;
+		/** Missing keys are absent, not a cell with a status. */
+		cells: Record<string, EnvironmentCompareCell>;
 	}>;
+	viewer: { projectRole: ProjectRole };
+};
+
+/** The result of copying one value into another environment. */
+export type CopyVariableResult = {
+	variable: VariableSummary;
+	/** True when the target key did not exist and was created. */
+	created: boolean;
 };
 
 /** Import behaviour. */

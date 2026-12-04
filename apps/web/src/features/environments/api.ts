@@ -233,6 +233,32 @@ export async function createVariable(
 
 export type CreateVariableResponse = Awaited<ReturnType<typeof createVariable>>;
 
+/**
+ * Copy one value from another environment into a target environment.
+ *
+ * Why server side: the value is decrypted and re-encrypted on the server, so it
+ * never reaches the browser as an intermediate step.
+ */
+export async function copyVariable(
+	orgSlug: string,
+	projectId: string,
+	targetEnvironmentId: string,
+	input: { sourceEnvironmentId: string; sourceVariableId: string },
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		.environments({ environmentId: targetEnvironmentId })
+		.variables.copy.post(input);
+
+	if (response.error) fail(response.error, "Could not copy the value.");
+	if (!response.data) fail(null, "Could not copy the value.");
+
+	return response.data;
+}
+
+export type CopyVariableResponse = Awaited<ReturnType<typeof copyVariable>>;
+
 /** Edit one variable. */
 export async function updateVariable(
 	orgSlug: string,

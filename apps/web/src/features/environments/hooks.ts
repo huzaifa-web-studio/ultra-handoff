@@ -22,6 +22,7 @@ import { ApiRequestError } from "#/lib/api";
 import {
 	commitImport,
 	compareEnvironments,
+	copyVariable,
 	createEnvironment,
 	createPlaceholders,
 	createVariable,
@@ -296,6 +297,24 @@ export function useUpdateVariable(
 				variableId,
 				patch,
 			);
+		},
+		onSuccess: () => invalidateProject(queryClient, orgSlug, projectId),
+	});
+}
+
+/** Copy one value from another environment into a target environment. */
+export function useCopyVariable(orgSlug: string, projectId: string) {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: {
+			targetEnvironmentId: string;
+			sourceEnvironmentId: string;
+			sourceVariableId: string;
+		}) => {
+			const { targetEnvironmentId, ...source } = input;
+
+			return copyVariable(orgSlug, projectId, targetEnvironmentId, source);
 		},
 		onSuccess: () => invalidateProject(queryClient, orgSlug, projectId),
 	});

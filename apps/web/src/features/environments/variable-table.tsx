@@ -18,6 +18,9 @@ import {
 	DropdownMenu,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "@org/ui/components/dropdown-menu";
 import { Skeleton } from "@org/ui/components/skeleton";
@@ -41,19 +44,31 @@ import { formatDateTime } from "#/lib/date";
 import type { VariableSummary } from "./api";
 import { formatBytes } from "./copy";
 
+/** One environment that can supply a value for a row. */
+export type CopySourceOption = {
+	id: string;
+	name: string;
+};
+
 /** One row's actions. */
 function RowActions({
 	variable,
 	canWrite,
+	copySources,
+	copySourcesLoading,
 	onEdit,
 	onHistory,
 	onDelete,
+	onCopyFrom,
 }: {
 	variable: VariableSummary;
 	canWrite: boolean;
+	copySources: CopySourceOption[];
+	copySourcesLoading: boolean;
 	onEdit: (variable: VariableSummary) => void;
 	onHistory: (variable: VariableSummary) => void;
 	onDelete: (variable: VariableSummary) => void;
+	onCopyFrom: (variable: VariableSummary, sourceEnvironmentId: string) => void;
 }) {
 	return (
 		<DropdownMenuTrigger>
@@ -88,6 +103,35 @@ function RowActions({
 					<HistoryIcon aria-hidden />
 					History
 				</DropdownMenuItem>
+
+				<DropdownMenuSub>
+					<DropdownMenuSubTrigger isDisabled={!canWrite}>
+						<CopyIcon aria-hidden />
+						Copy from environment
+					</DropdownMenuSubTrigger>
+					<DropdownMenuSubContent>
+						{copySourcesLoading && (
+							<DropdownMenuItem isDisabled>
+								Checking other environments...
+							</DropdownMenuItem>
+						)}
+						{!copySourcesLoading &&
+							copySources.map((source) => (
+								<DropdownMenuItem
+									key={source.id}
+									onAction={() => onCopyFrom(variable, source.id)}
+								>
+									From {source.name}
+								</DropdownMenuItem>
+							))}
+						{!copySourcesLoading && copySources.length === 0 && (
+							<DropdownMenuItem isDisabled>
+								No other environment has a value
+							</DropdownMenuItem>
+						)}
+					</DropdownMenuSubContent>
+				</DropdownMenuSub>
+
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					variant="destructive"
@@ -205,6 +249,9 @@ export function VariableTable({
 	onImport,
 	onClearSearch,
 	onRestore,
+	copySourcesFor,
+	copySourcesLoading,
+	onCopyFrom,
 	mode,
 	isClient,
 }: {
@@ -224,6 +271,10 @@ export function VariableTable({
 	onImport: () => void;
 	onClearSearch: () => void;
 	onRestore: (variable: VariableSummary) => void;
+	/** Other environments that hold this key with a revealable value. */
+	copySourcesFor: (variable: VariableSummary) => CopySourceOption[];
+	copySourcesLoading: boolean;
+	onCopyFrom: (variable: VariableSummary, sourceEnvironmentId: string) => void;
 	mode: "live" | "deleted";
 	isClient: boolean;
 }) {
@@ -478,9 +529,12 @@ export function VariableTable({
 													<RowActions
 														variable={variable}
 														canWrite={canWrite && !isArchived}
+														copySources={copySourcesFor(variable)}
+														copySourcesLoading={copySourcesLoading}
 														onEdit={onEdit}
 														onHistory={onHistory}
 														onDelete={onDelete}
+														onCopyFrom={onCopyFrom}
 													/>
 												)}
 											</>

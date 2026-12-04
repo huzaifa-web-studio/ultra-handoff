@@ -20,6 +20,7 @@ import type { TenantContext } from "../../middleware/tenant";
 import {
 	assertWritableProject,
 	canReadEnvironment,
+	canRevealVariable,
 	canWriteVariables,
 	loadEnvironmentRecord,
 	lockEnvironmentVariableWrites,
@@ -27,8 +28,11 @@ import {
 	roleAtLeast,
 } from "./access";
 import type { AuditRequestContext } from "./audit";
+import { openVariableValue } from "./keyring";
 import { ENV_KEY_PATTERN } from "./parse";
 import type {
+	CopyVariableResult,
+	EnvironmentCompareCell,
 	EnvironmentCompareResult,
 	EnvironmentCompareStatus,
 	MissingKey,
@@ -37,7 +41,9 @@ import type {
 } from "./types";
 import {
 	bumpEnvironmentVersion,
+	createVariable,
 	insertVariableRecord,
+	updateVariable,
 	VARIABLE_MAX_PER_ENVIRONMENT,
 } from "./variables";
 
@@ -56,10 +62,15 @@ function validatePlaceholderKey(key: string): string {
 
 /** Live variables in the project, grouped for the cross-environment reads. */
 type ProjectVariable = {
+	id: string;
 	environmentId: string;
 	key: string;
+	note: string | null;
 	restricted: boolean;
 	valueSet: boolean;
+	valueLength: number;
+	version: number;
+	updatedAt: Date;
 };
 
 /** Load every live variable in a project, scoped by the tenant policy. */
@@ -70,10 +81,15 @@ async function loadProjectVariables(
 ): Promise<ProjectVariable[]> {
 	return tx
 		.select({
+			id: environmentVariable.id,
 			environmentId: environmentVariable.environmentId,
 			key: environmentVariable.key,
+			note: environmentVariable.note,
 			restricted: environmentVariable.restricted,
 			valueSet: environmentVariable.valueSet,
+			valueLength: environmentVariable.valueLength,
+			version: environmentVariable.version,
+			updatedAt: environmentVariable.updatedAt,
 		})
 		.from(environmentVariable)
 		.where(
@@ -356,6 +372,197 @@ export async function createPlaceholders(
  * and where it still has no value. This read never decrypts, so it is safe to
  * show to every project member.
  */
+/**
+ * Copy one variable value from another environment.
+ *
+ * Why server side: the value must never travel to the browser just to be
+ * written back. This reads and decrypts the source inside one transaction,
+ * validates both environments with the same access ladder as the table, then
+ * delegates the write to the normal create or update path so encryption,
+ * revision history, versioning and audit stay identical.
+ *
+ * Security:
+ *   - the source must be readable and the value revealable by this viewer
+ *   - the target must be readable and writable
+ *   - a restricted source can only be copied by an admin, and stays restricted
+ *     when it has to be created or when it overwrites an open target
+ *   - copying into the same environment is refused
+ *
+ * Used by: routes/environments/variables.ts.
+ */
+export async function copyVariable(
+	tenant: TenantContext,
+	projectId: string,
+	targetEnvironmentId: string,
+	input: { sourceEnvironmentId: string; sourceVariableId: string },
+	request?: AuditRequestContext,
+): Promise<CopyVariableResult> {
+	if (input.sourceEnvironmentId === targetEnvironmentId) {
+		throw new APIError("BAD_REQUEST", {
+			message: "Choose a different environment to copy from.",
+		});
+	}
+
+	const plan = await withTenant(
+		{ organizationId: tenant.organizationId, userId: tenant.userId },
+		async (tx) => {
+			const access = await requireProjectAccess(tx, tenant, projectId);
+
+			assertWritableProject(access.row.archivedAt);
+
+			const sourceEnvironment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				input.sourceEnvironmentId,
+			);
+			const targetEnvironment = await loadEnvironmentRecord(
+				tx,
+				tenant,
+				projectId,
+				targetEnvironmentId,
+			);
+
+			if (!sourceEnvironment || !targetEnvironment) {
+				throw new APIError("NOT_FOUND", {
+					message: "That environment could not be found.",
+				});
+			}
+
+			if (
+				!canReadEnvironment(access.role, sourceEnvironment.minRevealRole) ||
+				!canReadEnvironment(access.role, targetEnvironment.minRevealRole)
+			) {
+				throw new APIError(
+					access.role === "client" ? "NOT_FOUND" : "FORBIDDEN",
+					{
+						message:
+							access.role === "client"
+								? "That environment could not be found."
+								: "You do not have access to one of these environments.",
+					},
+				);
+			}
+
+			if (!canWriteVariables(access.role, targetEnvironment)) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot edit variables in the target environment.",
+				});
+			}
+
+			const [source] = await tx
+				.select()
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, input.sourceEnvironmentId),
+						eq(environmentVariable.id, input.sourceVariableId),
+						isNull(environmentVariable.deletedAt),
+					),
+				)
+				.limit(1);
+
+			if (!source) {
+				throw new APIError("NOT_FOUND", {
+					message: "That source variable could not be found.",
+				});
+			}
+
+			if (!source.valueSet) {
+				throw new APIError("BAD_REQUEST", {
+					message: "The source variable has no value yet.",
+				});
+			}
+
+			if (source.restricted && !roleAtLeast(access.role, "admin")) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can copy a restricted variable.",
+				});
+			}
+
+			if (
+				!canRevealVariable(access.role, sourceEnvironment, source.restricted)
+			) {
+				throw new APIError("FORBIDDEN", {
+					message: "You cannot read the value of the source variable.",
+				});
+			}
+
+			const [target] = await tx
+				.select({
+					id: environmentVariable.id,
+					version: environmentVariable.version,
+					restricted: environmentVariable.restricted,
+				})
+				.from(environmentVariable)
+				.where(
+					and(
+						eq(environmentVariable.organizationId, tenant.organizationId),
+						eq(environmentVariable.projectId, projectId),
+						eq(environmentVariable.environmentId, targetEnvironmentId),
+						sql`lower(${environmentVariable.key}) = lower(${source.key})`,
+						isNull(environmentVariable.deletedAt),
+					),
+				)
+				.limit(1);
+
+			if (
+				(source.restricted || target?.restricted) &&
+				!roleAtLeast(access.role, "admin")
+			) {
+				throw new APIError("FORBIDDEN", {
+					message:
+						"Only project admins and owners can copy a restricted variable.",
+				});
+			}
+
+			return {
+				key: source.key,
+				note: source.note,
+				restricted: source.restricted,
+				value: await openVariableValue(tx, tenant, source),
+				target: target ?? null,
+			};
+		},
+	);
+
+	if (plan.target) {
+		const variable = await updateVariable(
+			tenant,
+			projectId,
+			targetEnvironmentId,
+			plan.target.id,
+			{
+				value: plan.value,
+				version: plan.target.version,
+				// A restricted source must not become visible in an open target.
+				...(plan.restricted ? { restricted: true } : {}),
+			},
+			request,
+		);
+
+		return { variable, created: false };
+	}
+
+	const variable = await createVariable(
+		tenant,
+		projectId,
+		targetEnvironmentId,
+		{
+			key: plan.key,
+			value: plan.value,
+			note: plan.note,
+			restricted: plan.restricted,
+		},
+		request,
+	);
+
+	return { variable, created: true };
+}
+
 export async function compareEnvironments(
 	tenant: TenantContext,
 	projectId: string,
@@ -371,6 +578,7 @@ export async function compareEnvironments(
 				});
 			}
 
+			const archived = access.row.archivedAt !== null;
 			const environments = await tx
 				.select()
 				.from(projectEnvironment)
@@ -395,11 +603,16 @@ export async function compareEnvironments(
 
 			const rows = new Map<
 				string,
-				{ key: string; cells: Record<string, EnvironmentCompareStatus> }
+				{ key: string; cells: Record<string, EnvironmentCompareCell> }
 			>();
+			const environmentById = new Map(readable.map((row) => [row.id, row]));
 
 			for (const variable of variables) {
 				if (!visibleIds.has(variable.environmentId)) continue;
+
+				const environment = environmentById.get(variable.environmentId);
+
+				if (!environment) continue;
 
 				const lower = variable.key.toLowerCase();
 				const row = rows.get(lower) ?? {
@@ -407,14 +620,29 @@ export async function compareEnvironments(
 					cells: {},
 				};
 
-				const status: EnvironmentCompareStatus =
-					variable.restricted && !mayRevealRestricted
-						? "restricted"
-						: variable.valueSet
-							? "set"
-							: "unset";
+				const { status, canReveal } = compareCapabilities({
+					role: access.role,
+					environment,
+					restricted: variable.restricted,
+					valueSet: variable.valueSet,
+					mayRevealRestricted,
+				});
 
-				row.cells[variable.environmentId] = status;
+				row.cells[variable.environmentId] = {
+					status,
+					variableId: variable.id,
+					version: variable.version,
+					valueSet: variable.valueSet,
+					restricted: variable.restricted,
+					note: variable.note,
+					valueLength: canReveal ? variable.valueLength : 0,
+					canEdit:
+						!archived &&
+						canWriteVariables(access.role, environment) &&
+						(!variable.restricted || mayRevealRestricted),
+					canReveal,
+					updatedAt: variable.updatedAt.toISOString(),
+				};
 				rows.set(lower, row);
 			}
 
@@ -423,11 +651,44 @@ export async function compareEnvironments(
 					id: row.id,
 					name: row.name,
 					slug: row.slug,
+					canWrite: !archived && canWriteVariables(access.role, row),
+					canReveal: canReadEnvironment(access.role, row.minRevealRole),
+					isProtected: row.isProtected,
 				})),
 				rows: [...rows.values()]
 					.sort((left, right) => left.key.localeCompare(right.key))
 					.slice(0, VARIABLE_MAX_PER_ENVIRONMENT),
+				viewer: { projectRole: access.role },
 			};
 		},
 	);
+}
+
+/**
+ * The status and reveal capability of one cell.
+ *
+ * Why one helper: the matrix and the copy menu must agree on whether a value
+ * is visible. A restricted row is "restricted" for a member even when it has a
+ * value, and its length is never exposed.
+ */
+function compareCapabilities(input: {
+	role: string;
+	environment: { minRevealRole: string };
+	restricted: boolean;
+	valueSet: boolean;
+	mayRevealRestricted: boolean;
+}): { status: EnvironmentCompareStatus; canReveal: boolean } {
+	const revealed =
+		input.valueSet &&
+		canRevealVariable(input.role, input.environment, input.restricted);
+
+	return {
+		status:
+			input.restricted && !input.mayRevealRestricted
+				? "restricted"
+				: input.valueSet
+					? "set"
+					: "unset",
+		canReveal: revealed,
+	};
 }

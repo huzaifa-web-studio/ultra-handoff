@@ -36,6 +36,7 @@ import {
 	assertEnvironmentMentions,
 	commitEnvironmentImport,
 	compareEnvironments,
+	copyVariable,
 	createEnvironment,
 	createPlaceholders,
 	createVariable,
@@ -298,6 +299,7 @@ if (enabled) {
 			"archive",
 			"cross",
 			"mentions",
+			"copy",
 		]) {
 			await createProject(key);
 		}
@@ -2002,14 +2004,226 @@ suite("environments: cross environment", () => {
 		const compare = await compareEnvironments(ctx("member"), projectId);
 		const row = compare.rows.find((item) => item.key === "COMPARE_ONLY_DEV");
 
-		expect(row?.cells[development.id]).toBe("set");
+		expect(row?.cells[development.id]?.status).toBe("set");
+		expect(typeof row?.cells[development.id]?.variableId).toBe("string");
+		expect(row?.cells[development.id]?.canEdit).toBe(true);
 		expect(row?.cells[staging.id]).toBeUndefined();
 
 		const restrictedRow = compare.rows.find(
 			(item) => item.key === "RESTRICTED_MISSING",
 		);
 
-		expect(restrictedRow?.cells[development.id]).toBe("restricted");
+		expect(restrictedRow?.cells[development.id]?.status).toBe("restricted");
+		expect(restrictedRow?.cells[development.id]?.canReveal).toBe(false);
+	});
+});
+
+suite("environments: copy variable", () => {
+	it("TC-ENV-120 copies a value and note into a missing target", async () => {
+		const projectId = projects.copy;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const key = `COPY_CREATE_${suffix}`.toUpperCase();
+		const source = await createVariable(
+			ctx("admin"),
+			projectId,
+			development.id,
+			{
+				key,
+				value: "source-value",
+				note: "Copied note",
+			},
+		);
+
+		const result = await copyVariable(ctx("member"), projectId, staging.id, {
+			sourceEnvironmentId: development.id,
+			sourceVariableId: source.id,
+		});
+
+		expect(result.created).toBe(true);
+		expect(result.variable.key).toBe(key);
+		expect(result.variable.note).toBe("Copied note");
+
+		const revealed = await revealVariable(
+			ctx("member"),
+			projectId,
+			staging.id,
+			result.variable.id,
+		);
+
+		expect(revealed.value).toBe("source-value");
+	});
+
+	it("TC-ENV-121 overwrites an existing target value", async () => {
+		const projectId = projects.copy;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const key = `COPY_UPDATE_${suffix}`.toUpperCase();
+		const source = await createVariable(
+			ctx("admin"),
+			projectId,
+			development.id,
+			{
+				key,
+				value: "new-value",
+			},
+		);
+		const target = await createVariable(ctx("admin"), projectId, staging.id, {
+			key,
+			value: "old-value",
+		});
+
+		const result = await copyVariable(ctx("member"), projectId, staging.id, {
+			sourceEnvironmentId: development.id,
+			sourceVariableId: source.id,
+		});
+
+		expect(result.created).toBe(false);
+		expect(result.variable.id).toBe(target.id);
+
+		const revealed = await revealVariable(
+			ctx("member"),
+			projectId,
+			staging.id,
+			target.id,
+		);
+
+		expect(revealed.value).toBe("new-value");
+	});
+
+	it("TC-ENV-122 refuses a restricted source for a member and keeps it restricted for an admin", async () => {
+		const projectId = projects.copy;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const key = `COPY_RESTRICTED_${suffix}`.toUpperCase();
+		const source = await createVariable(
+			ctx("admin"),
+			projectId,
+			development.id,
+			{
+				key,
+				value: "secret-value",
+				restricted: true,
+			},
+		);
+
+		await expectApiError(
+			() =>
+				copyVariable(ctx("member"), projectId, staging.id, {
+					sourceEnvironmentId: development.id,
+					sourceVariableId: source.id,
+				}),
+			/restricted/i,
+		);
+
+		const copied = await copyVariable(ctx("admin"), projectId, staging.id, {
+			sourceEnvironmentId: development.id,
+			sourceVariableId: source.id,
+		});
+
+		expect(copied.created).toBe(true);
+		expect(copied.variable.restricted).toBe(true);
+	});
+
+	it("TC-ENV-123 refuses a target or source above the viewer's access", async () => {
+		const projectId = projects.copy;
+		const { development, production } = await defaultsFor(projectId);
+
+		if (!development || !production) throw new Error("defaults missing");
+
+		const source = await createVariable(
+			ctx("admin"),
+			projectId,
+			development.id,
+			{
+				key: `COPY_ACCESS_${suffix}`.toUpperCase(),
+				value: "v",
+			},
+		);
+
+		// Production is admin only for members, so it is neither a readable
+		// source nor a writable target.
+		await expectApiError(
+			() =>
+				copyVariable(ctx("member"), projectId, production.id, {
+					sourceEnvironmentId: development.id,
+					sourceVariableId: source.id,
+				}),
+			/do not have access/i,
+		);
+
+		const productionSource = await createVariable(
+			ctx("admin"),
+			projectId,
+			production.id,
+			{
+				key: `COPY_SOURCE_PROD_${suffix}`.toUpperCase(),
+				value: "prod",
+			},
+		);
+
+		await expectApiError(
+			() =>
+				copyVariable(ctx("member"), projectId, development.id, {
+					sourceEnvironmentId: production.id,
+					sourceVariableId: productionSource.id,
+				}),
+			/do not have access/i,
+		);
+	});
+
+	it("TC-ENV-124 refuses the same environment and a source with no value", async () => {
+		const projectId = projects.copy;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const source = await createVariable(
+			ctx("admin"),
+			projectId,
+			development.id,
+			{
+				key: `COPY_SAME_${suffix}`.toUpperCase(),
+				value: "v",
+			},
+		);
+
+		await expectApiError(
+			() =>
+				copyVariable(ctx("admin"), projectId, development.id, {
+					sourceEnvironmentId: development.id,
+					sourceVariableId: source.id,
+				}),
+			/different environment/i,
+		);
+
+		const placeholderKey = `COPY_EMPTY_${suffix}`.toUpperCase();
+
+		await createPlaceholders(ctx("admin"), projectId, staging.id, {
+			keys: [placeholderKey],
+		});
+
+		const list = await listVariables(ctx("admin"), projectId, staging.id, {
+			search: placeholderKey,
+		});
+		const placeholder = list.variables[0];
+
+		if (!placeholder) throw new Error("placeholder missing");
+
+		await expectApiError(
+			() =>
+				copyVariable(ctx("admin"), projectId, development.id, {
+					sourceEnvironmentId: staging.id,
+					sourceVariableId: placeholder.id,
+				}),
+			/no value/i,
+		);
 	});
 });
 

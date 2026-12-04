@@ -12,6 +12,7 @@
 import { Button } from "@org/ui/components/button";
 import { cn } from "cn";
 import {
+	Columns3Icon,
 	GlobeIcon,
 	LockIcon,
 	PlusIcon,
@@ -39,14 +40,22 @@ function accessLabel(
 export function EnvironmentRail({
 	environments,
 	selectedId,
+	allSelected,
+	totalKeys,
 	onSelect,
+	onSelectAll,
 	onCreate,
 	canCreate,
 	isClient,
 }: {
 	environments: EnvironmentSummary[];
 	selectedId: string | null;
+	/** True when the all-variables matrix is the current view. */
+	allSelected: boolean;
+	/** Unique keys across every readable environment, when known. */
+	totalKeys: number | null;
 	onSelect: (id: string) => void;
+	onSelectAll: () => void;
 	onCreate: () => void;
 	canCreate: boolean;
 	isClient: boolean;
@@ -67,8 +76,46 @@ export function EnvironmentRail({
 				className="min-h-0 flex-1 overflow-y-auto px-2 pb-4"
 			>
 				<ul className="flex flex-col gap-0.5">
+					{!isClient && (
+						<>
+							<li>
+								<button
+									type="button"
+									onClick={onSelectAll}
+									aria-current={allSelected ? "true" : undefined}
+									className={cn(
+										"flex w-full flex-col gap-1 border-l-2 px-3 py-2.5 text-left transition-colors",
+										allSelected
+											? "border-app-focus bg-app-selected text-app-text"
+											: "border-transparent text-app-text-muted hover:bg-app-panel hover:text-app-text",
+									)}
+								>
+									<span className="flex w-full items-center gap-2">
+										<Columns3Icon className="size-4 shrink-0" aria-hidden />
+										<span className="min-w-0 flex-1 truncate text-sm font-medium">
+											All variables
+										</span>
+										{totalKeys !== null && (
+											<span className="shrink-0 border border-app-border px-1.5 py-0.5 text-[0.625rem] font-semibold tabular-nums text-app-text-muted">
+												{totalKeys}
+											</span>
+										)}
+									</span>
+
+									<span className="flex items-center gap-1.5 pl-6 text-[0.6875rem] text-app-text-muted">
+										<ServerIcon className="size-3" aria-hidden />
+										Across {environments.length}{" "}
+										{environments.length === 1 ? "environment" : "environments"}
+									</span>
+								</button>
+							</li>
+
+							<li aria-hidden className="my-1 border-t border-app-border" />
+						</>
+					)}
+
 					{environments.map((environment) => {
-						const active = environment.id === selectedId;
+						const active = !allSelected && environment.id === selectedId;
 						const label = accessLabel(environment, isClient);
 
 						return (
