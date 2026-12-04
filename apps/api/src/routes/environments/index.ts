@@ -26,6 +26,7 @@ import {
 	listDeletedEnvironments,
 	listEnvironmentAudit,
 	listEnvironments,
+	resolveEnvironmentMention,
 	restoreEnvironment,
 	revealEnvironment,
 	updateEnvironment,
@@ -63,6 +64,46 @@ export const environmentRoutes = new Elysia({ name: "environments" })
 			}
 		},
 		{ tenant: true, params: projectParams },
+	)
+	/**
+	 * The card behind an environment variable chip.
+	 *
+	 * Read only: it lists the readable environments that hold the key and never
+	 * decrypts a value. Revealing stays on the existing, rate limited variable
+	 * route so the card cannot become a bypass around it.
+	 */
+	.get(
+		"/orgs/:orgSlug/projects/:projectId/env-mentions",
+		async ({ tenant, status, params, query, set }) => {
+			markNoStore(set);
+
+			try {
+				const preview = await resolveEnvironmentMention(
+					tenant,
+					params.projectId,
+					query.key,
+				);
+
+				if (!preview) {
+					return status(404, {
+						message: "That environment variable could not be found.",
+					});
+				}
+
+				return preview;
+			} catch (error) {
+				return status(authErrorStatus(error), {
+					message: authErrorMessage(error, "Could not load the variable."),
+				});
+			}
+		},
+		{
+			tenant: true,
+			params: projectParams,
+			query: t.Object({
+				key: t.String({ minLength: 1, maxLength: 128 }),
+			}),
+		},
 	)
 	/** Create an environment. Admins and owners only. */
 	.post(

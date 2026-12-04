@@ -12,7 +12,7 @@
  */
 
 import { cn } from "cn";
-import { UsersIcon } from "lucide-react";
+import { KeyRoundIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { readableInk } from "#/components/identity/contrast";
 import { AVATAR_ICONS, isAvatarIconKey } from "#/components/identity/icon-set";
@@ -88,6 +88,25 @@ export function MentionAvatar({
 				)}
 			>
 				<UsersIcon className="size-3.5" />
+			</span>
+		);
+	}
+
+	/*
+	 * A variable chip is a key, not an entity with a picture. The glyph keeps
+	 * it distinct from a person or a project at a glance without borrowing a
+	 * palette colour that would imply an owner.
+	 */
+	if (type === "env") {
+		return (
+			<span
+				aria-hidden
+				className={cn(
+					"inline-flex size-4 shrink-0 items-center justify-center border border-app-border-strong bg-app-panel text-app-text-muted",
+					className,
+				)}
+			>
+				<KeyRoundIcon className="size-3" />
 			</span>
 		);
 	}

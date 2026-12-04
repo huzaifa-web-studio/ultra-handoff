@@ -12,6 +12,10 @@
  * The type allowlist is deliberately closed. An unknown type is dropped rather
  * than rendered, so a crafted body cannot invent a new kind of chip.
  *
+ * An environment variable is mentioned by its key, not by its row id, because
+ * the same key exists once per environment. The project that owns the key is
+ * resolved from the surface the mention was written in, never from the chip.
+ *
  * Used by: src/lib/rich-text/ and src/services/mention.service.ts.
  */
 
@@ -21,6 +25,7 @@ export const MENTION_TYPES = [
 	"project",
 	"milestone",
 	"everyone",
+	"env",
 ] as const;
 
 /** One of the supported mention entities. */
@@ -52,9 +57,18 @@ export const MENTION_SLUG_MAX = 64;
  */
 export const MENTION_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Key grammar. Ids are opaque strings, never arbitrary text. */
+/**
+ * Key grammar.
+ *
+ * Ids are opaque strings, never arbitrary text. Environment variables are the
+ * one exception: their key may contain dots, so that branch is validated by its
+ * own pattern instead of the opaque id pattern.
+ */
 const MENTION_KEY_PATTERN =
-	/^(user|project|milestone|everyone):([A-Za-z0-9_-]{1,64})$/;
+	/^(?:(user|project|milestone|everyone):([A-Za-z0-9_-]{1,128})|env:([A-Za-z_][A-Za-z0-9_.-]{0,127}))$/;
+
+/** An environment variable key, mirroring `ENV_KEY_PATTERN`. */
+const MENTION_ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
 
 /** True for a plain object, not an array or null. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -73,11 +87,17 @@ export function parseMentionKey(value: unknown): ParsedMention | null {
 	const match = MENTION_KEY_PATTERN.exec(value);
 	if (!match) return null;
 
-	const type = match[1] as MentionType;
-	const id = match[2] as string;
+	const type = (match[1] ?? "env") as MentionType;
+	const id = match[1] ? match[2] : match[3];
+
+	if (!id) return null;
 
 	// Everyone is a singleton, so only the canonical id is accepted.
 	if (type === "everyone" && id !== "all") return null;
+
+	// The alternation already shaped an env key, but keeping the explicit test
+	// means a future grammar edit cannot quietly widen what a variable may be.
+	if (type === "env" && !MENTION_ENV_KEY_PATTERN.test(id)) return null;
 
 	return { type, id };
 }

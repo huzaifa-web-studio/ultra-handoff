@@ -157,6 +157,7 @@ export async function insertMilestone(
 		tx,
 		tenant,
 		description.value,
+		projectId,
 	);
 
 	// Resolve assignees before the insert, so a bad assignee fails the whole

@@ -311,6 +311,48 @@ describe("applyMentionMedia", () => {
 		});
 	});
 
+	it("gives an environment mention the surface project and drops client media", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "env:DATABASE_URL",
+				value: "DATABASE_URL",
+				image: "https://tracker.example/pixel.png",
+				projectId: "wrong",
+				slug: "wrong",
+			}),
+			index({ project: { id: "project-1", slug: "website" } }),
+		);
+
+		const mention = firstMention(result);
+
+		expect(mention).toMatchObject({
+			key: "env:DATABASE_URL",
+			value: "DATABASE_URL",
+			projectId: "project-1",
+			slug: "website",
+		});
+		expect("image" in mention).toBe(false);
+	});
+
+	it("keeps the stored project on an env mention read without a surface", () => {
+		const result = applyMentionMedia(
+			body({
+				type: "mention",
+				key: "env:DATABASE_URL",
+				value: "DATABASE_URL",
+				projectId: "project-1",
+				slug: "website",
+			}),
+			index(),
+		);
+
+		expect(firstMention(result)).toMatchObject({
+			projectId: "project-1",
+			slug: "website",
+		});
+	});
+
 	it("leaves a mention without a parsable key untouched", () => {
 		const node = { type: "mention", value: "Broken", image: "/files/x.png" };
 		const result = applyMentionMedia(body(node), index());
@@ -387,6 +429,25 @@ describe("sameMentionBody", () => {
 	it("detects a text change", () => {
 		const first = [{ type: "p", children: [{ text: "Hi" }] }];
 		const second = [{ type: "p", children: [{ text: "Hello" }] }];
+
+		expect(sameMentionBody(first, second)).toBe(false);
+	});
+
+	it("detects an environment key change", () => {
+		const first = body({
+			type: "mention",
+			key: "env:DATABASE_URL",
+			value: "DATABASE_URL",
+			projectId: "project-1",
+			slug: "website",
+		});
+		const second = body({
+			type: "mention",
+			key: "env:REDIS_URL",
+			value: "REDIS_URL",
+			projectId: "project-1",
+			slug: "website",
+		});
 
 		expect(sameMentionBody(first, second)).toBe(false);
 	});

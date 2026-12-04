@@ -84,7 +84,12 @@ export async function updateMilestoneComment(
 			// An edit can add or remove mentions, so the same guard runs again.
 			await assertCommentMentions(tx, tenant, projectId, body.value);
 
-			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+			const resolvedBody = await resolveMentionMedia(
+				tx,
+				tenant,
+				body.value,
+				projectId,
+			);
 
 			const beforeMentions = mentionedUserIds(record.body);
 			const afterMentions = mentionedUserIds(body.value);

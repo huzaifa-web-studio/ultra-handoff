@@ -27,12 +27,13 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 
-import { adminClient, adminDb } from "../../db";
+import { adminDb } from "../../db";
 import { member, organization, user } from "../../db/auth-schema";
 import { environmentVariable, project, projectMember } from "../../db/schema";
-import { closeTenantDb } from "../../db/tenant";
+import { withTenant } from "../../db/tenant";
 import type { TenantContext } from "../../middleware/tenant";
 import {
+	assertEnvironmentMentions,
 	commitEnvironmentImport,
 	compareEnvironments,
 	createEnvironment,
@@ -50,10 +51,12 @@ import {
 	listVariableHistory,
 	listVariables,
 	previewEnvironmentImport,
+	resolveEnvironmentMention,
 	restoreEnvironment,
 	restoreVariable,
 	revealEnvironment,
 	revealVariable,
+	searchEnvironmentMentionCandidates,
 	updateEnvironment,
 	updateVariable,
 	VARIABLE_MAX_PER_ENVIRONMENT,
@@ -294,6 +297,7 @@ if (enabled) {
 			"security",
 			"archive",
 			"cross",
+			"mentions",
 		]) {
 			await createProject(key);
 		}
@@ -309,15 +313,16 @@ if (enabled) {
 	});
 
 	afterAll(async () => {
-		try {
-			await adminDb
-				.delete(organization)
-				.where(inArray(organization.id, [orgA, orgB]));
-			await adminDb.delete(user).where(inArray(user.id, Object.values(users)));
-		} finally {
-			await closeTenantDb();
-			await adminClient.end({ timeout: 5 });
-		}
+		/*
+		 * Why no close here: `adminDb` and the tenant client are process wide
+		 * singletons shared by every integration file. Bun runs files in the
+		 * same process, so closing them from one suite tears down a connection
+		 * another suite is still using. The process owns the shutdown.
+		 */
+		await adminDb
+			.delete(organization)
+			.where(inArray(organization.id, [orgA, orgB]));
+		await adminDb.delete(user).where(inArray(user.id, Object.values(users)));
 	});
 }
 
@@ -2170,6 +2175,171 @@ suite("environments: security boundaries", () => {
 		await expectApiError(
 			() => revealVariable(ctx("admin"), projectId, envB.id, variable.id),
 			/could not be found/i,
+		);
+	});
+});
+
+suite("environments: variable mentions", () => {
+	/** One paragraph holding a single env mention, as the sanitizer stores it. */
+	function mentionBody(key: string) {
+		return [
+			{
+				type: "p",
+				children: [
+					{
+						type: "mention",
+						key: `env:${key}`,
+						value: key,
+						children: [{ text: "" }],
+					},
+				],
+			},
+		];
+	}
+
+	it("TC-ENV-110 suggests keys across environments and hides closed ones from a client", async () => {
+		const projectId = projects.mentions;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const key = `MENTION_KEY_${suffix}`.toUpperCase();
+
+		await makeVariable(projectId, development.id, key, "postgres://dev");
+		await makeVariable(projectId, staging.id, key, "postgres://stage");
+
+		const member = await searchEnvironmentMentionCandidates(
+			ctx("member"),
+			projectId,
+			{ search: "MENTION_KEY_", limit: 10 },
+		);
+		const candidate = member?.variables.find((row) => row.key === key);
+
+		expect(candidate).toMatchObject({
+			key,
+			environmentCount: 2,
+			hasValue: true,
+			hasUnset: false,
+			projectId,
+		});
+
+		// The default environments start at member, so a client reads none of
+		// them and must not learn the key exists.
+		const client = await searchEnvironmentMentionCandidates(
+			ctx("client"),
+			projectId,
+			{ search: "MENTION_KEY_", limit: 10 },
+		);
+
+		expect(client?.variables).toEqual([]);
+	});
+
+	it("TC-ENV-111 resolves the card metadata without a value and matches case insensitively", async () => {
+		const projectId = projects.mentions;
+		const { development, staging } = await defaultsFor(projectId);
+
+		if (!development || !staging) throw new Error("defaults missing");
+
+		const key = `MENTION_PREVIEW_${suffix}`.toUpperCase();
+
+		await makeVariable(projectId, development.id, key, "dev-value", {
+			as: "admin",
+		});
+
+		const preview = await resolveEnvironmentMention(
+			ctx("member"),
+			projectId,
+			key.toLowerCase(),
+		);
+
+		expect(preview?.key).toBe(key.toLowerCase());
+		expect(preview?.environments.map((row) => row.environmentId)).toEqual([
+			development.id,
+		]);
+		expect(preview?.environments[0]).toMatchObject({
+			valueSet: true,
+			canReveal: true,
+			restricted: false,
+		});
+		expect(preview?.environments[0]).not.toHaveProperty("value");
+	});
+
+	it("TC-ENV-112 hides a key that only exists in an environment above the viewer", async () => {
+		const projectId = projects.mentions;
+		const { production } = await defaultsFor(projectId);
+
+		if (!production) throw new Error("production missing");
+
+		const key = `MENTION_PROD_${suffix}`.toUpperCase();
+
+		await makeVariable(projectId, production.id, key, "prod-value", {
+			as: "admin",
+		});
+
+		const member = await resolveEnvironmentMention(
+			ctx("member"),
+			projectId,
+			key,
+		);
+		const owner = await resolveEnvironmentMention(ctx("owner"), projectId, key);
+
+		expect(member?.environments).toEqual([]);
+		expect(owner?.environments).toHaveLength(1);
+	});
+
+	it("TC-ENV-113 accepts a readable key and refuses a missing or unreadable one", async () => {
+		const projectId = projects.mentions;
+		const { development } = await defaultsFor(projectId);
+
+		if (!development) throw new Error("development missing");
+
+		const key = `MENTION_ASSERT_${suffix}`.toUpperCase();
+
+		await makeVariable(projectId, development.id, key, "value", {
+			as: "admin",
+		});
+
+		await withTenant(
+			{ organizationId: orgA, userId: users.member },
+			async (tx) => {
+				await assertEnvironmentMentions(
+					tx,
+					ctx("member"),
+					projectId,
+					mentionBody(key),
+				);
+
+				await expectApiError(
+					() =>
+						assertEnvironmentMentions(
+							tx,
+							ctx("member"),
+							projectId,
+							mentionBody("MENTION_MISSING_KEY"),
+						),
+					/no longer available/i,
+				);
+			},
+		);
+	});
+
+	it("TC-ENV-114 refuses a key that belongs to a different project", async () => {
+		const key = `MENTION_CROSS_${suffix}`.toUpperCase();
+
+		await withTenant(
+			{ organizationId: orgA, userId: users.owner },
+			async (tx) => {
+				await expectApiError(
+					() =>
+						assertEnvironmentMentions(
+							tx,
+							ctx("owner"),
+							projects.defaults,
+							mentionBody(key),
+						),
+					/no longer available/i,
+				);
+			},
 		);
 	});
 });

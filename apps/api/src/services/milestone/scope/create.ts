@@ -50,7 +50,12 @@ export async function createChangeScopeEntry(
 
 	// A trusted body was stored on another surface and can still carry an old
 	// avatar or logo, so the resolver runs for both paths.
-	const resolvedBody = await resolveMentionMedia(tx, tenant, description.value);
+	const resolvedBody = await resolveMentionMedia(
+		tx,
+		tenant,
+		description.value,
+		input.projectId,
+	);
 
 	return insertScopeEntry(tx, tenant, {
 		projectId: input.projectId,

@@ -109,7 +109,12 @@ export async function createConversationMessage(
 			await assertConversationMentions(tx, tenant, access, body.value);
 
 			// Store the authoritative avatar or logo on every mention chip.
-			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+			const resolvedBody = await resolveMentionMedia(
+				tx,
+				tenant,
+				body.value,
+				access.conversation.projectId ?? undefined,
+			);
 
 			/*
 			 * A project room notification names the project, and its row carries

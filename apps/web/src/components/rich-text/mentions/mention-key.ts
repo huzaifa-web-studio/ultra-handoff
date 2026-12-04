@@ -13,7 +13,7 @@
  */
 
 /** The entities a comment or message may mention. */
-export type MentionType = "user" | "project" | "milestone" | "everyone";
+export type MentionType = "user" | "project" | "milestone" | "everyone" | "env";
 
 /** The parsed form of a mention key. */
 export type MentionTarget = {
@@ -44,7 +44,10 @@ export type MentionNode = {
 
 /** Key grammar. Matches the server allowlist. */
 const MENTION_KEY_PATTERN =
-	/^(user|project|milestone|everyone):([A-Za-z0-9_-]{1,64})$/;
+	/^(?:(user|project|milestone|everyone):([A-Za-z0-9_-]{1,128})|env:([A-Za-z_][A-Za-z0-9_.-]{0,127}))$/;
+
+/** An environment variable key, matching the server's env key grammar. */
+const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
 
 /** A project slug is lowercase letters, numbers and single hyphens. */
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -64,11 +67,15 @@ export function parseMentionKey(value: unknown): MentionTarget | null {
 	const match = MENTION_KEY_PATTERN.exec(value);
 	if (!match) return null;
 
-	const type = match[1] as MentionType;
-	const id = match[2] as string;
+	const type = (match[1] ?? "env") as MentionType;
+	const id = match[1] ? match[2] : match[3];
+
+	if (!id) return null;
 
 	// Everyone is a singleton, so only the canonical id is accepted.
 	if (type === "everyone" && id !== "all") return null;
+
+	if (type === "env" && !ENV_KEY_PATTERN.test(id)) return null;
 
 	return { type, id };
 }
@@ -90,7 +97,10 @@ export function isSafeSlug(value: unknown): value is string {
 
 /** The visible prefix for one mention type. */
 export function mentionPrefix(type: MentionType): string {
-	return type === "user" || type === "everyone" ? "@" : "#";
+	if (type === "user" || type === "everyone") return "@";
+	if (type === "env") return "$";
+
+	return "#";
 }
 
 /** The readable label for one mention type, used in the picker groups. */
@@ -98,6 +108,7 @@ export function mentionTypeLabel(type: MentionType): string {
 	if (type === "user") return "Person";
 	if (type === "project") return "Project";
 	if (type === "everyone") return "Everyone";
+	if (type === "env") return "Variable";
 
 	return "Milestone";
 }

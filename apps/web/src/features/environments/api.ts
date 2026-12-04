@@ -37,6 +37,36 @@ export async function fetchEnvironments(orgSlug: string, projectId: string) {
 	return response.data;
 }
 
+/**
+ * Metadata for one environment variable mention.
+ *
+ * Why a call of its own: the hover card must answer "which environments hold
+ * this key" without decrypting anything, and a deleted key should answer 404
+ * rather than leaking an empty card.
+ */
+export async function fetchEnvironmentMentionPreview(
+	orgSlug: string,
+	projectId: string,
+	key: string,
+) {
+	const response = await api
+		.orgs({ orgSlug })
+		.projects({ projectId })
+		["env-mentions"].get({ query: { key } });
+
+	if (response.error) fail(response.error, "Could not load the variable.");
+	if (!response.data) fail(null, "Could not load the variable.");
+
+	return response.data;
+}
+
+/** The read only variable preview a mention chip opens. */
+export type EnvironmentMentionPreview = Awaited<
+	ReturnType<typeof fetchEnvironmentMentionPreview>
+>;
+export type EnvironmentMentionRow =
+	EnvironmentMentionPreview["environments"][number];
+
 /** Deleted environments an owner can restore. */
 export async function fetchDeletedEnvironments(
 	orgSlug: string,

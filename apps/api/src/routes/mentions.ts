@@ -44,7 +44,15 @@ export const mentionRoutes = new Elysia({ name: "mentions" })
 	/** People in the project, visible projects and their milestones. */
 	.get(
 		"/orgs/:orgSlug/mentions",
-		async ({ tenant, status, query }) => {
+		async ({ tenant, status, query, set }) => {
+			/*
+			 * The answer can now include environment variable key names and
+			 * notes. Those are metadata, not values, but they follow the same
+			 * no-store rule as the environments tab.
+			 */
+			set.headers["cache-control"] = "no-store";
+			set.headers.pragma = "no-cache";
+
 			try {
 				return await searchMentions(tenant, query.projectId, {
 					search: query.search ?? "",

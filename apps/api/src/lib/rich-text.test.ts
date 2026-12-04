@@ -343,6 +343,58 @@ describe("sanitizeCommentBody", () => {
 		expect(result.text).toContain("#Homepage Delivery");
 	});
 
+	test("keeps an environment variable mention and its project slug", () => {
+		const result = sanitizeCommentBody([
+			{
+				type: "p",
+				children: [
+					{ text: "Set " },
+					{
+						type: "mention",
+						key: "env:DATABASE_URL",
+						value: "DATABASE_URL",
+						slug: "website-redesign",
+						children: [{ text: "" }],
+					},
+					{ text: " before deploying." },
+				],
+			},
+		]);
+
+		const mention = (
+			result.value[0] as {
+				children?: { type?: string; key?: string; slug?: string }[];
+			}
+		).children?.[1];
+
+		expect(mention?.type).toBe("mention");
+		expect(mention?.key).toBe("env:DATABASE_URL");
+		expect(mention?.slug).toBe("website-redesign");
+		expect(result.text).toContain("$DATABASE_URL");
+	});
+
+	test("drops an env mention outside the variable grammar", () => {
+		const result = sanitizeCommentBody([
+			{
+				type: "p",
+				children: [
+					{
+						type: "mention",
+						key: "env:BAD KEY",
+						value: "BAD KEY",
+						children: [{ text: "" }],
+					},
+					{ text: "Hello" },
+				],
+			},
+		]);
+
+		const block = result.value[0] as { children?: { type?: string }[] };
+
+		expect(block.children).toHaveLength(1);
+		expect(result.text).toContain("Hello");
+	});
+
 	test("drops a mention with an invalid key", () => {
 		const result = sanitizeCommentBody([
 			{

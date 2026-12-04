@@ -125,7 +125,12 @@ export async function updateChangeRequest(
 				if (body) {
 					await assertCommentMentions(tx, tenant, projectId, body.value);
 
-					resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+					resolvedBody = await resolveMentionMedia(
+						tx,
+						tenant,
+						body.value,
+						projectId,
+					);
 
 					const beforeMentions = mentionedUserIds(record.body);
 					addedMentionIds = [...mentionedUserIds(body.value)].filter(

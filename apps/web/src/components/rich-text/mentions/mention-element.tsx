@@ -44,6 +44,7 @@ import {
 	projectAccessCacheKey,
 	projectBySlugCacheKey,
 } from "#/lib/project-cache";
+import { EnvironmentMentionHover } from "./environment-mention-hover-card";
 import { MentionAvatar } from "./mention-avatar";
 import { useMentionContext } from "./mention-context";
 import {
@@ -95,10 +96,14 @@ export function MentionElement(props: PlateElementProps) {
 	// stored node predates the projectId field. A milestone needs the stored id
 	// because its key is the milestone id.
 	const accessProjectId = target.type === "project" ? target.id : projectId;
+	const isEnv = target.type === "env";
 	const linkable =
-		(target.type === "project" || target.type === "milestone") &&
+		(target.type === "project" ||
+			target.type === "milestone" ||
+			target.type === "env") &&
 		context !== null &&
-		slug !== null;
+		slug !== null &&
+		(!isEnv || projectId !== null);
 
 	const chip = (
 		<PlateElement
@@ -110,6 +115,7 @@ export function MentionElement(props: PlateElementProps) {
 			}}
 			className={cn(
 				chipClass,
+				isEnv && "font-mono",
 				linkable && "cursor-pointer",
 				selected &&
 					"border-app-focus bg-app-panel ring-2 ring-app-focus ring-offset-1 ring-offset-app-panel",
@@ -163,11 +169,17 @@ export function MentionElement(props: PlateElementProps) {
 	const mentionSlug = slug;
 	const orgSlug = context.orgSlug;
 
-	/** The destination for one project slug, project or milestone. */
+	/** The destination for one project slug, project, milestone or variable. */
 	function hrefForSlug(currentSlug: string): string {
-		return mentionTarget.type === "project"
-			? `/${orgSlug}/projects/${currentSlug}`
-			: `/${orgSlug}/projects/${currentSlug}/milestones?milestone=${mentionTarget.id}`;
+		if (mentionTarget.type === "project") {
+			return `/${orgSlug}/projects/${currentSlug}`;
+		}
+
+		if (mentionTarget.type === "env") {
+			return `/${orgSlug}/projects/${currentSlug}/environments`;
+		}
+
+		return `/${orgSlug}/projects/${currentSlug}/milestones?milestone=${mentionTarget.id}`;
 	}
 
 	const href = hrefForSlug(mentionSlug);
@@ -290,6 +302,14 @@ export function MentionElement(props: PlateElementProps) {
 				return;
 			}
 
+			if (mentionTarget.type === "env") {
+				navigate({
+					to: "/$orgSlug/projects/$projectSlug/environments",
+					params: { orgSlug, projectSlug: currentSlug },
+				});
+				return;
+			}
+
 			navigate({
 				to: "/$orgSlug/projects/$projectSlug/milestones",
 				params: { orgSlug, projectSlug: currentSlug },
@@ -354,6 +374,27 @@ export function MentionElement(props: PlateElementProps) {
 		"no-underline",
 		checking && "pointer-events-none opacity-60",
 	);
+
+	if (mentionTarget.type === "env") {
+		return (
+			<EnvironmentMentionHover
+				orgSlug={orgSlug}
+				projectId={projectId}
+				variableKey={mentionTarget.id}
+			>
+				<Link
+					to="/$orgSlug/projects/$projectSlug/environments"
+					params={{ orgSlug, projectSlug: mentionSlug }}
+					className={linkClassName}
+					aria-busy={checking}
+					onClick={handleProjectClick}
+					onAuxClick={handleProjectAuxClick}
+				>
+					{chip}
+				</Link>
+			</EnvironmentMentionHover>
+		);
+	}
 
 	if (mentionTarget.type === "project") {
 		return (

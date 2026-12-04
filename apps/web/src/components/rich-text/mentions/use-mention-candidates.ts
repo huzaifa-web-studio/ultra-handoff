@@ -52,16 +52,32 @@ export type MentionMilestone = {
 	avatarColor: string | null;
 };
 
+/** One environment variable key the writer may mention. */
+export type MentionVariable = {
+	key: string;
+	projectId: string;
+	projectSlug: string;
+	environmentCount: number;
+	hasValue: boolean;
+	hasUnset: boolean;
+	restricted: boolean;
+	note: string | null;
+	updatedAt: string;
+};
+
 export type MentionCandidates = {
 	users: MentionPerson[];
 	projects: MentionProject[];
 	milestones: MentionMilestone[];
+	/** Variable keys. Empty for a surface with no project. */
+	envVariables: MentionVariable[];
 	/** True when the picker should offer @everyone. */
 	everyone: boolean;
 	hasMore: {
 		users: boolean;
 		projects: boolean;
 		milestones: boolean;
+		envVariables: boolean;
 	};
 };
 

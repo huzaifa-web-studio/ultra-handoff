@@ -76,7 +76,12 @@ export async function createChangeRequest(
 
 			// The chip carries the authoritative avatar or logo, never the
 			// value the client sent.
-			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+			const resolvedBody = await resolveMentionMedia(
+				tx,
+				tenant,
+				body.value,
+				projectId,
+			);
 
 			const [record] = await tx
 				.insert(changeRequest)

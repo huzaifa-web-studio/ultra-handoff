@@ -27,6 +27,11 @@ import { type TenantTx, withTenant } from "../db/tenant";
 import { collectMentionKeys } from "../lib/mentions";
 import { escapeLike } from "../lib/query";
 import type { TenantContext } from "../middleware/tenant";
+import {
+	assertEnvironmentMentions,
+	type EnvironmentMentionVariable,
+	searchEnvironmentMentionCandidatesInTx,
+} from "./environment/mentions";
 import { listOrganizationOwners } from "./organization.service";
 import {
 	loadProjectAccess,
@@ -74,11 +79,14 @@ export type MentionSearchResult = {
 	users: MentionPerson[];
 	projects: MentionProject[];
 	milestones: MentionMilestone[];
+	/** Environment variable keys, which only a project scoped surface offers. */
+	envVariables: EnvironmentMentionVariable[];
 	/** True when a group was cut at the limit, so the writer must narrow. */
 	hasMore: {
 		users: boolean;
 		projects: boolean;
 		milestones: boolean;
+		envVariables: boolean;
 	};
 };
 
@@ -274,14 +282,25 @@ export async function searchMentionsInTx(
 		limit,
 	});
 
+	// The project has already been proven readable, so this can only answer
+	// with the keys the writer may actually store.
+	const env = await searchEnvironmentMentionCandidatesInTx(
+		tx,
+		tenant,
+		projectId,
+		{ search, limit },
+	);
+
 	return {
 		users,
 		projects: targets.projects,
 		milestones: targets.milestones,
+		envVariables: env?.variables ?? [],
 		hasMore: {
 			users: userHasMore,
 			projects: targets.hasMore.projects,
 			milestones: targets.hasMore.milestones,
+			envVariables: env?.hasMore ?? false,
 		},
 	};
 }
@@ -411,4 +430,8 @@ export async function assertCommentMentions(
 	}
 
 	await assertVisibleTargetMentions(tx, tenant, body);
+
+	// A variable mention is project scoped, exactly like the surface it was
+	// written in, so it is checked against this project's readable keys.
+	await assertEnvironmentMentions(tx, tenant, projectId, body);
 }

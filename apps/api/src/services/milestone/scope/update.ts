@@ -155,6 +155,7 @@ export async function updateMilestoneScopeEntry(
 					tx,
 					tenant,
 					description.value,
+					projectId,
 				);
 
 				bodyChanged = !sameMentionBody(description.value, entry.body);

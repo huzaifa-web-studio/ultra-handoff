@@ -132,10 +132,15 @@ function sanitizeNode(
 			children: [{ text: "" }],
 		};
 
-		// A project or milestone chip links through a project slug. Storing it
-		// on the node means a reader needs no extra lookup to build the URL.
-		// People and everyone have no project, so any slug is untrusted noise.
-		if (parsed.type === "project" || parsed.type === "milestone") {
+		// A project, milestone or environment variable chip links through a
+		// project slug. Storing it on the node means a reader needs no extra
+		// lookup to build the URL. People and everyone have no project, so any
+		// slug is untrusted noise.
+		if (
+			parsed.type === "project" ||
+			parsed.type === "milestone" ||
+			parsed.type === "env"
+		) {
 			const rawSlug = typeof node.slug === "string" ? node.slug.trim() : "";
 
 			if (
@@ -147,8 +152,12 @@ function sanitizeNode(
 		}
 
 		// Keep the mention readable in the plain text copy used by previews and
-		// search. People read as `@Name`, projects and milestones as `#Name`.
-		state.text.push(`${parsed.type === "user" ? "@" : "#"}${value}`);
+		// search. People read as `@Name`, projects and milestones as `#Name`,
+		// and an environment variable as `$KEY`.
+		const prefix =
+			parsed.type === "user" ? "@" : parsed.type === "env" ? "$" : "#";
+
+		state.text.push(`${prefix}${value}`);
 
 		return mention;
 	}

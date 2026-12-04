@@ -26,6 +26,24 @@ describe("parseMentionKey", () => {
 		});
 	});
 
+	test("reads an environment variable key, including dots", () => {
+		expect(parseMentionKey("env:DATABASE_URL")).toEqual({
+			type: "env",
+			id: "DATABASE_URL",
+		});
+		expect(parseMentionKey("env:SENTRY_DSN.PUBLIC")).toEqual({
+			type: "env",
+			id: "SENTRY_DSN.PUBLIC",
+		});
+	});
+
+	test("rejects an env key outside the variable grammar", () => {
+		expect(parseMentionKey("env:1BAD")).toBeNull();
+		expect(parseMentionKey("env:BAD KEY")).toBeNull();
+		expect(parseMentionKey("env:BAD/KEY")).toBeNull();
+		expect(parseMentionKey(`env:${"A".repeat(129)}`)).toBeNull();
+	});
+
 	test("rejects an unknown type, an empty id and a non string", () => {
 		expect(parseMentionKey("location:abc")).toBeNull();
 		expect(parseMentionKey("user:")).toBeNull();
@@ -65,6 +83,12 @@ describe("collectMentionKeys", () => {
 						value: "Delivery",
 						children: [{ text: "" }],
 					},
+					{
+						type: "mention",
+						key: "env:DATABASE_URL",
+						value: "DATABASE_URL",
+						children: [{ text: "" }],
+					},
 				],
 			},
 		];
@@ -72,6 +96,7 @@ describe("collectMentionKeys", () => {
 		expect(collectMentionKeys(body)).toEqual([
 			{ type: "user", id: "user-1" },
 			{ type: "milestone", id: "milestone-1" },
+			{ type: "env", id: "DATABASE_URL" },
 		]);
 	});
 

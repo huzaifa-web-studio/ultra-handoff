@@ -23,6 +23,11 @@ import { withTenant } from "../../db/tenant";
 import { collectMentionKeys } from "../../lib/mentions";
 import type { TenantContext } from "../../middleware/tenant";
 import {
+	assertEnvironmentMentions,
+	type EnvironmentMentionVariable,
+	searchEnvironmentMentionCandidatesInTx,
+} from "../environment/mentions";
+import {
 	assertVisibleTargetMentions,
 	type MentionMilestone,
 	type MentionPerson,
@@ -47,12 +52,15 @@ export type ConversationMentionResult = {
 	users: MentionPerson[];
 	projects: MentionProject[];
 	milestones: MentionMilestone[];
+	/** Variable keys, present only in a project room. */
+	envVariables: EnvironmentMentionVariable[];
 	/** True when the picker should offer @everyone. */
 	everyone: boolean;
 	hasMore: {
 		users: boolean;
 		projects: boolean;
 		milestones: boolean;
+		envVariables: boolean;
 	};
 };
 
@@ -116,6 +124,22 @@ export async function searchConversationMentions(
 				limit,
 			});
 
+			/*
+			 * Environment variables belong to a project, so only a project room
+			 * can offer them. A channel or direct chat still renders a stored
+			 * variable chip, it just cannot create a new one.
+			 */
+			const projectId = access.conversation.projectId;
+			const env =
+				projectId === null
+					? null
+					: await searchEnvironmentMentionCandidatesInTx(
+							tx,
+							tenant,
+							projectId,
+							{ search, limit },
+						);
+
 			return {
 				users: people.slice(0, limit).map((person) => ({
 					userId: person.id,
@@ -124,12 +148,14 @@ export async function searchConversationMentions(
 				})),
 				projects: targets.projects,
 				milestones: targets.milestones,
+				envVariables: env?.variables ?? [],
 				// Everyone is meaningful only where more than two people read.
 				everyone: scope === "group" || scope === "project",
 				hasMore: {
 					users: people.length > limit,
 					projects: targets.hasMore.projects,
 					milestones: targets.hasMore.milestones,
+					envVariables: env?.hasMore ?? false,
 				},
 			};
 		},
@@ -155,6 +181,7 @@ export async function assertConversationMentions(
 
 	const scope = access.conversation.scope;
 	const everyone = mentions.some((mention) => mention.type === "everyone");
+	const envMentions = mentions.some((mention) => mention.type === "env");
 	const projectMentions = mentions.some(
 		(mention) => mention.type === "project" || mention.type === "milestone",
 	);
@@ -167,6 +194,24 @@ export async function assertConversationMentions(
 	];
 
 	if (everyone && scope === "direct") throw invalidMentionError();
+
+	/*
+	 * A variable key only has meaning inside its project, so a variable chip is
+	 * accepted in a project room and refused everywhere else. The key is then
+	 * checked against the project's readable environments by the shared rule.
+	 */
+	if (envMentions) {
+		if (scope !== "project" || access.conversation.projectId === null) {
+			throw invalidMentionError();
+		}
+
+		await assertEnvironmentMentions(
+			tx,
+			tenant,
+			access.conversation.projectId,
+			body,
+		);
+	}
 
 	/*
 	 * People are always checked against active conversation participation,

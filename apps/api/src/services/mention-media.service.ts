@@ -55,14 +55,26 @@ export type MentionMediaIndex = {
 			title?: string | null;
 		} & MentionIdentity
 	>;
+	/**
+	 * The project that scopes an environment variable mention.
+	 *
+	 * A variable key belongs to the surface project, not to the chip, so the
+	 * caller supplies it. Missing means the surface had no project (a direct
+	 * chat), and a stored value is left untouched.
+	 */
+	project?: { id: string; slug: string };
 };
 
 /** An empty index, used when a body has no mentions. */
-export function emptyMentionMediaIndex(): MentionMediaIndex {
+export function emptyMentionMediaIndex(project?: {
+	id: string;
+	slug: string;
+}): MentionMediaIndex {
 	return {
 		users: new Map(),
 		projects: new Map(),
 		milestones: new Map(),
+		...(project ? { project } : {}),
 	};
 }
 
@@ -125,6 +137,26 @@ export function applyMentionMedia(
 				next.avatarEmoji = record.avatarEmoji ?? undefined;
 				next.avatarColor = record.avatarColor ?? undefined;
 			}
+		} else if (parsed.type === "env") {
+			/*
+			 * A variable key is only unique inside its project. The surface
+			 * project is authoritative; a client supplied id is ignored when
+			 * the caller knows the real one, and kept only for an old body read
+			 * without a surface (a direct chat has none).
+			 */
+			const surface = index.project;
+			const storedProjectId =
+				typeof node.projectId === "string" ? node.projectId : undefined;
+
+			projectId = surface?.id ?? storedProjectId;
+
+			if (surface) next.slug = surface.slug;
+
+			next.value = parsed.id;
+			delete next.avatarKind;
+			delete next.avatarIcon;
+			delete next.avatarEmoji;
+			delete next.avatarColor;
 		} else {
 			// Everyone has no project, so a stored slug is noise.
 			delete next.slug;
@@ -234,20 +266,46 @@ async function buildMentionMediaIndex(
 	tx: TenantTx,
 	tenant: TenantContext,
 	bodies: unknown[][],
+	projectId?: string,
 ): Promise<MentionMediaIndex | null> {
 	const userIds = new Set<string>();
 	const projectIds = new Set<string>();
 	const milestoneIds = new Set<string>();
+	let hasEnvMention = false;
 
 	for (const body of bodies) {
 		for (const mention of collectMentionKeys(body)) {
 			if (mention.type === "user") userIds.add(mention.id);
 			else if (mention.type === "project") projectIds.add(mention.id);
 			else if (mention.type === "milestone") milestoneIds.add(mention.id);
+			else if (mention.type === "env") hasEnvMention = true;
 		}
 	}
 
-	if (userIds.size + projectIds.size + milestoneIds.size === 0) return null;
+	if (
+		userIds.size + projectIds.size + milestoneIds.size === 0 &&
+		!hasEnvMention
+	) {
+		return null;
+	}
+
+	// An environment chip links through the surface project. Look it up once
+	// for the whole page, never once per chip.
+	const surfaceProject =
+		hasEnvMention && projectId
+			? (
+					await tx
+						.select({ id: project.id, slug: project.slug })
+						.from(project)
+						.where(
+							and(
+								eq(project.organizationId, tenant.organizationId),
+								eq(project.id, projectId),
+							),
+						)
+						.limit(1)
+				)[0]
+			: undefined;
 
 	const people = userIds.size > 0 ? await loadUserMap([...userIds]) : new Map();
 
@@ -335,6 +393,7 @@ async function buildMentionMediaIndex(
 				},
 			]),
 		),
+		...(surfaceProject ? { project: surfaceProject } : {}),
 	};
 }
 
@@ -348,8 +407,9 @@ export async function resolveMentionMedia(
 	tx: TenantTx,
 	tenant: TenantContext,
 	body: unknown[],
+	projectId?: string,
 ): Promise<unknown[]> {
-	const index = await buildMentionMediaIndex(tx, tenant, [body]);
+	const index = await buildMentionMediaIndex(tx, tenant, [body], projectId);
 
 	return index ? applyMentionMedia(body, index) : body;
 }
@@ -370,6 +430,7 @@ export async function refreshMentionRecords<T extends { body: unknown[] }>(
 	tx: TenantTx,
 	tenant: TenantContext,
 	records: T[],
+	projectId?: string,
 ): Promise<T[]> {
 	if (records.length === 0) return records;
 
@@ -377,6 +438,7 @@ export async function refreshMentionRecords<T extends { body: unknown[] }>(
 		tx,
 		tenant,
 		records.map((record) => record.body),
+		projectId,
 	);
 
 	if (!index) return records;
@@ -392,8 +454,9 @@ export async function refreshMentionBody(
 	tx: TenantTx,
 	tenant: TenantContext,
 	body: unknown[],
+	projectId?: string,
 ): Promise<unknown[]> {
-	const index = await buildMentionMediaIndex(tx, tenant, [body]);
+	const index = await buildMentionMediaIndex(tx, tenant, [body], projectId);
 
 	return index ? applyMentionMedia(body, index) : body;
 }

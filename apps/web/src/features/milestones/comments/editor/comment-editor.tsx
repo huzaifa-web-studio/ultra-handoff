@@ -222,8 +222,10 @@ function sameUrls(left: string[], right: string[]): boolean {
 	return true;
 }
 
-/** Where the picker should render and what the writer has typed after `@`. */
+/** Where the picker should render and what the writer typed after the trigger. */
 type MentionTrigger = {
+	/** `@` offers people and entities; `$` offers environment variables. */
+	symbol: "@" | "$";
 	query: string;
 	position: MentionPanelPosition;
 };
@@ -259,10 +261,11 @@ function readMentionTrigger(
 	if (!range) return null;
 
 	const textBefore = editor.api.string(range);
-	const match = /(?:^|\s)@([^\s@]{0,64})$/.exec(textBefore);
+	const match = /(?:^|\s)([@$])([^\s@$]{0,127})$/.exec(textBefore);
 	if (!match) return null;
 
-	const query = match[1] ?? "";
+	const symbol = match[1] as "@" | "$";
+	const query = match[2] ?? "";
 
 	// The caret rect is what anchors the popup. A collapsed range at the end of
 	// a line can report an empty rect, so the editor itself is the fallback.
@@ -307,7 +310,7 @@ function readMentionTrigger(
 				maxHeight: Math.max(96, spaceBelow),
 			};
 
-	return { query, position };
+	return { symbol, query, position };
 }
 
 export function CommentEditor({
@@ -463,6 +466,27 @@ export function CommentEditor({
 	const groups = useMemo<MentionPickerGroup[]>(() => {
 		let index = 0;
 
+		const envVariables = (candidates.data?.envVariables ?? []).map(
+			(variable) => ({
+				key: mentionKey("env", variable.key),
+				value: variable.key,
+				slug: variable.projectSlug,
+				projectId: variable.projectId,
+				type: "env" as const,
+				secondary:
+					variable.environmentCount === 1
+						? "1 environment"
+						: `${variable.environmentCount} environments`,
+				index: index++,
+			}),
+		);
+
+		// A `$` trigger is a variable search and nothing else, so the first
+		// Enter can never select a person or a project by accident.
+		if (mention?.symbol === "$") {
+			return [{ label: "Variables", items: envVariables }];
+		}
+
 		const everyoneSearch = debouncedSearch.trim().toLowerCase();
 		const showEveryone =
 			Boolean(candidates.data?.everyone) &&
@@ -527,7 +551,7 @@ export function CommentEditor({
 			{ label: "Projects", items: projects },
 			{ label: "Milestones", items: milestones },
 		];
-	}, [candidates.data, debouncedSearch]);
+	}, [candidates.data, debouncedSearch, mention?.symbol]);
 
 	const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
 	const itemSignature = items.map((item) => item.key).join("|");
@@ -839,7 +863,8 @@ export function CommentEditor({
 						hasMore={Boolean(
 							candidates.data?.hasMore.users ||
 								candidates.data?.hasMore.projects ||
-								candidates.data?.hasMore.milestones,
+								candidates.data?.hasMore.milestones ||
+								candidates.data?.hasMore.envVariables,
 						)}
 						position={mention.position}
 						pickerRef={pickerRef}

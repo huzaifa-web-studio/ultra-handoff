@@ -254,6 +254,7 @@ export async function updateMilestone(
 					tx,
 					tenant,
 					description.value,
+					projectId,
 				);
 
 				patch.description = resolvedDescription;

@@ -7,9 +7,9 @@
  * conversational bodies with the same insert, upload, emoji and GIF needs.
  * Keeping one component means the two surfaces cannot drift.
  *
- * Layout: a plus menu, italic, link and GIF. Tables, media, lists, block
- * styles, the less common marks and emoji live in the plus menu, so the row
- * stays short. Keyboard shortcuts still work for the marks.
+ * Layout: a plus menu, mention, variable, italic, link and GIF. Tables, media,
+ * lists, block styles, the less common marks and emoji live in the plus menu,
+ * so the row stays short. Keyboard shortcuts still work for the marks.
  *
  * The toolbar is rendered inside the Plate provider. Every insert either acts
  * on the live selection or on a selection captured before a popover or a file
@@ -22,7 +22,13 @@
 import { Button } from "@org/ui/components/button";
 import { Popover } from "@org/ui/components/popover";
 import { triggerFloatingLinkInsert } from "@platejs/link/react";
-import { AtSignIcon, LinkIcon, Loader2Icon, SmileIcon } from "lucide-react";
+import {
+	AtSignIcon,
+	DollarSignIcon,
+	LinkIcon,
+	Loader2Icon,
+	SmileIcon,
+} from "lucide-react";
 import type { TRange } from "platejs";
 import { useEditorRef } from "platejs/react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
@@ -64,11 +70,13 @@ export function CompactToolbar({
 	/** Lets the composer disable Send or Post while a file is uploading. */
 	onUploadingChange?: (uploading: boolean) => void;
 	/**
-	 * Shows the mention action.
+	 * Shows the mention and variable actions.
 	 *
 	 * A comment searches the project, and a message searches its conversation.
 	 * Both scopes support people, so the action is available wherever the
-	 * surrounding editor provides a `MentionProvider`.
+	 * surrounding editor provides a `MentionProvider`. A variable search only
+	 * returns rows in a project room, so the same button is harmless elsewhere
+	 * and simply shows no matches.
 	 */
 	mentionsEnabled?: boolean;
 }) {
@@ -162,6 +170,16 @@ export function CompactToolbar({
 
 	/** Start a mention at the current caret. */
 	function startMention() {
+		startTrigger("@");
+	}
+
+	/** Start an environment variable mention at the current caret. */
+	function startVariableMention() {
+		startTrigger("$");
+	}
+
+	/** Put the caret at the end when nothing is selected, then type a trigger. */
+	function startTrigger(trigger: "@" | "$") {
 		if (!editor.selection) {
 			const end = editor.api.end([]);
 
@@ -169,7 +187,7 @@ export function CompactToolbar({
 		}
 
 		editor.tf.focus();
-		editor.tf.insertText("@");
+		editor.tf.insertText(trigger);
 	}
 
 	return (
@@ -202,6 +220,15 @@ export function CompactToolbar({
 						onPress={startMention}
 					>
 						<AtSignIcon aria-hidden />
+					</ToolbarButton>
+				)}
+
+				{mentionsEnabled && (
+					<ToolbarButton
+						label="Mention an environment variable"
+						onPress={startVariableMention}
+					>
+						<DollarSignIcon aria-hidden />
 					</ToolbarButton>
 				)}
 

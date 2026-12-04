@@ -23,7 +23,12 @@ export const conversationMentionRoutes = new Elysia({
 	.use(tenantPlugin)
 	.get(
 		"/orgs/:orgSlug/conversations/:conversationId/mentions",
-		async ({ tenant, status, params, query }) => {
+		async ({ tenant, status, params, query, set }) => {
+			// A project room answer can include variable key names, so the same
+			// no-store rule as the environments tab applies.
+			set.headers["cache-control"] = "no-store";
+			set.headers.pragma = "no-cache";
+
 			try {
 				return await searchConversationMentions(tenant, params.conversationId, {
 					search: query.search ?? "",

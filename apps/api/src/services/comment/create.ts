@@ -122,7 +122,12 @@ export async function createMilestoneComment(
 			// and the stored body.
 			await assertCommentMentions(tx, tenant, projectId, body.value);
 
-			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+			const resolvedBody = await resolveMentionMedia(
+				tx,
+				tenant,
+				body.value,
+				projectId,
+			);
 
 			await tx.insert(comment).values({
 				id: commentId,

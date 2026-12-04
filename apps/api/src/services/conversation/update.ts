@@ -88,7 +88,12 @@ export async function editConversationMessage(
 
 			await assertConversationMentions(tx, tenant, access, body.value);
 
-			const resolvedBody = await resolveMentionMedia(tx, tenant, body.value);
+			const resolvedBody = await resolveMentionMedia(
+				tx,
+				tenant,
+				body.value,
+				access.conversation.projectId ?? undefined,
+			);
 
 			const record = await loadMessageRecord(
 				tx,

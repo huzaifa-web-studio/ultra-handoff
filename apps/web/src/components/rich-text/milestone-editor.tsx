@@ -69,10 +69,15 @@ import {
 	type MentionPickerItem,
 } from "./mentions/mention-picker";
 
-/** Current plain-text @query and the picker position near the caret. */
-type MentionTrigger = { query: string; position: MentionPanelPosition };
+/** Current plain-text trigger and the picker position near the caret. */
+type MentionTrigger = {
+	/** `@` offers people, projects and milestones; `$` offers variables. */
+	symbol: "@" | "$";
+	query: string;
+	position: MentionPanelPosition;
+};
 
-/** Find a typed @query and use the caret rectangle to anchor its suggestions. */
+/** Find a typed `@` or `$` trigger and anchor its suggestions to the caret. */
 function readMentionTrigger(
 	editor: PlateEditor,
 	fallback: DOMRect | null,
@@ -85,7 +90,9 @@ function readMentionTrigger(
 		return null;
 	const range = editor.api.range("start", editor.selection);
 	if (!range) return null;
-	const match = /(?:^|\s)@([^\s@]{0,64})$/.exec(editor.api.string(range));
+	const match = /(?:^|\s)([@$])([^\s@$]{0,127})$/.exec(
+		editor.api.string(range),
+	);
 	if (!match) return null;
 	const selection = window.getSelection();
 	const caret = selection?.rangeCount
@@ -98,7 +105,8 @@ function readMentionTrigger(
 	const above = anchor.top - gap;
 	const placeAbove = below < 288 && above > below;
 	return {
-		query: match[1] ?? "",
+		symbol: match[1] as "@" | "$",
+		query: match[2] ?? "",
 		position: {
 			left: Math.max(gap, Math.min(anchor.left, window.innerWidth - 326)),
 			...(placeAbove
@@ -175,6 +183,27 @@ export function MilestoneEditor({
 	);
 	const groups = useMemo<MentionPickerGroup[]>(() => {
 		let index = 0;
+		const envVariables = (candidates.data?.envVariables ?? []).map(
+			(variable) => ({
+				key: mentionKey("env", variable.key),
+				value: variable.key,
+				slug: variable.projectSlug,
+				projectId: variable.projectId,
+				type: "env" as const,
+				secondary:
+					variable.environmentCount === 1
+						? "1 environment"
+						: `${variable.environmentCount} environments`,
+				index: index++,
+			}),
+		);
+
+		// A `$` trigger is a variable search and nothing else. Mixing people and
+		// projects into it would make the first Enter unpredictable.
+		if (mention?.symbol === "$") {
+			return [{ label: "Variables", items: envVariables }];
+		}
+
 		const users = (candidates.data?.users ?? []).map((person) => ({
 			key: mentionKey("user", person.userId),
 			value: person.name,
@@ -214,7 +243,7 @@ export function MilestoneEditor({
 			{ label: "Projects", items: projects },
 			{ label: "Milestones", items: milestones },
 		];
-	}, [candidates.data]);
+	}, [candidates.data, mention?.symbol]);
 	const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
 	const itemSignature = items.map((item) => item.key).join("|");
 	// Reset the keyboard highlight only when the suggestion identities change.
@@ -404,7 +433,8 @@ export function MilestoneEditor({
 									hasMore={Boolean(
 										candidates.data?.hasMore.users ||
 											candidates.data?.hasMore.projects ||
-											candidates.data?.hasMore.milestones,
+											candidates.data?.hasMore.milestones ||
+											candidates.data?.hasMore.envVariables,
 									)}
 									position={mention.position}
 									pickerRef={pickerRef}

@@ -30,6 +30,7 @@ import {
 	exportEnvironment,
 	fetchAudit,
 	fetchDeletedEnvironments,
+	fetchEnvironmentMentionPreview,
 	fetchEnvironments,
 	fetchMissingKeys,
 	fetchVariableHistory,
@@ -95,6 +96,32 @@ export function useProjectEnvironments(
 		queryKey: environmentsKey(orgSlug, projectId ?? ""),
 		queryFn: () => fetchEnvironments(orgSlug, projectId ?? ""),
 		enabled: enabled && Boolean(orgSlug) && Boolean(projectId),
+		staleTime: 20_000,
+		retry: retryEnvironmentQuery,
+	});
+}
+
+/**
+ * The read only card behind a variable chip.
+ *
+ * The key is part of the query key, so two chips for different keys never share
+ * a result. Metadata is short lived because a key can be deleted or restricted
+ * while a discussion is open.
+ */
+export function useEnvironmentMentionPreview(
+	orgSlug: string,
+	projectId: string | null,
+	key: string | null,
+) {
+	return useQuery({
+		queryKey: [
+			...environmentsKey(orgSlug, projectId ?? ""),
+			"mention",
+			key ?? "",
+		],
+		queryFn: () =>
+			fetchEnvironmentMentionPreview(orgSlug, projectId ?? "", key ?? ""),
+		enabled: Boolean(orgSlug) && Boolean(projectId) && Boolean(key),
 		staleTime: 20_000,
 		retry: retryEnvironmentQuery,
 	});

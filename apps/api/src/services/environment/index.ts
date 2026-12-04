@@ -38,6 +38,18 @@ export {
 	previewEnvironmentImport,
 } from "./import";
 export { invalidateProjectDataKeys } from "./keyring";
+export type {
+	EnvironmentMentionCandidate,
+	EnvironmentMentionPreview,
+	EnvironmentMentionRow,
+	EnvironmentMentionSearchResult,
+	EnvironmentMentionVariable,
+} from "./mentions";
+export {
+	assertEnvironmentMentions,
+	resolveEnvironmentMention,
+	searchEnvironmentMentionCandidates,
+} from "./mentions";
 export {
 	ENV_KEY_MAX,
 	ENV_KEY_PATTERN,
